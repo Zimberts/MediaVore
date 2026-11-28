@@ -102,10 +102,6 @@ jobs:
           channel: stable
           cache: true
 
-      # `.env` is declared as an asset in pubspec.yaml but is not committed.
-      - name: Create placeholder .env
-        run: touch .env
-
       - name: Install dependencies
         run: flutter pub get
 
@@ -355,9 +351,6 @@ jobs:
           flutter-version: 3.47.6 # keep in sync with ci.yml
           channel: stable
           cache: true
-
-      - name: Create placeholder .env
-        run: touch .env
 
       - name: Install dependencies
         run: flutter pub get
