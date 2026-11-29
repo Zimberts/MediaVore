@@ -196,14 +196,20 @@ void _simulateKeyboard(WidgetTester tester) {
   addTearDown(input.unregister);
 }
 
-/// The screen of `flutter test` (800x600 logical pixels, text scale 1,
-/// en_US), which the journeys are written against: on a taller device
+/// The screen of `flutter test` (800x600 logical pixels, no insets, text
+/// scale 1, en_US), which the journeys are written against: on a taller device
 /// screen, Discover's two-title fixture page no longer scrolls, so its next
 /// page never loads.
 void _hostScreen(WidgetTester tester) {
   tester.view
     ..physicalSize = const Size(2400, 1800)
-    ..devicePixelRatio = 3;
+    ..devicePixelRatio = 3
+    // No status bar, navigation bar or keyboard insets: a device's real ones
+    // pushed the date picker's buttons below the 600 px screen.
+    ..padding = FakeViewPadding.zero
+    ..viewPadding = FakeViewPadding.zero
+    ..viewInsets = FakeViewPadding.zero
+    ..systemGestureInsets = FakeViewPadding.zero;
   tester.platformDispatcher
     ..textScaleFactorTestValue = 1
     ..localesTestValue = const [Locale('en', 'US')];
