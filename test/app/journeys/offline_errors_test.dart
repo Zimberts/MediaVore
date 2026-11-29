@@ -181,6 +181,9 @@ void registerOfflineErrorsJourney() {
           400,
           scrollable: _discoverScrollable,
         );
+        // Settled: on a device the scroll may still be moving.
+        await Scrollable.ensureVisible(tester.element(footer), alignment: 0.5);
+        await pumpUntilSettled(tester);
         await tester.tap(footer);
         await _settleRetries(tester, app);
         expect(_search(tester).errorType, isNull);

@@ -112,6 +112,7 @@ Future<TestApp> bootTestApp(
   FakeWorkmanager? workmanager;
 
   if (live) {
+    await _deleteLeftoverDatabase();
     final tmp = await getTemporaryDirectory();
     dir = Directory(
       '${tmp.path}/mediavore_test_${DateTime.now().microsecondsSinceEpoch}',
@@ -227,6 +228,26 @@ void _fakeImageHttp() {
   addTearDown(() => HttpOverrides.global = previous);
 }
 
+/// The real database lives in the app documents directory on a device: a
+/// run killed before [disposeTestApp] leaves it behind for the next one.
+Future<void> _deleteLeftoverDatabase() async {
+  final dir = await getApplicationDocumentsDirectory();
+  for (final file in dir.listSync().whereType<File>()) {
+    final name = file.uri.pathSegments.last;
+    if (name.startsWith('${Isar.defaultName}.isar')) file.deleteSync();
+  }
+}
+
+/// The app registers its daily sync with the real WorkManager on a device:
+/// cancel it, so that no background run hits the real TMDB later.
+Future<void> _cancelBackgroundTasks() async {
+  try {
+    await Workmanager().cancelAll();
+  } catch (e) {
+    debugPrint('[disposeTestApp] could not cancel background tasks: $e');
+  }
+}
+
 Future<void> _writePref(SharedPreferences prefs, String key, Object value) =>
     switch (value) {
       final String v => prefs.setString(key, v),
@@ -319,6 +340,7 @@ Future<void> disposeTestApp(
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     await const FlutterSecureStorage().deleteAll();
+    await _cancelBackgroundTasks();
   }
   await app._links.close();
   if (app._dir.existsSync()) app._dir.deleteSync(recursive: true);
@@ -583,6 +605,8 @@ StreamController<String> _mockAppLinks(WidgetTester tester) {
     events,
     MockStreamHandler.inline(
       onListen: (arguments, sink) {
+        // A remount (restartTestApp) may listen before the old cancel.
+        unawaited(forward?.cancel());
         forward = links.stream.listen(sink.success);
       },
       onCancel: (arguments) {

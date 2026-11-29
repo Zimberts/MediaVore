@@ -2,21 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// HTTP for app-level tests on a device (integration_test): every request
-/// answers a 1×1 transparent PNG, without network.
+/// HTTP for app-level tests on a device (integration_test): every TMDB image
+/// answers a 1×1 transparent PNG, without network; any other host fails.
 ///
 /// `flutter test` replaces `HttpClient` with a mock that never reaches the
 /// network; the integration_test binding does not, so the images the app
 /// loads with `NetworkImage` (TMDB posters, cast photos) would hit the real
 /// image server. Install with `HttpOverrides.global = FakeImageHttpOverrides()`.
 class FakeImageHttpOverrides extends HttpOverrides {
-  /// Every URL requested, in order.
-  final List<Uri> requests = [];
-
   @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      _FakeHttpClient(requests);
+  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient();
 }
+
+/// Host of the TMDB images (`TmdbImageUtils`).
+const String _imageHost = 'image.tmdb.org';
 
 final List<int> _transparentPng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA'
@@ -25,16 +24,14 @@ final List<int> _transparentPng = base64Decode(
 
 /// Only what `NetworkImage` uses is implemented; anything else throws.
 class _FakeHttpClient implements HttpClient {
-  _FakeHttpClient(this._requests);
-
-  final List<Uri> _requests;
-
   @override
   bool autoUncompress = true;
 
   @override
   Future<HttpClientRequest> getUrl(Uri url) async {
-    _requests.add(url);
+    if (url.host != _imageHost) {
+      throw UnsupportedError('FakeImageHttpOverrides: no network for $url');
+    }
     return _FakeRequest();
   }
 
