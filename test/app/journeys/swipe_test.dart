@@ -117,7 +117,10 @@ Future<void> _press(WidgetTester tester, Key button, {required int top}) async {
   );
 }
 
-void main() {
+void main() => registerSwipeJourney();
+
+/// Registers the #467 swipe journey.
+void registerSwipeJourney() {
   group('swipe journey', () {
     testApp(
       'should hide and show the swipe mode from the settings, add the liked '

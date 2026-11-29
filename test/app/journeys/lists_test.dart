@@ -221,7 +221,10 @@ SearchProvider _search(WidgetTester tester) => tester
     .element(find.byType(MainPage, skipOffstage: false))
     .read<SearchProvider>();
 
-void main() {
+void main() => registerListsJourney();
+
+/// Registers the #468 personal lists journey.
+void registerListsJourney() {
   group('personal lists journey', () {
     testApp(
       'should keep the order of addition, the split, the sort and a manual '

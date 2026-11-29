@@ -91,7 +91,10 @@ Future<void> _closeDetail(WidgetTester tester) async {
   await pumpUntilSettled(tester);
 }
 
-void main() {
+void main() => registerOfflineErrorsJourney();
+
+/// Registers the #471 offline and TMDB errors journey.
+void registerOfflineErrorsJourney() {
   group('offline and TMDB errors journey', () {
     testApp(
       'should show the local library when TMDB is unreachable at launch',

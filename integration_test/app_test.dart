@@ -5,7 +5,13 @@ import 'package:integration_test/integration_test.dart';
 
 import '../test/app/journeys/discover_add_test.dart';
 import '../test/app/journeys/export_import_test.dart';
+import '../test/app/journeys/first_launch_test.dart';
+import '../test/app/journeys/lists_test.dart';
 import '../test/app/journeys/movie_seen_test.dart';
+import '../test/app/journeys/offline_errors_test.dart';
+import '../test/app/journeys/series_test.dart';
+import '../test/app/journeys/swipe_test.dart';
+import '../test/app/journeys/together_test.dart';
 import '../test/helpers/embedded_fixtures.dart';
 import '../test/helpers/fixture_reader.dart';
 
@@ -16,7 +22,13 @@ void main() {
     binaryBase64: embeddedBinaryFixturesBase64,
   );
 
+  registerFirstLaunchJourney();
   registerDiscoverAddJourney();
   registerMovieSeenJourney();
+  registerSeriesJourney();
+  registerSwipeJourney();
+  registerListsJourney();
   registerExportImportJourney();
+  registerTogetherJourney();
+  registerOfflineErrorsJourney();
 }
