@@ -293,8 +293,15 @@ void registerDiscoverAddJourney() {
               )
               .first,
         );
+        // Centered, then settled: on a device the scroll can stop with the
+        // switch under the sheet's button bar, still moving.
+        await Scrollable.ensureVisible(
+          tester.element(hideSeen),
+          alignment: 0.5,
+        );
+        await pumpUntilSettled(tester);
         await tester.tap(hideSeen);
-        await tester.pump();
+        await pumpUntilSettled(tester);
         await tester.tap(
           find.descendant(
             of: find.byType(SearchFilterSheet),
