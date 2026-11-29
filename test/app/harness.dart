@@ -65,7 +65,7 @@ class AppSeed {
 
 /// The app booted by [bootTestApp].
 class TestApp {
-  TestApp._(this.tmdb, this.images, this._workmanager, this._links, this._dir);
+  TestApp._(this.tmdb, this.images, this.workmanager, this._links, this._dir);
 
   /// Fake TMDB server answering every API request.
   final FakeTmdb tmdb;
@@ -73,12 +73,8 @@ class TestApp {
   /// Records the images the app loaded (always a transparent PNG).
   final FakeImageService images;
 
-  final FakeWorkmanager? _workmanager;
-
-  /// Records the background sync registrations (host harness only).
-  FakeWorkmanager get workmanager =>
-      _workmanager ??
-      (throw StateError('workmanager is not mocked on a live device'));
+  /// Records the background sync registrations.
+  final FakeWorkmanager workmanager;
 
   final StreamController<String> _links;
   final Directory _dir;
@@ -109,10 +105,12 @@ Future<TestApp> bootTestApp(
   final server = tmdb ?? FakeTmdb();
   final live = _isLiveBinding;
   final Directory dir;
-  FakeWorkmanager? workmanager;
 
   if (live) {
     await _deleteLeftoverDatabase();
+    await _cancelBackgroundTasks();
+    final realWorkmanager = WorkmanagerPlatform.instance;
+    addTearDown(() => WorkmanagerPlatform.instance = realWorkmanager);
     final tmp = await getTemporaryDirectory();
     dir = Directory(
       '${tmp.path}/mediavore_test_${DateTime.now().microsecondsSinceEpoch}',
@@ -149,9 +147,11 @@ Future<TestApp> bootTestApp(
       if (seed.tmdbCredential != null)
         TmdbCredentialStore.secureStorageKey: seed.tmdbCredential!,
     });
-    workmanager = FakeWorkmanager();
-    WorkmanagerPlatform.instance = workmanager;
   }
+  // On a device too: a real periodic sync (no initial delay) can run its
+  // background isolate mid-test, against the real TMDB and the same Isar.
+  final workmanager = FakeWorkmanager();
+  WorkmanagerPlatform.instance = workmanager;
   // Incoming deep links are pushed by the test, on a device too.
   final links = _mockAppLinks(tester);
 
@@ -238,13 +238,13 @@ Future<void> _deleteLeftoverDatabase() async {
   }
 }
 
-/// The app registers its daily sync with the real WorkManager on a device:
-/// cancel it, so that no background run hits the real TMDB later.
+/// Cancels the background tasks a previous run (or a manual launch) left in
+/// the device's real WorkManager, before it is faked.
 Future<void> _cancelBackgroundTasks() async {
   try {
     await Workmanager().cancelAll();
   } catch (e) {
-    debugPrint('[disposeTestApp] could not cancel background tasks: $e');
+    debugPrint('[bootTestApp] could not cancel background tasks: $e');
   }
 }
 
@@ -340,7 +340,6 @@ Future<void> disposeTestApp(
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
     await const FlutterSecureStorage().deleteAll();
-    await _cancelBackgroundTasks();
   }
   await app._links.close();
   if (app._dir.existsSync()) app._dir.deleteSync(recursive: true);
@@ -605,8 +604,6 @@ StreamController<String> _mockAppLinks(WidgetTester tester) {
     events,
     MockStreamHandler.inline(
       onListen: (arguments, sink) {
-        // A remount (restartTestApp) may listen before the old cancel.
-        unawaited(forward?.cancel());
         forward = links.stream.listen(sink.success);
       },
       onCancel: (arguments) {
