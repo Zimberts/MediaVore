@@ -278,6 +278,9 @@ Future<void> _openStorage(WidgetTester tester) async {
   await goToTab(tester, AppTab.me);
   final storage = find.byKey(const Key('profile_storage'));
   await tester.scrollUntilVisible(storage, 200, scrollable: _meScrollable());
+  // Centered: on a device the scroll can stop with the tile under the tab bar.
+  await Scrollable.ensureVisible(tester.element(storage), alignment: 0.5);
+  await pumpUntilSettled(tester);
   await tester.tap(storage);
   await pumpUntilSettled(tester);
   expect(find.byType(DataCacheSettingsPage), findsOneWidget);

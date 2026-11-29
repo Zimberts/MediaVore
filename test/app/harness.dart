@@ -27,6 +27,7 @@ import 'package:workmanager/workmanager.dart';
 import 'package:workmanager_android/workmanager_android.dart';
 
 import '../helpers/fake_image_cache.dart';
+import '../helpers/fake_image_http.dart';
 import '../helpers/fake_tmdb.dart';
 
 /// App booted by the running test.
@@ -79,7 +80,7 @@ class TestApp {
       _workmanager ??
       (throw StateError('workmanager is not mocked on a live device'));
 
-  final StreamController<String>? _links;
+  final StreamController<String> _links;
   final Directory _dir;
 
   /// Real repository, for assertions on persisted state.
@@ -87,11 +88,7 @@ class TestApp {
 
   /// Delivers [uri] as an incoming deep link (`app_links`).
   Future<void> openLink(WidgetTester tester, Uri uri) async {
-    final links = _links;
-    if (links == null) {
-      throw StateError('openLink is only available with mocked app_links');
-    }
-    links.add(uri.toString());
+    _links.add(uri.toString());
     await pumpUntilSettled(tester);
   }
 }
@@ -113,7 +110,6 @@ Future<TestApp> bootTestApp(
   final live = _isLiveBinding;
   final Directory dir;
   FakeWorkmanager? workmanager;
-  StreamController<String>? links;
 
   if (live) {
     final tmp = await getTemporaryDirectory();
@@ -133,6 +129,9 @@ Future<TestApp> bootTestApp(
         value: seed.tmdbCredential!,
       );
     }
+    _simulateKeyboard(tester);
+    _fakeImageHttp();
+    _hostScreen(tester);
   } else {
     dir = Directory(
       '${Directory.current.path}/test/tmp_app_'
@@ -151,8 +150,9 @@ Future<TestApp> bootTestApp(
     });
     workmanager = FakeWorkmanager();
     WorkmanagerPlatform.instance = workmanager;
-    links = _mockAppLinks(tester);
   }
+  // Incoming deep links are pushed by the test, on a device too.
+  final links = _mockAppLinks(tester);
 
   final images = FakeImageService();
   CachedNetworkImageProvider.defaultCacheManager = fakeImageCacheManager(
@@ -184,6 +184,41 @@ Future<TestApp> bootTestApp(
     rethrow;
   }
   return app;
+}
+
+/// Simulated keyboard, as under `flutter test`: the integration_test binding
+/// leaves text input to the platform, whose editing state can send back a
+/// previous text after [WidgetTester.enterText].
+void _simulateKeyboard(WidgetTester tester) {
+  final input = tester.testTextInput;
+  if (input.isRegistered) return;
+  input.register();
+  addTearDown(input.unregister);
+}
+
+/// The screen of `flutter test` (800x600 logical pixels, text scale 1,
+/// en_US), which the journeys are written against: on a taller device
+/// screen, Discover's two-title fixture page no longer scrolls, so its next
+/// page never loads.
+void _hostScreen(WidgetTester tester) {
+  tester.view
+    ..physicalSize = const Size(2400, 1800)
+    ..devicePixelRatio = 3;
+  tester.platformDispatcher
+    ..textScaleFactorTestValue = 1
+    ..localesTestValue = const [Locale('en', 'US')];
+  addTearDown(() {
+    tester.view.reset();
+    tester.platformDispatcher.clearAllTestValues();
+  });
+}
+
+/// No network, as under `flutter test`: the widgets that skip their image
+/// only when `FLUTTER_TEST` is set load `NetworkImage`s on a device.
+void _fakeImageHttp() {
+  final previous = HttpOverrides.current;
+  HttpOverrides.global = FakeImageHttpOverrides();
+  addTearDown(() => HttpOverrides.global = previous);
 }
 
 Future<void> _writePref(SharedPreferences prefs, String key, Object value) =>
@@ -279,7 +314,7 @@ Future<void> disposeTestApp(
     await prefs.clear();
     await const FlutterSecureStorage().deleteAll();
   }
-  await app._links?.close();
+  await app._links.close();
   if (app._dir.existsSync()) app._dir.deleteSync(recursive: true);
   if (!verifyTmdb) return;
   expect(
@@ -407,7 +442,9 @@ Future<void> pumpUntilSettled(
   int quietSteps = 10,
 }) async {
   final live = _isLiveBinding;
-  final effectiveStep = step ?? Duration(milliseconds: live ? 20 : 50);
+  // On a device the clock is real: [quietSteps] steps of 60 ms outlast the
+  // app's 500 ms debounces (search field), which schedule no frame.
+  final effectiveStep = step ?? Duration(milliseconds: live ? 60 : 50);
   final effectiveGap = realGap ?? Duration(milliseconds: live ? 0 : 5);
   final adapter = _current?.tmdb;
   var quiet = 0;
