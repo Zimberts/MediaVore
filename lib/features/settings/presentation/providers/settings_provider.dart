@@ -20,6 +20,7 @@ class SettingsProvider with ChangeNotifier {
   static const String watchProvidersCountryKey = 'watchProvidersCountry';
   static const String swipeModeEnabledKey = 'swipeModeEnabled';
   static const String autoCheckUpdatesKey = 'autoCheckUpdates';
+  static const String stackSagasKey = 'stackSagas';
 
   final SharedPreferences _prefs;
   final TmdbCredentialStore _credentials;
@@ -43,6 +44,7 @@ class SettingsProvider with ChangeNotifier {
   bool _swipeModeEnabled = true;
   String _swipeTargetList = 'watchlist';
   bool _autoCheckUpdates = true;
+  bool _stackSagas = true;
 
   AppPalette _lightPalette = AppPalette.defaultLight;
   AppPalette _darkPalette = AppPalette.defaultDark;
@@ -59,6 +61,7 @@ class SettingsProvider with ChangeNotifier {
   bool get isSwipeModeEnabled => _swipeModeEnabled;
   String get swipeTargetList => _swipeTargetList;
   bool get autoCheckUpdates => _autoCheckUpdates;
+  bool get stackSagas => _stackSagas;
 
   ThemeMode get themeMode => _themeMode;
   String get tmdbApiKey => _tmdbApiKey;
@@ -107,6 +110,7 @@ class SettingsProvider with ChangeNotifier {
     _swipeModeEnabled = _prefs.getBool(swipeModeEnabledKey) ?? true;
     _swipeTargetList = _prefs.getString('swipeTargetList') ?? 'watchlist';
     _autoCheckUpdates = _prefs.getBool(autoCheckUpdatesKey) ?? true;
+    _stackSagas = _prefs.getBool(stackSagasKey) ?? true;
 
     // Palettes are stored by stable identifier. Up to v1.3.0 they were
     // stored as an index (`lightAppTheme` / `darkAppTheme`) into lists of
@@ -185,6 +189,9 @@ class SettingsProvider with ChangeNotifier {
   Future<void> setAutoCheckUpdates(bool enabled) async {
     _autoCheckUpdates = enabled;
     await _prefs.setBool(autoCheckUpdatesKey, enabled);
+  Future<void> setStackSagas(bool enabled) async {
+    _stackSagas = enabled;
+    await _prefs.setBool(stackSagasKey, enabled);
     notifyListeners();
   }
 

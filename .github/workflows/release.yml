@@ -190,8 +190,9 @@ jobs:
         working-directory: dist
         run: sha256sum -c app-release.apk.sha256
 
-      # Named after the tag so downloads of different versions don't collide; plus a stable
-      # `mediavore.apk` alias for `releases/latest/download/mediavore.apk` (#375, #376).
+      # Named after the tag so downloads of different versions don't collide, plus a
+      # stable `mediavore.apk` alias so `releases/latest/download/mediavore.apk` works.
+      # Each checksum file keeps the name it hashes (`sha256sum -c` needs the downloaded file name).
       - name: Upload APK and checksum
         run: |
           apk="mediavore-$RELEASE_TAG.apk"
