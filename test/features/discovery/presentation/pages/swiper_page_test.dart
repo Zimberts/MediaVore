@@ -293,6 +293,32 @@ void main() {
   });
 
   testWidgets(
+    'displays plain empty state when only the default released-only filter is active',
+    (tester) async {
+      await settingsProvider.setSwiperFilters(
+        const SearchFilters(hideUnreleased: true),
+      );
+      when(
+        () => repo.discoverMedia(
+          type: any(named: 'type'),
+          page: any(named: 'page'),
+          filters: any(named: 'filters'),
+          genresMatchAny: any(named: 'genresMatchAny'),
+        ),
+      ).thenAnswer((_) async => []);
+
+      await tester.pumpWidget(buildTestWidget());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EmptyState), findsOneWidget);
+      expect(find.text('Plus de films'), findsOneWidget);
+      expect(find.text('Élargir les filtres'), findsNothing);
+      // The filter itself stays visible and active.
+      expect(find.text('Déjà sortis'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'displays filtered empty state with widen filters button when filters are active',
     (tester) async {
       await settingsProvider.setSwiperFilters(

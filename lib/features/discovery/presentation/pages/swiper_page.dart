@@ -286,7 +286,13 @@ class _SwiperPageState extends State<SwiperPage> {
                       ? Center(
                           child: Padding(
                             padding: const EdgeInsets.all(24.0),
-                            child: swiper.filters.hasActiveFilters
+                            // The default "Released only" filter is not a user
+                            // choice: an exhausted deck with only that filter
+                            // shows the plain empty state.
+                            child:
+                                swiper.filters
+                                    .copyWith(hideUnreleased: false)
+                                    .hasActiveFilters
                                 ? EmptyState(
                                     icon: Icons.filter_alt_off_outlined,
                                     title:
