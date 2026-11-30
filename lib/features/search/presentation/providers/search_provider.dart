@@ -88,6 +88,8 @@ class SearchProvider
   String _currentQuery = '';
   bool _hasMore = true;
   AppTab _selectedTab = AppTab.initial;
+  final StreamController<AppTab> _tabReselectedController =
+      StreamController<AppTab>.broadcast();
   LibrarySection _librarySection = LibrarySection.lists;
 
   // Filter states
@@ -167,6 +169,7 @@ class SearchProvider
   List<QuickAddOmission> get quickAddOmissions => _quickAddOmissions;
   bool get isQuickAddOmissionsLoading => _isQuickAddOmissionsLoading;
   AppTab get selectedTab => _selectedTab;
+  Stream<AppTab> get onTabReselected => _tabReselectedController.stream;
   LibrarySection get librarySection => _librarySection;
 
   @override
@@ -207,6 +210,7 @@ class SearchProvider
     _notificationProvider.removeListener(notifyListeners);
     _cacheAdminProvider.removeListener(notifyListeners);
     localeService?.removeListener(_onLanguageChanged);
+    _tabReselectedController.close();
     if (_ownsLibraryProvider) _libraryProvider.dispose();
     if (_ownsNotificationProvider) _notificationProvider.dispose();
     if (_ownsCacheAdminProvider) _cacheAdminProvider.dispose();
@@ -255,6 +259,12 @@ class SearchProvider
       _selectedTab = tab;
       notifyListeners();
     }
+  }
+
+  /// Notifies listeners when the currently active [tab] is tapped again.
+  void reselectTab(AppTab tab) {
+    if (_selectedTab != tab) return;
+    _tabReselectedController.add(tab);
   }
 
   void setLibrarySection(LibrarySection section) {
@@ -529,6 +539,25 @@ class SearchProvider
   Future<void> removeFromList(MediaItem item, String listName) async {
     await _libraryProvider.removeFromList(item, listName);
     if (listName == tonightListName) {
+      await _loadTonightListItems(notify: false);
+    }
+  }
+
+  /// Moves (or copies when [keepSource] is true) [items] from [fromList] to
+  /// [toList], preserving their order and skipping duplicates in [toList].
+  Future<void> moveItems(
+    List<MediaItem> items,
+    String fromList,
+    String toList, {
+    bool keepSource = false,
+  }) async {
+    await _libraryProvider.moveItems(
+      items,
+      fromList,
+      toList,
+      keepSource: keepSource,
+    );
+    if (fromList == tonightListName || toList == tonightListName) {
       await _loadTonightListItems(notify: false);
     }
   }

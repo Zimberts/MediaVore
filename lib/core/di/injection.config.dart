@@ -25,6 +25,11 @@ import '../../features/achievements/domain/repositories/achievement_repository.d
     as _i282;
 import '../../features/achievements/presentation/providers/achievement_provider.dart'
     as _i393;
+import '../../features/books/data/datasources/book_remote_data_source.dart'
+    as _i906;
+import '../../features/books/data/repositories/book_repository_impl.dart'
+    as _i661;
+import '../../features/books/domain/repositories/book_repository.dart' as _i674;
 import '../../features/media_details/data/datasources/manual_media_local_data_source.dart'
     as _i642;
 import '../../features/media_details/data/datasources/media_list_local_data_source.dart'
@@ -90,6 +95,9 @@ Future<_i174.GetIt> init(
       prefs: gh<_i460.SharedPreferences>(),
     ),
   );
+  gh.lazySingleton<_i906.BookRemoteDataSource>(
+    () => _i906.BookRemoteDataSource(gh<_i361.Dio>()),
+  );
   await gh.singletonAsync<_i1033.TmdbCredentialStore>(
     () => registerModule.tmdbCredentialStore(
       gh<_i558.FlutterSecureStorage>(),
@@ -104,6 +112,19 @@ Future<_i174.GetIt> init(
       locale: gh<_i903.LocaleService>(),
     ),
   );
+  gh.lazySingleton<_i386.MediaRepository>(
+    () => _i922.MediaRepositoryImpl(
+      remoteDataSource: gh<_i763.MediaRemoteDataSource>(),
+      localDataSource: gh<_i801.MediaListLocalDataSource>(),
+      cache: gh<_i384.MediaCache>(),
+      manualMediaDataSource: gh<_i642.ManualMediaLocalDataSource>(),
+      warmupPolicy: gh<_i356.CacheWarmupPolicy>(),
+      localeService: gh<_i903.LocaleService>(),
+      credentialStore: gh<_i1033.TmdbCredentialStore>(),
+      prefs: gh<_i460.SharedPreferences>(),
+      autoInit: gh<bool>(),
+    ),
+  );
   gh.lazySingleton<_i642.ManualMediaLocalDataSource>(
     () => _i642.ManualMediaLocalDataSource(
       gh<_i214.Isar>(),
@@ -113,19 +134,15 @@ Future<_i174.GetIt> init(
   gh.lazySingleton<_i393.AchievementProvider>(
     () => _i393.AchievementProvider(gh<_i282.AchievementRepository>()),
   );
-  gh.lazySingleton<_i248.AchievementMediaSource>(
-    () => _i248.CachedAchievementMediaSource(gh<_i384.MediaCache>()),
+  gh.lazySingleton<_i674.BookRepository>(
+    () => _i661.BookRepositoryImpl(
+      remoteDataSource: gh<_i906.BookRemoteDataSource>(),
+    ),
   );
-  gh.lazySingleton<_i386.MediaRepository>(
-    () => _i922.MediaRepositoryImpl(
-      remoteDataSource: gh<_i763.MediaRemoteDataSource>(),
-      localDataSource: gh<_i801.MediaListLocalDataSource>(),
-      cache: gh<_i384.MediaCache>(),
-      warmupPolicy: gh<_i356.CacheWarmupPolicy>(),
-      localeService: gh<_i903.LocaleService>(),
-      credentialStore: gh<_i1033.TmdbCredentialStore>(),
-      prefs: gh<_i460.SharedPreferences>(),
-      autoInit: gh<bool>(),
+  gh.lazySingleton<_i248.AchievementMediaSource>(
+    () => _i248.CachedAchievementMediaSource(
+      gh<_i384.MediaCache>(),
+      gh<_i642.ManualMediaLocalDataSource>(),
     ),
   );
   return getIt;

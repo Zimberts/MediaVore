@@ -1282,6 +1282,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get achievementsAllLevelsCompleted => 'Tous les niveaux terminés';
 
   @override
+  String get achievementsHiddenMask => '???';
+
+  @override
   String achievementLevelUnlocked(int level) {
     return 'Niveau $level débloqué !';
   }
@@ -1349,8 +1352,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous avez passé en revue tous les films disponibles pour le moment.';
 
   @override
-  String swiperSessionStats(int added, int discarded) {
-    return '$added ajoutés · $discarded écartés';
+  String swiperSessionStats(int added, int seen, int discarded) {
+    return '$added ajoutés · $seen vus · $discarded écartés';
   }
 
   @override
@@ -1604,6 +1607,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get discoverConnectTmdb => 'Connexion à TMDB';
+
+  @override
+  String get discoverScrollToTop => 'Revenir en haut';
 
   @override
   String get libraryTypeAll => 'Tout';
@@ -2860,6 +2866,40 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsAboutTmdb =>
       'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.';
+
+  @override
+  String get listsMoveOrCopy => 'Déplacer ou copier vers une autre liste';
+
+  @override
+  String get listsMoveOrCopyTitle => 'Déplacer ou copier vers…';
+
+  @override
+  String get listsActionMove => 'Déplacer';
+
+  @override
+  String get listsActionCopy => 'Copier';
+
+  @override
+  String listsMovedNotification(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count éléments déplacés vers $list',
+      one: '1 élément déplacé vers $list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String listsCopiedNotification(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count éléments copiés vers $list',
+      one: '1 élément copié vers $list',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get manualMediaAddTitle => 'Ajouter à la main';
