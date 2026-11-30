@@ -148,6 +148,44 @@ void main() {
   }
 
   group('OnboardingPage', () {
+    testWidgets(
+      'should go back one step on system back, and stay on Welcome at first launch',
+      (tester) async {
+        await openOnboarding(tester);
+        await tester.tap(find.byKey(const Key('onboarding_start')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('onboarding_step_tour')), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('onboarding_step_welcome')),
+          findsOneWidget,
+        );
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(OnboardingPage), findsOneWidget);
+      },
+    );
+
+    testWidgets('should close the replay on system back from Welcome', (
+      tester,
+    ) async {
+      var popped = false;
+      await openOnboarding(
+        tester,
+        reviewOnly: true,
+        onPopped: () => popped = true,
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(OnboardingPage), findsNothing);
+      expect(popped, isTrue);
+    });
+
     testWidgets('should switch language on the Welcome step', (tester) async {
       await openOnboarding(tester);
 

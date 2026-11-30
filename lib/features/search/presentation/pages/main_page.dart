@@ -3,9 +3,6 @@ import 'dart:collection';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
-import 'package:isar_community/isar.dart';
-import 'package:mediavore/core/database/app_database.dart';
-import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/navigation/app_tab_bar.dart';
@@ -19,7 +16,6 @@ import 'package:mediavore/features/library/presentation/pages/library_page.dart'
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/onboarding/presentation/pages/onboarding_page.dart';
 import 'package:mediavore/features/profile/presentation/pages/profile_page.dart';
-import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/pages/search_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/search/presentation/widgets/incoming_list_sheet.dart';
@@ -72,6 +68,9 @@ class _MainPageState extends State<MainPage> {
   @override
   void initState() {
     super.initState();
+    // Set before any deep link can arrive, so a share link opened on a cold
+    // first launch waits for the onboarding instead of racing it.
+    _isOnboardingActive = !context.read<SettingsProvider>().onboardingCompleted;
     _initDeepLinks();
 
     // Listen for achievements
@@ -81,21 +80,7 @@ class _MainPageState extends State<MainPage> {
         _queueAchievementNotification,
       );
 
-      // Check if first-launch onboarding should be shown.
-      final settings = context.read<SettingsProvider>();
-      if (!settings.onboardingCompleted) {
-        if (locator.isRegistered<Isar>()) {
-          if (hasExistingUserDataInIsar(locator<Isar>())) {
-            unawaited(settings.setOnboardingCompleted(true));
-          } else {
-            _isOnboardingActive = true;
-            unawaited(_showOnboarding());
-          }
-        } else {
-          _isOnboardingActive = true;
-          unawaited(_maybeShowOnboarding());
-        }
-      }
+      if (_isOnboardingActive) unawaited(_showOnboarding());
     });
   }
 
@@ -232,24 +217,7 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  /// First-launch onboarding flow (async fallback when Isar is not registered,
-  /// e.g. mocked widget tests). Skips automatically for existing users.
-  Future<void> _maybeShowOnboarding() async {
-    try {
-      final settings = context.read<SettingsProvider>();
-      final repo = context.read<SearchProvider>().repository;
-      if (await _hasExistingUserData(repo)) {
-        await settings.setOnboardingCompleted(true);
-        return;
-      }
-      if (!mounted) return;
-      await _pushOnboarding();
-    } finally {
-      _finishOnboardingWait();
-    }
-  }
-
-  /// Pushes [OnboardingPage] and shows the TMDB reminder if no key was saved.
+  /// First-launch onboarding; replays any deep link received meanwhile.
   Future<void> _showOnboarding() async {
     try {
       await _pushOnboarding();
@@ -284,22 +252,6 @@ class _MainPageState extends State<MainPage> {
     if (pending != null && mounted) {
       _handleLink(pending);
     }
-  }
-
-  Future<bool> _hasExistingUserData(MediaRepository repo) async {
-    final seen = await repo.getSeenItems();
-    if (seen.isNotEmpty) return true;
-    final lists = await repo.getAllListNames();
-    for (final name in lists) {
-      if (name != 'watchlist') return true;
-      final entries = await repo.getListEntries(name);
-      if (entries.isNotEmpty) return true;
-    }
-    final notified = await repo.getNotifiedItems();
-    if (notified.isNotEmpty) return true;
-    final liked = await repo.getLikedEntries();
-    if (liked.isNotEmpty) return true;
-    return false;
   }
 }
 

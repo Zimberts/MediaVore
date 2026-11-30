@@ -17,9 +17,13 @@ class OnboardingPage extends StatefulWidget {
   final bool reviewOnly;
 
   /// Overridable for tests; passed through to [TmdbCredentialPage].
-  final UrlOpener? openUrl;
+  final UrlOpener openUrl;
 
-  const OnboardingPage({super.key, this.reviewOnly = false, this.openUrl});
+  const OnboardingPage({
+    super.key,
+    this.reviewOnly = false,
+    this.openUrl = openUrlExternally,
+  });
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
@@ -30,7 +34,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   int _step = 0;
   int _tourPage = 0;
+
+  /// True while the picked backup file is read (shows the spinner).
   bool _isReadingBackup = false;
+
+  /// True from the file pick until the import finishes or is cancelled;
+  /// keeps the import and skip actions disabled meanwhile.
+  bool _isImporting = false;
   late final PageController _tourController;
 
   @override
@@ -83,13 +93,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }
 
   Future<void> _handleImport() async {
-    final imported = await importBackupWithPreview(
-      context,
-      context.read<SearchProvider>(),
-      onReadingChanged: (reading) {
-        if (mounted) setState(() => _isReadingBackup = reading);
-      },
-    );
+    if (_isImporting) return;
+    setState(() => _isImporting = true);
+    final bool imported;
+    try {
+      imported = await importBackupWithPreview(
+        context,
+        context.read<SearchProvider>(),
+        onReadingChanged: (reading) {
+          if (mounted) setState(() => _isReadingBackup = reading);
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _isImporting = false);
+    }
     if (imported && mounted) {
       await _finishOnboarding();
     }
@@ -102,7 +119,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final totalSteps = widget.reviewOnly ? 2 : 4;
 
     return PopScope(
-      canPop: widget.reviewOnly,
+      // The system back button walks back through the steps; only the first
+      // step of the replay from Settings can close the page.
+      canPop: widget.reviewOnly && _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_isImporting) _handleBack();
+      },
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
@@ -136,7 +158,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           actions: [
             TextButton(
               key: const Key('onboarding_skip'),
-              onPressed: _isReadingBackup ? null : _finishOnboarding,
+              onPressed: _isImporting ? null : _finishOnboarding,
               child: Text(l10n.onboardingSkip),
             ),
           ],
@@ -158,7 +180,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
             key: const Key('onboarding_step_tmdb'),
             onboarding: true,
             embedded: true,
-            openUrl: widget.openUrl ?? const TmdbCredentialPage().openUrl,
+            openUrl: widget.openUrl,
             onDone: (_) {
               if (mounted) setState(() => _step = 3);
             },
@@ -166,6 +188,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           _ => _ImportStep(
             key: const Key('onboarding_step_import'),
             isReading: _isReadingBackup,
+            isBusy: _isImporting,
             onImport: _handleImport,
             onSkip: _finishOnboarding,
           ),
@@ -431,12 +454,14 @@ class _TourCard extends StatelessWidget {
 
 class _ImportStep extends StatelessWidget {
   final bool isReading;
+  final bool isBusy;
   final VoidCallback onImport;
   final VoidCallback onSkip;
 
   const _ImportStep({
     super.key,
     required this.isReading,
+    required this.isBusy,
     required this.onImport,
     required this.onSkip,
   });
@@ -502,7 +527,7 @@ class _ImportStep extends StatelessWidget {
                       )
                     : const Icon(Icons.file_open_outlined),
                 label: Text(l10n.onboardingImportButton),
-                onPressed: isReading ? null : onImport,
+                onPressed: isBusy ? null : onImport,
               ),
             ),
             const SizedBox(height: 8),
@@ -510,7 +535,7 @@ class _ImportStep extends StatelessWidget {
               width: double.infinity,
               child: TextButton(
                 key: const Key('onboarding_import_skip'),
-                onPressed: isReading ? null : onSkip,
+                onPressed: isBusy ? null : onSkip,
                 child: Text(l10n.onboardingImportSkip),
               ),
             ),

@@ -493,6 +493,33 @@ void main() {
       },
     );
 
+    test(
+      'should treat onboardingCompleted as true when local data exists without a key',
+      () {
+        final newProvider = SettingsProvider(
+          mockPrefs,
+          FakeTmdbCredentialStore(),
+          hasExistingUserData: () => true,
+        );
+        expect(newProvider.onboardingCompleted, isTrue);
+      },
+    );
+
+    test('should not check local data once onboarding is stored', () {
+      when(
+        () => mockPrefs.getBool(SettingsProvider.onboardingCompletedKey),
+      ).thenReturn(false);
+      var checked = false;
+
+      final newProvider = SettingsProvider(
+        mockPrefs,
+        FakeTmdbCredentialStore(),
+        hasExistingUserData: () => checked = true,
+      );
+      expect(newProvider.onboardingCompleted, isFalse);
+      expect(checked, isFalse);
+    });
+
     test('should load onboardingCompleted from SharedPreferences', () {
       when(
         () => mockPrefs.getBool(SettingsProvider.onboardingCompletedKey),

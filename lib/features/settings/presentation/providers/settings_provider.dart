@@ -23,13 +23,19 @@ class SettingsProvider with ChangeNotifier {
 
   final SharedPreferences _prefs;
   final TmdbCredentialStore _credentials;
+
+  /// Whether local storage already holds user data; lets users upgrading
+  /// from a version without onboarding skip it.
+  final bool Function()? _hasExistingUserData;
   final LocaleService? _localeService;
 
   SettingsProvider(
     this._prefs,
     this._credentials, {
     LocaleService? localeService,
-  }) : _localeService = localeService {
+    bool Function()? hasExistingUserData,
+  }) : _localeService = localeService,
+       _hasExistingUserData = hasExistingUserData {
     _loadSettings();
   }
 
@@ -129,9 +135,11 @@ class SettingsProvider with ChangeNotifier {
     _tmdbApiKey = _credentials.credential;
 
     final storedOnboarding = _prefs.getBool(onboardingCompletedKey);
-    // Existing users (upgrading from <= 1.4) already have a TMDB key:
-    // treat onboarding as completed so it is not shown on update.
-    _onboardingCompleted = storedOnboarding ?? _tmdbApiKey.isNotEmpty;
+    // Existing users (upgrading from <= 1.4) already have a TMDB key or local
+    // data: treat onboarding as completed so it is not shown on update.
+    _onboardingCompleted =
+        storedOnboarding ??
+        (_tmdbApiKey.isNotEmpty || (_hasExistingUserData?.call() ?? false));
 
     notifyListeners();
   }

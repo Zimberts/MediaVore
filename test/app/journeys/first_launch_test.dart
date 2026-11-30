@@ -176,6 +176,10 @@ void main() {
       'should skip onboarding for existing users with local data',
       (tester, app) async {
         expect(find.byType(OnboardingPage), findsNothing);
+        // Nothing on screen changes while Home loads the seeded history from
+        // Isar: wait longer than the default quiet window so those loads end
+        // before the teardown unmounts their providers.
+        await pumpUntilSettled(tester, quietSteps: 40);
       },
       seed: AppSeed(
         tmdbCredential: null,

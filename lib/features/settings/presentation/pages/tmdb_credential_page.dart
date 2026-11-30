@@ -14,7 +14,8 @@ final Uri tmdbApiSettingsUri = Uri.parse(
 /// Opens [uri] outside the app; returns whether it worked.
 typedef UrlOpener = Future<bool> Function(Uri uri);
 
-Future<bool> _openExternally(Uri uri) async {
+/// Default [UrlOpener]: opens [uri] in an external application.
+Future<bool> openUrlExternally(Uri uri) async {
   try {
     return await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (e) {
@@ -47,7 +48,7 @@ class TmdbCredentialPage extends StatefulWidget {
     this.onboarding = false,
     this.embedded = false,
     this.onDone,
-    this.openUrl = _openExternally,
+    this.openUrl = openUrlExternally,
   });
 
   @override
