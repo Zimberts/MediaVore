@@ -132,10 +132,8 @@ Future<bool> _watchlistShowsMovie(WidgetTester tester) async {
   await goToTab(tester, AppTab.library);
   _search(tester).setLibrarySection(LibrarySection.lists);
   await pumpUntilSettled(tester);
-  // Centred first: on a device the tap missed the tile once (CI, API 34).
   final watchlist = find.byKey(const ValueKey('library_list_watchlist'));
-  await Scrollable.ensureVisible(tester.element(watchlist), alignment: 0.5);
-  await pumpUntilSettled(tester);
+  await centreForTap(tester, watchlist);
   await tester.tap(watchlist);
   // The list is read from the database (real I/O on a device).
   final movie = find.byKey(const ValueKey('${_movieId}_movie'));

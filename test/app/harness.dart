@@ -457,6 +457,15 @@ Future<void> _applySeed(AppSeed seed) async {
   if (seed.seen.isNotEmpty) await repository.markManyAsSeen(seed.seen);
 }
 
+/// Scrolls [finder] to the middle of its scrollable and waits for the
+/// scroll to settle, before a tap: on a device a plain scroll can stop with
+/// the target under a bar (tab bar, sheet buttons) or still moving, and the
+/// tap misses.
+Future<void> centreForTap(WidgetTester tester, Finder finder) async {
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await pumpUntilSettled(tester);
+}
+
 /// Pumps frames and lets real I/O (Isar) complete until the app is idle:
 /// no scheduled frame and no TMDB request in flight for [quietSteps]
 /// consecutive steps.

@@ -114,9 +114,7 @@ void registerFirstLaunchJourney() {
             )
             .first,
       );
-      // Centered: on a device the scroll can stop with it under the tab bar.
-      await Scrollable.ensureVisible(tester.element(keyEntry), alignment: 0.5);
-      await pumpUntilSettled(tester);
+      await centreForTap(tester, keyEntry);
       await tester.tap(keyEntry);
       await pumpUntilSettled(tester);
       await tester.tap(find.byKey(const Key('tmdb_credential_remove')));
