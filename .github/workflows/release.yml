@@ -127,7 +127,8 @@ jobs:
       # APK = GitHub release download (#239), AAB = Play Store upload (#242). Same build number.
       - name: Build APK and AAB
         run: |
-          flutter build apk --release --build-number "$BUILD_NUMBER"
+          # Only the GitHub APK updates itself in-app (#487); the Play AAB must not ask for REQUEST_INSTALL_PACKAGES.
+          flutter build apk --release --build-number "$BUILD_NUMBER" --dart-define=MEDIAVORE_GITHUB_UPDATES=true
           flutter build appbundle --release --build-number "$BUILD_NUMBER"
         env:
           BUILD_NUMBER: ${{ github.run_number }}

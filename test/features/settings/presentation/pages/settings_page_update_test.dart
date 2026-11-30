@@ -35,10 +35,11 @@ void main() {
     updateProvider = AppUpdateProvider(mockUpdateService, isAndroid: true);
   });
 
-  Widget buildApp() => MultiProvider(
+  Widget buildApp({bool withUpdates = true}) => MultiProvider(
     providers: [
       ChangeNotifierProvider<SettingsProvider>.value(value: settings),
-      ChangeNotifierProvider<AppUpdateProvider>.value(value: updateProvider),
+      if (withUpdates)
+        ChangeNotifierProvider<AppUpdateProvider>.value(value: updateProvider),
     ],
     child: MaterialApp(
       localizationsDelegates: const [
@@ -54,6 +55,25 @@ void main() {
   );
 
   group('SettingsPage update controls', () {
+    testWidgets('should hide the update controls in a build without them', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(buildApp(withUpdates: false));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('settings_auto_check_updates_switch')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('settings_check_updates_tile')),
+        findsNothing,
+      );
+    });
+
     testWidgets('should toggle auto check updates setting', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 1600));
       addTearDown(() => tester.binding.setSurfaceSize(null));

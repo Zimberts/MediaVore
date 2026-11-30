@@ -14,6 +14,7 @@ import 'package:mediavore/core/services/app_update_service.dart';
 import 'package:mediavore/core/services/background_task_service.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/theme/font_licenses.dart';
+import 'package:mediavore/core/utils/app_distribution.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
@@ -316,9 +317,12 @@ class _MediaVoreAppState extends State<MediaVoreApp>
         ChangeNotifierProvider(
           create: (context) => locator<AchievementProvider>(),
         ),
-        ChangeNotifierProvider(
-          create: (context) => AppUpdateProvider(locator<AppUpdateService>()),
-        ),
+        // Only the APK published on GitHub updates itself (#487): Google
+        // Play forbids self-updates through REQUEST_INSTALL_PACKAGES.
+        if (githubUpdatesEnabled)
+          ChangeNotifierProvider(
+            create: (context) => AppUpdateProvider(locator<AppUpdateService>()),
+          ),
         // Session states live above the tabs so that they survive a change
         // of tab.
         ChangeNotifierProvider(create: (context) => HomeSessionProvider()),

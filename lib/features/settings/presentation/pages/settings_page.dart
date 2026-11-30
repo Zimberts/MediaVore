@@ -248,14 +248,17 @@ class SettingsPage extends StatelessWidget {
 
           // 3. À propos
           _SectionHeader(title: l10n.settingsSectionAbout),
-          SwitchListTile(
-            key: const Key('settings_auto_check_updates_switch'),
-            title: Text(l10n.settingsAutoCheckUpdates),
-            subtitle: Text(l10n.settingsAutoCheckUpdatesSubtitle),
-            value: settings.autoCheckUpdates,
-            onChanged: settings.setAutoCheckUpdates,
-          ),
-          const _AppUpdateTile(),
+          // In-app updates exist only in the GitHub APK (see main.dart).
+          if (context.read<AppUpdateProvider?>() != null) ...[
+            SwitchListTile(
+              key: const Key('settings_auto_check_updates_switch'),
+              title: Text(l10n.settingsAutoCheckUpdates),
+              subtitle: Text(l10n.settingsAutoCheckUpdatesSubtitle),
+              value: settings.autoCheckUpdates,
+              onChanged: settings.setAutoCheckUpdates,
+            ),
+            const _AppUpdateTile(),
+          ],
           AboutListTile(
             icon: const Icon(Icons.info_outline),
             applicationName: l10n.appTitle,
