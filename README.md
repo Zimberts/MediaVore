@@ -1,10 +1,12 @@
-[Français](README.fr.md)
-
 <p align="center">
   <img src="assets/icon/app_icon.png" alt="MediaVore icon" width="96" />
 </p>
 
 <h1 align="center">MediaVore</h1>
+
+<p align="center">
+  🇬🇧 <strong>English</strong> &nbsp;|&nbsp; 🇫🇷 <a href="README.fr.md">Français</a>
+</p>
 
 <p align="center">
   A local-first Flutter app to track movies and TV series you have watched or want to watch.
