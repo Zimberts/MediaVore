@@ -53,7 +53,7 @@ dev_dependencies:
   flutter_cache_manager: ^3.4.1
   path_provider_platform_interface: ^2.1.2
   workmanager_android: ^0.10.9
-  injectable_generator: ^2.10.0
+  injectable_generator: ^2.12.1
   isar_community_generator: ^3.4.1
   build_runner: ^2.4.8
   flutter_launcher_icons: ^0.13.1
