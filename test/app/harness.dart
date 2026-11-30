@@ -243,7 +243,13 @@ Future<void> _deleteLeftoverDatabase() async {
 
 /// Cancels the background tasks a previous run (or a manual launch) left in
 /// the device's real WorkManager, before it is faked.
+///
+/// The integration_test entry point does not run the Dart plugin registrant,
+/// so the Android implementation is registered here: without it the call
+/// reaches the placeholder and cancels nothing.
 Future<void> _cancelBackgroundTasks() async {
+  if (!Platform.isAndroid) return;
+  WorkmanagerAndroid.registerWith();
   try {
     await Workmanager().cancelAll();
   } catch (e) {
@@ -473,12 +479,45 @@ Future<void> centreForTap(WidgetTester tester, Finder finder) async {
 /// Each step gives real time to native I/O ([realGap]) then advances fake
 /// time by [step]. Bounded by [timeout] of fake time: an infinite animation
 /// (spinner, shimmer) does not block, the pump just stops at the bound.
+///
+/// On a device, it also waits for the achievement banners to go away: they
+/// stay up 4 s of real time over the top of the page (where the Library
+/// lists and the Discover mode switch are) and swallow the next tap.
 Future<void> pumpUntilSettled(
   WidgetTester tester, {
   Duration? step,
   Duration timeout = const Duration(seconds: 10),
   Duration? realGap,
   int quietSteps = 10,
+}) async {
+  // Bounded: a queue of banners shows one at a time, 300 ms apart.
+  for (var round = 0; round < 10; round++) {
+    await _settle(
+      tester,
+      step: step,
+      timeout: timeout,
+      realGap: realGap,
+      quietSteps: quietSteps,
+    );
+    if (!_isLiveBinding || _achievementBanner.evaluate().isEmpty) return;
+    for (var i = 0; i < 60 && _achievementBanner.evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+}
+
+/// The banner `MainPage` shows when an achievement unlocks.
+final Finder _achievementBanner = find.byWidgetPredicate((widget) {
+  final key = widget.key;
+  return key is ValueKey<String> && key.value.startsWith('achievement_banner_');
+});
+
+Future<void> _settle(
+  WidgetTester tester, {
+  required Duration? step,
+  required Duration timeout,
+  required Duration? realGap,
+  required int quietSteps,
 }) async {
   final live = _isLiveBinding;
   // On a device the clock is real: [quietSteps] steps of 60 ms outlast the
