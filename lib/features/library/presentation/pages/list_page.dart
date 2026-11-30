@@ -424,10 +424,24 @@ class ListPageState extends State<ListPage> {
   }
 
   void _toggleSagaExpanded(int collectionId) {
+    // Expanding the first saga (or collapsing the last one) in manual sort
+    // swaps the reorderable grid for a sliver grid: the new scrollable starts
+    // at 0, so carry the offset over.
+    final offset = _scrollController.hasClients
+        ? _scrollController.offset
+        : null;
     setState(() {
       if (!_expandedSagaIds.remove(collectionId)) {
         _expandedSagaIds.add(collectionId);
       }
+    });
+    if (offset == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      _scrollController.jumpTo(
+        offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
     });
   }
 
@@ -830,7 +844,14 @@ class ListPageState extends State<ListPage> {
     );
   }
 
-  Widget _buildGridEntry(ListEntry entry, SearchProvider provider) {
+  /// Builds one grid cell. In a [ReorderableGridView] ([reorderable]) the
+  /// long press belongs to the grid (drag, or edit mode on a short drag), so
+  /// the cell must not claim it.
+  Widget _buildGridEntry(
+    ListEntry entry,
+    SearchProvider provider, {
+    bool reorderable = false,
+  }) {
     switch (entry) {
       case SingleListEntry(:final item):
         final isSelected = _selectedItems.contains(
@@ -849,7 +870,7 @@ class ListPageState extends State<ListPage> {
               unawaited(_openMediaDetail(item));
             }
           },
-          onLongPress: _isEditMode
+          onLongPress: _isEditMode || reorderable
               ? null
               : () => _enterEditModeWithEntry(entry),
         );
@@ -870,7 +891,7 @@ class ListPageState extends State<ListPage> {
               _toggleSagaExpanded(entry.collectionId);
             }
           },
-          onLongPress: _isEditMode
+          onLongPress: _isEditMode || reorderable
               ? null
               : () => _enterEditModeWithEntry(entry),
         );
@@ -895,8 +916,11 @@ class ListPageState extends State<ListPage> {
         final canReorder =
             _sortMethod == ListSortMethod.manual &&
             !_isReversed &&
-            !_isEditMode &&
-            _expandedSagaIds.isEmpty;
+            !entries.any(
+              (e) =>
+                  e is SagaListEntry &&
+                  _expandedSagaIds.contains(e.collectionId),
+            );
 
         if (!canReorder) {
           final slivers = <Widget>[];
@@ -973,6 +997,7 @@ class ListPageState extends State<ListPage> {
 
           return CustomScrollView(
             controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
             clipBehavior: Clip.none,
             slivers: [
               for (final sliver in slivers)
@@ -989,6 +1014,10 @@ class ListPageState extends State<ListPage> {
         }
 
         return ReorderableGridView.builder(
+          // An explicit controller makes the view non-primary: keep it
+          // scrollable when short so pull-to-refresh still works.
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(_gridPadding),
           clipBehavior: Clip.none,
           dragEnabled: !_isEditMode,
@@ -1006,7 +1035,7 @@ class ListPageState extends State<ListPage> {
             await _onReorderEntries(entries, provider, oldIndex, newIndex);
           },
           itemBuilder: (context, index) =>
-              _buildGridEntry(entries[index], provider),
+              _buildGridEntry(entries[index], provider, reorderable: true),
         );
       },
     );

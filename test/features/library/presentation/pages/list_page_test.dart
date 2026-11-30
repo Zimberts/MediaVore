@@ -16,6 +16,7 @@ import 'package:mediavore/features/settings/presentation/providers/settings_prov
 import 'package:mediavore/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
+import 'package:reorderable_grid_view/reorderable_grid_view.dart';
 
 import '../../../../helpers/mocks.dart';
 
@@ -753,6 +754,81 @@ void main() {
         expect(find.byType(ListSagaGridHeader), findsNothing);
         expect(find.byType(ListSagaGridItem), findsOneWidget);
       });
+
+      testWidgets(
+        'keeps the scroll offset when expanding a saga in manual grid',
+        (tester) async {
+          await settingsProvider.setDisplayMode(DisplayMode.grid);
+          when(() => mockRepo.getListEntries('watchlist')).thenAnswer(
+            (_) async => [
+              for (var i = 1; i <= 30; i++) '$i:movie',
+              '120:movie',
+              '121:movie',
+            ],
+          );
+          when(
+            () => mockRepo.getMediaDetails(any(), type: any(named: 'type')),
+          ).thenAnswer((invocation) async {
+            final id = invocation.positionalArguments[0] as int;
+            final item = switch (id) {
+              120 => lotr1,
+              121 => lotr2,
+              _ => MediaItem(
+                id: id,
+                title: 'Item $id',
+                overview: '',
+                releaseDate: '2010',
+              ),
+            };
+            return MediaDetails(item: item, cast: []);
+          });
+
+          await tester.pumpWidget(buildTestWidget());
+          await tester.pumpAndSettle();
+
+          final saga = find.text('Le Seigneur des Anneaux');
+          await tester.scrollUntilVisible(
+            saga,
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          double offset() => tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .pixels;
+          final before = offset();
+          expect(before, greaterThan(0));
+
+          await tester.tap(saga);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ListSagaGridHeader), findsOneWidget);
+          expect(offset(), before);
+        },
+      );
+
+      testWidgets(
+        'turning stacking off with a saga expanded restores manual reordering',
+        (tester) async {
+          await settingsProvider.setDisplayMode(DisplayMode.grid);
+          stubMixedList();
+
+          await tester.pumpWidget(buildTestWidget());
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text('Le Seigneur des Anneaux'));
+          await tester.pumpAndSettle();
+          expect(find.byType(ListSagaGridHeader), findsOneWidget);
+          expect(find.byType(ReorderableGridView), findsNothing);
+
+          await settingsProvider.setStackSagas(false);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(ListSagaGridHeader), findsNothing);
+          expect(find.byType(ReorderableGridView), findsOneWidget);
+        },
+      );
 
       testWidgets(
         'display mode sheet toggle disables and re-enables saga stacking',
