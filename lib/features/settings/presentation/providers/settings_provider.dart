@@ -22,6 +22,7 @@ class SettingsProvider with ChangeNotifier {
   static const String watchProvidersCountryKey = 'watchProvidersCountry';
   static const String swipeModeEnabledKey = 'swipeModeEnabled';
   static const String swiperFiltersKey = 'swiperFilters';
+  static const String stackSagasKey = 'stackSagas';
 
   final SharedPreferences _prefs;
   final TmdbCredentialStore _credentials;
@@ -45,6 +46,7 @@ class SettingsProvider with ChangeNotifier {
   bool _swipeModeEnabled = true;
   String _swipeTargetList = 'watchlist';
   SearchFilters _swiperFilters = const SearchFilters(hideUnreleased: true);
+  bool _stackSagas = true;
 
   AppPalette _lightPalette = AppPalette.defaultLight;
   AppPalette _darkPalette = AppPalette.defaultDark;
@@ -61,6 +63,7 @@ class SettingsProvider with ChangeNotifier {
   bool get isSwipeModeEnabled => _swipeModeEnabled;
   String get swipeTargetList => _swipeTargetList;
   SearchFilters get swiperFilters => _swiperFilters;
+  bool get stackSagas => _stackSagas;
 
   ThemeMode get themeMode => _themeMode;
   String get tmdbApiKey => _tmdbApiKey;
@@ -121,6 +124,7 @@ class SettingsProvider with ChangeNotifier {
     } else {
       _swiperFilters = const SearchFilters(hideUnreleased: true);
     }
+    _stackSagas = _prefs.getBool(stackSagasKey) ?? true;
 
     // Palettes are stored by stable identifier. Up to v1.3.0 they were
     // stored as an index (`lightAppTheme` / `darkAppTheme`) into lists of
@@ -199,6 +203,9 @@ class SettingsProvider with ChangeNotifier {
   Future<void> setSwiperFilters(SearchFilters filters) async {
     _swiperFilters = filters;
     await _prefs.setString(swiperFiltersKey, jsonEncode(filters.toJson()));
+  Future<void> setStackSagas(bool enabled) async {
+    _stackSagas = enabled;
+    await _prefs.setBool(stackSagasKey, enabled);
     notifyListeners();
   }
 
