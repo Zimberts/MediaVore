@@ -762,6 +762,10 @@
     }
   },
   "achievementsAllLevelsCompleted": "All levels completed",
+  "achievementsHiddenMask": "???",
+  "@achievementsHiddenMask": {
+    "description": "Placeholder text shown for a hidden achievement before it is unlocked"
+  },
   "achievementLevelUnlocked": "Level {level} Unlocked!",
   "@achievementLevelUnlocked": {
     "placeholders": {
@@ -809,10 +813,13 @@
   "swiperUndo": "Undo",
   "swiperEmptyTitle": "No more movies",
   "swiperEmptyMessage": "You've gone through all available movies for now.",
-  "swiperSessionStats": "{added} added · {discarded} discarded",
+  "swiperSessionStats": "{added} added · {seen} seen · {discarded} discarded",
   "@swiperSessionStats": {
     "placeholders": {
       "added": {
+        "type": "int"
+      },
+      "seen": {
         "type": "int"
       },
       "discarded": {
@@ -1058,6 +1065,7 @@
     }
   },
   "discoverConnectTmdb": "Connect to TMDB",
+  "discoverScrollToTop": "Scroll to top",
   "libraryTypeAll": "All",
   "libraryTypeChip": "{label} · {count}",
   "@libraryTypeChip": {
@@ -1983,5 +1991,31 @@
   "onboardingImportButton": "Import a backup",
   "onboardingImportSkip": "No thanks",
   "settingsReviewOnboarding": "Review introduction",
-  "settingsReviewOnboardingSubtitle": "Replay the welcome and app tour"
+  "settingsReviewOnboardingSubtitle": "Replay the welcome and app tour",
+  "listsMoveOrCopy": "Move or copy to another list",
+  "listsMoveOrCopyTitle": "Move or copy to…",
+  "listsActionMove": "Move",
+  "listsActionCopy": "Copy",
+  "listsMovedNotification": "{count, plural, =1{1 item moved to {list}} other{{count} items moved to {list}}}",
+  "@listsMovedNotification": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "listsCopiedNotification": "{count, plural, =1{1 item copied to {list}} other{{count} items copied to {list}}}",
+  "@listsCopiedNotification": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  }
 }
