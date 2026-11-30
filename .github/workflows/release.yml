@@ -484,3 +484,13 @@ jobs:
           releaseFiles: dist/app-release.aab
           track: ${{ inputs.play_track || vars.PLAY_TRACK || 'internal' }}
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+
+  pages:
+    name: Deploy GitHub Pages
+    needs: github-release
+    if: needs.github-release.result == 'success'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

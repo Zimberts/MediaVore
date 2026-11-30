@@ -1259,6 +1259,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get achievementsAllLevelsCompleted => 'All levels completed';
 
   @override
+  String get achievementsHiddenMask => '???';
+
+  @override
   String achievementLevelUnlocked(int level) {
     return 'Level $level Unlocked!';
   }
@@ -1325,8 +1328,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'You\'ve gone through all available movies for now.';
 
   @override
-  String swiperSessionStats(int added, int discarded) {
-    return '$added added · $discarded discarded';
+  String swiperSessionStats(int added, int seen, int discarded) {
+    return '$added added · $seen seen · $discarded discarded';
   }
 
   @override
@@ -1579,6 +1582,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoverConnectTmdb => 'Connect to TMDB';
+
+  @override
+  String get discoverScrollToTop => 'Scroll to top';
 
   @override
   String get libraryTypeAll => 'All';
@@ -2840,4 +2846,38 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAboutTmdb =>
       'This product uses the TMDB API but is not endorsed or certified by TMDB.';
+
+  @override
+  String get listsMoveOrCopy => 'Move or copy to another list';
+
+  @override
+  String get listsMoveOrCopyTitle => 'Move or copy to…';
+
+  @override
+  String get listsActionMove => 'Move';
+
+  @override
+  String get listsActionCopy => 'Copy';
+
+  @override
+  String listsMovedNotification(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items moved to $list',
+      one: '1 item moved to $list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String listsCopiedNotification(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items copied to $list',
+      one: '1 item copied to $list',
+    );
+    return '$_temp0';
+  }
 }
