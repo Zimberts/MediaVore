@@ -63,6 +63,7 @@ Future<void> _toggleSwipeMode(WidgetTester tester) async {
     200,
     scrollable: find.byType(Scrollable).hitTestable().first,
   );
+  await centreForTap(tester, find.byKey(const Key('profile_settings')));
   await tester.tap(find.byKey(const Key('profile_settings')));
   await pumpUntilSettled(tester);
   final toggle = find.byKey(const Key('settings_swipe_mode_switch'));
@@ -71,6 +72,7 @@ Future<void> _toggleSwipeMode(WidgetTester tester) async {
     200,
     scrollable: find.byType(Scrollable).hitTestable().first,
   );
+  await centreForTap(tester, toggle);
   await tester.tap(toggle);
   await pumpUntilSettled(tester);
   await tester.pageBack();

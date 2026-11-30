@@ -58,7 +58,7 @@ Future<void> _revealCell(
         )
         .first,
   );
-  await pumpUntilSettled(tester);
+  await centreForTap(tester, _discoverCell(id, type: type));
 }
 
 /// Poster of the Discover cell of [id] (opens the detail page).

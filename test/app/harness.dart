@@ -464,8 +464,9 @@ Future<void> _applySeed(AppSeed seed) async {
 }
 
 /// Scrolls [finder] to the middle of its scrollable and waits for the
-/// scroll to settle, before a tap: on a device a plain scroll can stop with
-/// the target under a bar (tab bar, sheet buttons) or still moving, and the
+/// scroll to settle, before a tap: on a device a plain scroll (as
+/// `scrollUntilVisible`) can stop with the target under a bar (tab bar,
+/// sheet buttons) or keep moving on real time past the screen edge, and the
 /// tap misses.
 Future<void> centreForTap(WidgetTester tester, Finder finder) async {
   await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);

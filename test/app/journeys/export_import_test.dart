@@ -297,6 +297,7 @@ Future<void> _tapStorageTile(WidgetTester tester, Key key) async {
         )
         .first,
   );
+  await centreForTap(tester, find.byKey(key));
   await tester.tap(find.byKey(key));
 }
 
