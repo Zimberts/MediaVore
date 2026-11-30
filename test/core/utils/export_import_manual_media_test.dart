@@ -243,5 +243,95 @@ void main() {
         verifyZeroInteractions(remote);
       },
     );
+
+    test(
+      'should not give a remapped item the id of a file row kept as is',
+      () async {
+        // Local [-1] (counter -2); file [-2, -1]: -2 is kept, -1 collides and
+        // must not be remapped onto -2.
+        await manualDs.createManualMedia(
+          kind: ManualMediaKind.movie,
+          title: 'Existing Local',
+        );
+        final now = DateTime.utc(2026, 11, 28);
+        final archiveBytes = ExportEnvelope(
+          version: 1,
+          exportedAt: now,
+          manualMedia: [
+            ManualMediaModel(
+              localId: -2,
+              kind: ManualMediaKind.movie,
+              title: 'File Two',
+              createdAt: now,
+              updatedAt: now,
+            ),
+            ManualMediaModel(
+              localId: -1,
+              kind: ManualMediaKind.movie,
+              title: 'File One',
+              createdAt: now,
+              updatedAt: now,
+            ),
+          ],
+          seen: [
+            SeenItemModel(
+              tmdbId: -1,
+              type: 'movie',
+              title: 'File One',
+              seenDate: now,
+            ),
+          ],
+        ).toZipBytes();
+
+        await service.importAllData(archiveBytes, mode: ImportMode.append);
+
+        final all = await manualDs.getAll();
+        expect(all.map((m) => m.title).toSet(), {
+          'Existing Local',
+          'File Two',
+          'File One',
+        });
+        expect(all.map((m) => m.localId).toSet().length, 3);
+        final fileOne = all.firstWhere((m) => m.title == 'File One');
+        final fileTwo = all.firstWhere((m) => m.title == 'File Two');
+        expect(fileTwo.localId, -2);
+        expect(fileOne.localId, isNot(anyOf(-1, -2)));
+        final seen = await localDs.getAllSeenItems();
+        expect(seen.single.tmdbId, fileOne.localId);
+      },
+    );
+
+    test(
+      'should not duplicate manual media when re-importing its own export',
+      () async {
+        final created = await manualDs.createManualMedia(
+          kind: ManualMediaKind.movie,
+          title: 'Mine',
+        );
+        await localDs.markAsSeen(
+          SeenItemModel(
+            tmdbId: created.localId,
+            type: 'movie',
+            title: 'Mine',
+            seenDate: DateTime.utc(2026, 11, 29),
+          ),
+        );
+        final bytes = await service.exportAllData();
+
+        await service.importAllData(bytes, mode: ImportMode.merge);
+        expect((await manualDs.getAll()).single.localId, created.localId);
+        expect(
+          (await localDs.getAllSeenItems()).single.tmdbId,
+          created.localId,
+        );
+
+        // Append keeps the item single too (seen rows are appended, as for
+        // TMDB titles).
+        await service.importAllData(bytes, mode: ImportMode.append);
+        expect((await manualDs.getAll()).single.localId, created.localId);
+        final seen = await localDs.getAllSeenItems();
+        expect(seen.map((s) => s.tmdbId), everyElement(created.localId));
+      },
+    );
   });
 }

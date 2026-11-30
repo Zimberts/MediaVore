@@ -8,6 +8,7 @@ import 'package:mediavore/features/media_details/data/datasources/media_list_loc
 import 'package:mediavore/features/media_details/data/models/liked_item.dart';
 import 'package:mediavore/features/media_details/data/models/media_list_item.dart';
 import 'package:mediavore/features/media_details/data/models/notified_item_model.dart';
+import 'package:mediavore/features/media_details/data/models/quick_add_item_model.dart';
 import 'package:mediavore/features/media_details/data/models/seen_item_model.dart';
 import 'package:mediavore/features/media_details/data/models/user_list.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
@@ -36,6 +37,7 @@ void main() {
         CachedSeasonSchema,
         LikedItemSchema,
         NotifiedItemModelSchema,
+        QuickAddItemModelSchema,
       ],
       directory: tempPath,
       name: 'test_media_list_db',
@@ -644,6 +646,72 @@ void main() {
 
         expect(await dataSource.getListEntries('source'), ['1:movie']);
         expect(await dataSource.getListEntries('target'), isEmpty);
+      },
+    );
+  });
+
+  group('MediaListLocalDataSource - syncMediaSnapshot', () {
+    test(
+      'should rewrite the copied title, poster and genres of one item',
+      () async {
+        await dataSource.markAsSeen(
+          SeenItemModel(
+            tmdbId: -1,
+            type: 'tv',
+            title: 'Old',
+            posterPath: 'manual_posters/old.jpg',
+            seenDate: DateTime.utc(2026, 11, 1),
+            seasonNumber: 1,
+            episodeNumber: 2,
+            runtime: 20,
+            genres: ['Drama'],
+          ),
+        );
+        await dataSource.addToList(
+          id: -1,
+          type: 'tv',
+          listName: 'watchlist',
+          title: 'Old',
+        );
+        await dataSource.toggleLike(tmdbId: -1, type: 'tv', title: 'Old');
+        await dataSource.addQuickAddItem(
+          QuickAddItemModel(
+            tmdbId: -1,
+            type: 'tv',
+            seasonNumber: 1,
+            episodeNumber: 3,
+            insertedAt: DateTime.utc(2026, 11, 2),
+            title: 'Old',
+          ),
+        );
+        // Another item with the same title must not change.
+        await dataSource.addToList(
+          id: 42,
+          type: 'tv',
+          listName: 'watchlist',
+          title: 'Old',
+        );
+
+        await dataSource.syncMediaSnapshot(
+          -1,
+          'tv',
+          title: 'New',
+          posterPath: 'manual_posters/new.jpg',
+          genres: ['Comedy'],
+        );
+
+        final seen = (await dataSource.getAllSeenItems()).single;
+        expect(seen.title, 'New');
+        expect(seen.posterPath, 'manual_posters/new.jpg');
+        expect(seen.genres, ['Comedy']);
+        expect(seen.episodeNumber, 2);
+        expect(seen.runtime, 20);
+        final listed = await dataSource.getListItems('watchlist');
+        expect({for (final l in listed) l.id: l.title}, {-1: 'New', 42: 'Old'});
+        expect((await dataSource.getLikedItems()).single.title, 'New');
+        final quickAdd = await isar.quickAddItemModels.where().findAll();
+        expect(quickAdd.single.title, 'New');
+        expect(quickAdd.single.episodeNumber, 3);
       },
     );
   });

@@ -966,6 +966,84 @@ class MediaListLocalDataSource {
     });
   }
 
+  /// Rewrites the title, poster and genres copied into user rows (seen
+  /// history, lists, likes, quick add) for one `(id, type)` media item, after
+  /// a manual media item was edited.
+  Future<void> syncMediaSnapshot(
+    int id,
+    String type, {
+    required String title,
+    String? posterPath,
+    List<String>? genres,
+  }) async {
+    await _isar.writeTxn(() async {
+      final seen = await _isar.seenItemModels
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.seenItemModels.putAll([
+        for (final s in seen)
+          SeenItemModel(
+            tmdbId: s.tmdbId,
+            type: s.type,
+            title: title,
+            posterPath: posterPath,
+            seenDate: s.seenDate,
+            seasonNumber: s.seasonNumber,
+            episodeNumber: s.episodeNumber,
+            runtime: s.runtime,
+            genres: genres,
+          )..isarId = s.isarId,
+      ]);
+      final listed = await _isar.mediaListItems
+          .filter()
+          .idEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.mediaListItems.putAll([
+        for (final l in listed)
+          MediaListItem(
+            id: l.id,
+            type: l.type,
+            title: title,
+            listName: l.listName,
+            position: l.position,
+          )..isarId = l.isarId,
+      ]);
+      final liked = await _isar.likedItems
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.likedItems.putAll([
+        for (final l in liked)
+          LikedItem(tmdbId: l.tmdbId, type: l.type, title: title)
+            ..isarId = l.isarId,
+      ]);
+      final quickAdd = await _isar.quickAddItemModels
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.quickAddItemModels.putAll([
+        for (final q in quickAdd)
+          QuickAddItemModel(
+            isarId: q.isarId,
+            tmdbId: q.tmdbId,
+            type: q.type,
+            seasonNumber: q.seasonNumber,
+            episodeNumber: q.episodeNumber,
+            insertedAt: q.insertedAt,
+            airDate: q.airDate,
+            title: title,
+            posterPath: posterPath,
+            runtime: q.runtime,
+          ),
+      ]);
+    });
+  }
+
   /// Removes all user references (seen history, lists, likes, notifications,
   /// quick add, opt-outs) for a single `(id, type)` media item.
   Future<void> deleteAllReferencesForMedia(int id, String type) async {

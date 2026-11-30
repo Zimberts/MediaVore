@@ -1,14 +1,15 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/utils/manual_poster_store.dart';
 import 'package:mediavore/core/utils/poster_image_provider.dart';
 import 'package:mediavore/core/utils/tmdb_image_utils.dart';
+import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 /// General page for adding or editing a manual media item absent from TMDB.
@@ -57,6 +58,11 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
   late final TextEditingController _sourceUrlController;
   final List<TextEditingController> _seasonControllers = [];
   String? _localPosterPath;
+
+  /// Images copied into `manual_posters/` by this form, deleted unless saved.
+  final List<String> _createdPosters = [];
+  bool _saved = false;
+  String? _savedPosterPath;
   bool _isSaving = false;
 
   bool get _isEditing => widget.initialMedia != null;
@@ -116,6 +122,11 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
     for (final c in _seasonControllers) {
       c.dispose();
     }
+    // Images picked but not saved (form cancelled, or replaced before saving).
+    final kept = _saved ? _savedPosterPath : null;
+    for (final path in _createdPosters) {
+      if (path != kept) unawaited(ManualPosterStore.deleteIfManaged(path));
+    }
     super.dispose();
   }
 
@@ -144,22 +155,11 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
     if (pickedPath == null || !mounted) return;
 
     try {
-      final docsDir = await getApplicationDocumentsDirectory();
-      final postersDir = Directory(
-        '${docsDir.path}${Platform.pathSeparator}manual_posters',
-      );
-      if (!await postersDir.exists()) {
-        await postersDir.create(recursive: true);
-      }
-      final fileName = pickedPath.split(RegExp(r'[/\\]')).last;
-      final dotIndex = fileName.lastIndexOf('.');
-      final ext = dotIndex > 0 ? fileName.substring(dotIndex) : '';
-      final destPath =
-          '${postersDir.path}${Platform.pathSeparator}poster_${DateTime.now().millisecondsSinceEpoch}$ext';
-      await File(pickedPath).copy(destPath);
-      pickedPath = destPath;
-    } catch (_) {
-      // Fallback to original path if copying fails (e.g. in unit/widget tests).
+      pickedPath = await ManualPosterStore.importPicked(pickedPath);
+      _createdPosters.add(pickedPath);
+    } catch (e) {
+      // Fallback to the original path if copying fails (e.g. in widget tests).
+      debugPrint('ManualMediaFormPage: could not copy picked image: $e');
     }
 
     if (!mounted) return;
@@ -242,15 +242,27 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
         );
       }
 
+      _saved = true;
+      _savedPosterPath = saved.posterPath;
+      final previousPoster = widget.initialMedia?.posterPath;
+      if (previousPoster != saved.posterPath) {
+        unawaited(ManualPosterStore.deleteIfManaged(previousPoster));
+      }
       if (mounted) {
         Navigator.of(context).pop(saved);
       }
+    } catch (e) {
+      debugPrint('ManualMediaFormPage: save failed: $e');
+      if (mounted) showAppMessage(context.l10n.manualMediaSaveError);
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
       }
     }
   }
+
+  bool _isKindSelectable(ManualMediaKind kind) =>
+      !_isEditing || kind.mediaType == widget.initialMedia!.kind.mediaType;
 
   String _kindLabel(AppLocalizations l10n, ManualMediaKind kind) =>
       switch (kind) {
@@ -294,7 +306,12 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
                       key: Key('manual_media_kind_${kind.name}'),
                       label: Text(_kindLabel(l10n, kind)),
                       selected: _kind == kind,
-                      onSelected: (_) => setState(() => _kind = kind),
+                      // History, lists and likes are keyed by (id, type):
+                      // switching movie <-> series while editing would orphan
+                      // them, so only same-type kinds stay selectable.
+                      onSelected: _isKindSelectable(kind)
+                          ? (_) => setState(() => _kind = kind)
+                          : null,
                     ),
                 ],
               ),

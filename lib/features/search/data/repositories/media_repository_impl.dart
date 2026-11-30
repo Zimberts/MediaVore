@@ -878,7 +878,15 @@ class MediaRepositoryImpl implements MediaRepository {
     if (ds == null) {
       throw StateError('ManualMediaLocalDataSource is not configured');
     }
-    return ds.updateManualMedia(media);
+    final updated = await ds.updateManualMedia(media);
+    await localDataSource.syncMediaSnapshot(
+      updated.localId,
+      updated.kind.mediaType.name,
+      title: updated.title,
+      posterPath: updated.posterPath,
+      genres: updated.genres,
+    );
+    return updated;
   }
 
   @override

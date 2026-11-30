@@ -207,7 +207,8 @@ class CachedAchievementMediaSource implements AchievementMediaSource {
     }
     for (final e in partial.entries) {
       // Incomplete entries are re-read: a later refresh may fill them.
-      if (e.value.isComplete) _titleMemo[e.key] = e.value;
+      // Manual media (id < 0) are editable and read locally: never memoised.
+      if (e.key.$1 > 0 && e.value.isComplete) _titleMemo[e.key] = e.value;
     }
     return {
       for (final k in keys)

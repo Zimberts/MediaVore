@@ -2993,4 +2993,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualMediaSave => 'Save';
+
+  @override
+  String get manualMediaSaveError => 'Could not save this media. Try again.';
 }

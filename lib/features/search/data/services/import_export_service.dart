@@ -145,16 +145,31 @@ class ImportExportService {
       );
     }
 
-    final existing = await manualMediaDataSource!.getAllModels();
-    final existingIds = {for (final m in existing) m.localId};
+    final existing = {
+      for (final m in await manualMediaDataSource!.getAllModels()) m.localId: m,
+    };
+    // Every id already taken locally or by a row of this file: a remapped
+    // row must avoid both, including file rows not processed yet.
+    final reservedIds = {
+      ...existing.keys,
+      for (final m in manualMedia) m.localId,
+    };
     final idMap = <int, int>{};
     final remappedManual = <ManualMediaModel>[];
 
     for (final m in manualMedia) {
-      if (existingIds.contains(m.localId)) {
-        final newId = await manualMediaDataSource!.allocateNextId();
+      final local = existing[m.localId];
+      // Same item (e.g. re-importing one's own backup): keep its id so the
+      // merge updates it instead of duplicating it.
+      final isSameItem =
+          local != null && local.createdAt.isAtSameMomentAs(m.createdAt);
+      if (local != null && !isSameItem) {
+        int newId;
+        do {
+          newId = await manualMediaDataSource!.allocateNextId();
+        } while (reservedIds.contains(newId));
         idMap[m.localId] = newId;
-        existingIds.add(newId);
+        reservedIds.add(newId);
         remappedManual.add(
           ManualMediaModel(
             localId: newId,
@@ -174,10 +189,12 @@ class ImportExportService {
             updatedAt: m.updatedAt,
           ),
         );
-      } else {
-        existingIds.add(m.localId);
+      } else if (!isSameItem) {
         remappedManual.add(m);
       }
+      // A same item is not re-inserted: the local row already exists (and a
+      // second put would violate the unique localId index in append mode).
+      // Its references keep their id, like TMDB rows in each import mode.
     }
 
     if (idMap.isEmpty) {

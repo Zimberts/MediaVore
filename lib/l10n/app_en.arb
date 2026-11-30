@@ -2049,5 +2049,6 @@
   "manualMediaGenresLabel": "Genres (comma-separated)",
   "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
   "manualMediaSourceUrlLabel": "Source link (URL)",
-  "manualMediaSave": "Save"
+  "manualMediaSave": "Save",
+  "manualMediaSaveError": "Could not save this media. Try again."
 }

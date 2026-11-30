@@ -4603,6 +4603,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get manualMediaSave;
+
+  /// No description provided for @manualMediaSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this media. Try again.'**
+  String get manualMediaSaveError;
 }
 
 class _AppLocalizationsDelegate

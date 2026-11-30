@@ -176,5 +176,57 @@ void main() {
       expect(captured.title, 'New Title');
       expect(captured.kind, ManualMediaKind.video);
     });
+
+    testWidgets('should only allow same-type kinds when editing', (
+      tester,
+    ) async {
+      final existing = ManualMedia(
+        localId: -3,
+        kind: ManualMediaKind.movie,
+        title: 'A Film',
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      await tester.pumpWidget(buildPage(initialMedia: existing));
+
+      ChoiceChip chip(ManualMediaKind kind) => tester.widget<ChoiceChip>(
+        find.byKey(Key('manual_media_kind_${kind.name}')),
+      );
+      // movie and video share MediaType.movie; tv and videoSeries do not.
+      expect(chip(ManualMediaKind.movie).onSelected, isNotNull);
+      expect(chip(ManualMediaKind.video).onSelected, isNotNull);
+      expect(chip(ManualMediaKind.tv).onSelected, isNull);
+      expect(chip(ManualMediaKind.videoSeries).onSelected, isNull);
+    });
+
+    testWidgets('should keep the form open when saving fails', (tester) async {
+      when(
+        () => mockRepo.createManualMedia(
+          kind: any(named: 'kind'),
+          title: any(named: 'title'),
+          originalTitle: any(named: 'originalTitle'),
+          overview: any(named: 'overview'),
+          releaseDate: any(named: 'releaseDate'),
+          runtime: any(named: 'runtime'),
+          seasons: any(named: 'seasons'),
+          posterPath: any(named: 'posterPath'),
+          genres: any(named: 'genres'),
+          originCountries: any(named: 'originCountries'),
+          sourceUrl: any(named: 'sourceUrl'),
+          sourceProvider: any(named: 'sourceProvider'),
+        ),
+      ).thenThrow(StateError('db closed'));
+
+      await tester.pumpWidget(buildPage(initialTitle: 'Broken'));
+      await tester.ensureVisible(find.byKey(ManualMediaFormPage.saveButtonKey));
+      await tester.tap(find.byKey(ManualMediaFormPage.saveButtonKey));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ManualMediaFormPage), findsOneWidget);
+      final save = tester.widget<FilledButton>(
+        find.byKey(ManualMediaFormPage.saveButtonKey),
+      );
+      expect(save.onPressed, isNotNull);
+    });
   });
 }

@@ -135,16 +135,20 @@ without it import no opt-out.
 
 Columns: `localId`, `kind`, `title`, `originalTitle`, `overview`, `releaseDate`, `runtime`, `seasons`, `posterPath`, `genres`, `originCountries`, `sourceUrl`, `sourceProvider`, `createdAt`, `updatedAt`
 
-- `localId` — negative integer (`< 0`). On append/merge import, colliding IDs
-  are reassigned to unused negative IDs and all references in `seen.csv`,
-  `likes.csv`, `lists.csv`, `quickadd.csv`, `notifications.csv`, and
-  `optouts.csv` are updated accordingly.
+- `localId` — negative integer (`< 0`). On append/merge import, a row whose
+  `localId` and `createdAt` match a local item is the same item (e.g. an own
+  backup re-imported): it is not duplicated and keeps its id. Other colliding
+  IDs are reassigned to negative IDs unused both locally and in the file, and
+  all references in `seen.csv`, `likes.csv`, `lists.csv`, `quickadd.csv`,
+  `notifications.csv`, and `optouts.csv` are updated accordingly.
 - `kind` — `movie` | `tv` | `video` | `videoSeries`.
 - `title` — string.
 - `originalTitle`, `overview`, `releaseDate`, `sourceUrl`, `sourceProvider` — nullable strings.
 - `runtime` — nullable int, minutes.
 - `seasons` — nullable pipe-separated list of positive episode counts per season.
-- `posterPath` — nullable HTTP(S) URL (local device file paths are omitted on export).
+- `posterPath` — nullable HTTP(S) URL. Images picked from the device gallery
+  (stored under `manual_posters/` in the app documents) are not exported: a
+  backup restored elsewhere loses them.
 - `genres`, `originCountries` — nullable pipe-separated lists of strings.
 - `createdAt`, `updatedAt` — ISO8601 strings.
 

@@ -3014,4 +3014,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get manualMediaSave => 'Enregistrer';
+
+  @override
+  String get manualMediaSaveError =>
+      'Impossible d\'enregistrer ce média. Réessayez.';
 }

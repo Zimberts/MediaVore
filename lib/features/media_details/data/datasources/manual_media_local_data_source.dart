@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
+import 'package:mediavore/core/utils/manual_poster_store.dart';
 import 'package:mediavore/features/media_details/data/models/manual_media_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -142,16 +141,7 @@ class ManualMediaLocalDataSource {
     await _isar.writeTxn(() async {
       await _isar.manualMediaModels.deleteByLocalId(localId);
     });
-    if (posterPath != null && posterPath.contains('manual_posters')) {
-      try {
-        final file = File(posterPath);
-        if (await file.exists()) {
-          await file.delete();
-        }
-      } catch (_) {
-        // Best-effort cleanup of local poster file.
-      }
-    }
+    await ManualPosterStore.deleteIfManaged(posterPath);
   }
 
   Future<void> deleteAll() async {

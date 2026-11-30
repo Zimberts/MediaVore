@@ -2105,6 +2105,10 @@ class SearchProvider
 
   Future<ManualMedia> updateManualMedia(ManualMedia media) async {
     final updated = await repository.updateManualMedia(media);
+    // Lists, history and quick add keep a copy of the title and poster.
+    await _libraryProvider.init();
+    await loadAllSeenStatus();
+    await loadQuickAddItems();
     notifyListeners();
     return updated;
   }
