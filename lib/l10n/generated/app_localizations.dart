@@ -2186,6 +2186,12 @@ abstract class AppLocalizations {
   /// **'All levels completed'**
   String get achievementsAllLevelsCompleted;
 
+  /// Placeholder text shown for a hidden achievement before it is unlocked
+  ///
+  /// In en, this message translates to:
+  /// **'???'**
+  String get achievementsHiddenMask;
+
   /// No description provided for @achievementLevelUnlocked.
   ///
   /// In en, this message translates to:
@@ -2303,8 +2309,8 @@ abstract class AppLocalizations {
   /// No description provided for @swiperSessionStats.
   ///
   /// In en, this message translates to:
-  /// **'{added} added · {discarded} discarded'**
-  String swiperSessionStats(int added, int discarded);
+  /// **'{added} added · {seen} seen · {discarded} discarded'**
+  String swiperSessionStats(int added, int seen, int discarded);
 
   /// No description provided for @swiperSettingTitle.
   ///
@@ -2695,6 +2701,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connect to TMDB'**
   String get discoverConnectTmdb;
+
+  /// No description provided for @discoverScrollToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll to top'**
+  String get discoverScrollToTop;
 
   /// No description provided for @libraryTypeAll.
   ///
@@ -4489,6 +4501,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An unexpected error occurred.'**
   String get updateErrorUnknown;
+
+  /// No description provided for @listsMoveOrCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or copy to another list'**
+  String get listsMoveOrCopy;
+
+  /// No description provided for @listsMoveOrCopyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or copy to…'**
+  String get listsMoveOrCopyTitle;
+
+  /// No description provided for @listsActionMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get listsActionMove;
+
+  /// No description provided for @listsActionCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get listsActionCopy;
+
+  /// No description provided for @listsMovedNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item moved to {list}} other{{count} items moved to {list}}}'**
+  String listsMovedNotification(int count, String list);
+
+  /// No description provided for @listsCopiedNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item copied to {list}} other{{count} items copied to {list}}}'**
+  String listsCopiedNotification(int count, String list);
 }
 
 class _AppLocalizationsDelegate
