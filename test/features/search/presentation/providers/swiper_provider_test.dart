@@ -551,6 +551,36 @@ void main() {
         );
       },
     );
+    test(
+      'should keep past decisions out of the deck when setFilters runs during init',
+      () async {
+        final decidedCompleter = Completer<Set<int>>();
+        when(
+          () => repo.getDecidedTmdbIds(),
+        ).thenAnswer((_) => decidedCompleter.future);
+        when(
+          () => repo.discoverMedia(
+            type: any(named: 'type'),
+            page: any(named: 'page'),
+            filters: comedyFilter,
+            genresMatchAny: true,
+          ),
+        ).thenAnswer((_) async => [movie1, filteredMovie]);
+
+        final initFuture = provider.init();
+        await Future<void>.delayed(Duration.zero);
+
+        // The user changes a filter while init still reads past decisions.
+        final filtersFuture = provider.setFilters(comedyFilter);
+        decidedCompleter.complete({101});
+        await Future.wait([initFuture, filtersFuture]);
+
+        expect(provider.filters, comedyFilter);
+        expect(provider.isLoading, isFalse);
+        // 101 was decided in an earlier session: it must not come back.
+        expect(provider.candidates.map((c) => c.item.id), [301]);
+      },
+    );
   });
 
   group('swipeSeen', () {

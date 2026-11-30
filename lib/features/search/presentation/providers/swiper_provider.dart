@@ -78,6 +78,7 @@ class SwiperProvider extends ChangeNotifier {
 
   SearchFilters _filters = const SearchFilters();
   int _loadGeneration = 0;
+  Future<void>? _pastDecisionsLoad;
 
   List<SwipeCardCandidate> get candidates => List.unmodifiable(_candidates);
   SwipeCardCandidate? get currentCandidate =>
@@ -111,19 +112,10 @@ class SwiperProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final decided = await repository.getDecidedTmdbIds();
+      final decisions = _loadPastDecisions();
+      _pastDecisionsLoad = decisions;
+      await decisions;
       if (generation != _loadGeneration) return;
-      _decidedTmdbIds.clear();
-      _decidedTmdbIds.addAll(decided);
-
-      final pastDecisions = await repository.getSwipeDecisions();
-      if (generation != _loadGeneration) return;
-      _seenSagaCollectionIds.clear();
-      for (final d in pastDecisions) {
-        if (d.collectionId != null) {
-          _seenSagaCollectionIds.add(d.collectionId!);
-        }
-      }
 
       _candidates.clear();
       _historyStack.clear();
@@ -139,6 +131,24 @@ class SwiperProvider extends ChangeNotifier {
       if (generation == _loadGeneration) {
         _isLoading = false;
         notifyListeners();
+      }
+    }
+  }
+
+  /// Loads the decisions persisted by earlier sessions. Never aborted by a
+  /// newer load generation: a deck built by [setFilters] while [init] is
+  /// still running must exclude them too.
+  Future<void> _loadPastDecisions() async {
+    final decided = await repository.getDecidedTmdbIds();
+    _decidedTmdbIds
+      ..clear()
+      ..addAll(decided);
+
+    final pastDecisions = await repository.getSwipeDecisions();
+    _seenSagaCollectionIds.clear();
+    for (final d in pastDecisions) {
+      if (d.collectionId != null) {
+        _seenSagaCollectionIds.add(d.collectionId!);
       }
     }
   }
@@ -160,6 +170,15 @@ class SwiperProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final pendingDecisions = _pastDecisionsLoad;
+      if (pendingDecisions != null) {
+        try {
+          await pendingDecisions;
+        } catch (_) {
+          // init reports the failure; build the deck with what is known.
+        }
+        if (generation != _loadGeneration) return;
+      }
       await _loadCandidatesUntilThreshold();
     } finally {
       if (generation == _loadGeneration) {
