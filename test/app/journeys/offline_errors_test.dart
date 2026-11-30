@@ -275,17 +275,27 @@ void registerOfflineErrorsJourney() {
       expect(tonight, findsOneWidget);
       // A followed release: the refresh asks TMDB about it.
       // As the bell of its detail page does.
-      unawaited(
-        _search(tester).toggleNotification(
-          const MediaItem(
-            id: followedShowId,
-            title: 'Show $followedShowId',
-            overview: '',
-            releaseDate: '2020-01-01',
-            mediaType: MediaType.tv,
-          ),
+      final follow = _search(tester).toggleNotification(
+        const MediaItem(
+          id: followedShowId,
+          title: 'Show $followedShowId',
+          overview: '',
+          releaseDate: '2020-01-01',
+          mediaType: MediaType.tv,
         ),
       );
+      // The toggle chains Isar I/O (outside fake time) without frames, so
+      // [pumpUntilSettled] can go quiet before its TMDB request is even sent:
+      // wait for the toggle itself before settling the retries.
+      var followed = false;
+      unawaited(
+        follow.whenComplete(() => followed = true).catchError((Object _) {}),
+      );
+      for (var i = 0; !followed; i++) {
+        if (i == 200) fail('following the release never completed');
+        await pumpUntilSettled(tester, quietSteps: 2);
+      }
+      await follow;
       await _settleRetries(tester, app);
       expect(await tester.runAsync(() => app.repository.getNotifiedItems()), [
         isA<Object>(),
