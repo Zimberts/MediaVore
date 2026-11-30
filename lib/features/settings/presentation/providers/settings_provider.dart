@@ -203,6 +203,9 @@ class SettingsProvider with ChangeNotifier {
   Future<void> setSwiperFilters(SearchFilters filters) async {
     _swiperFilters = filters;
     await _prefs.setString(swiperFiltersKey, jsonEncode(filters.toJson()));
+    notifyListeners();
+  }
+
   Future<void> setStackSagas(bool enabled) async {
     _stackSagas = enabled;
     await _prefs.setBool(stackSagasKey, enabled);
