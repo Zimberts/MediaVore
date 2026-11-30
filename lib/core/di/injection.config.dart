@@ -94,11 +94,15 @@ Future<_i174.GetIt> init(
       prefs: gh<_i460.SharedPreferences>(),
     ),
   );
-  gh.lazySingleton<_i379.AppUpdateService>(
-    () => _i379.AppUpdateService(gh<_i361.Dio>()),
+  gh.singleton<_i361.Dio>(
+    () => registerModule.githubDio,
+    instanceName: 'github',
   );
   gh.lazySingleton<_i906.BookRemoteDataSource>(
     () => _i906.BookRemoteDataSource(gh<_i361.Dio>()),
+  );
+  gh.lazySingleton<_i379.AppUpdateService>(
+    () => _i379.AppUpdateService(gh<_i361.Dio>(instanceName: 'github')),
   );
   await gh.singletonAsync<_i1033.TmdbCredentialStore>(
     () => registerModule.tmdbCredentialStore(

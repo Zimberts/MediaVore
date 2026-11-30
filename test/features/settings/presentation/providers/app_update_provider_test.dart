@@ -163,5 +163,66 @@ void main() {
         expect(provider.errorKind, AppUpdateErrorKind.installFailed);
       },
     );
+
+    test(
+      'should report checksumMissing when the release has no SHA-256 asset',
+      () async {
+        when(() => mockService.checkForUpdate()).thenAnswer(
+          (_) async => AppUpdateCheckResult(
+            currentVersion: SemVer.parse('1.4.4'),
+            remoteVersion: SemVer.parse('1.5.0'),
+            release: sampleRelease,
+            hasUpdate: true,
+          ),
+        );
+        when(
+          () => mockService.downloadAndVerifyApk(
+            sampleRelease,
+            cancelToken: any(named: 'cancelToken'),
+            onProgress: any(named: 'onProgress'),
+            onVerifying: any(named: 'onVerifying'),
+          ),
+        ).thenThrow(const AppUpdateChecksumNotFoundException('no sha256'));
+
+        await provider.checkForUpdate();
+        await provider.downloadAndInstall();
+
+        expect(provider.status, AppUpdateStatus.error);
+        expect(provider.errorKind, AppUpdateErrorKind.checksumMissing);
+        verifyNever(() => mockService.installApk(any()));
+      },
+    );
+
+    test(
+      'should not notify after dispose when a download is cancelled',
+      () async {
+        when(() => mockService.checkForUpdate()).thenAnswer(
+          (_) async => AppUpdateCheckResult(
+            currentVersion: SemVer.parse('1.4.4'),
+            remoteVersion: SemVer.parse('1.5.0'),
+            release: sampleRelease,
+            hasUpdate: true,
+          ),
+        );
+        when(
+          () => mockService.downloadAndVerifyApk(
+            sampleRelease,
+            cancelToken: any(named: 'cancelToken'),
+            onProgress: any(named: 'onProgress'),
+            onVerifying: any(named: 'onVerifying'),
+          ),
+        ).thenAnswer((invocation) async {
+          final token = invocation.namedArguments[#cancelToken] as CancelToken;
+          await token.whenCancel;
+          throw const AppUpdateCancelledException();
+        });
+
+        await provider.checkForUpdate();
+        final download = provider.downloadAndInstall();
+        provider.dispose();
+
+        await expectLater(download, completes);
+      },
+    );
   });
 }

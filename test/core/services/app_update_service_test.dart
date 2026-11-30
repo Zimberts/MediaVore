@@ -360,6 +360,97 @@ void main() {
         );
       },
     );
+
+    test(
+      'should refuse to download when the release has no SHA-256 asset',
+      () async {
+        final release = GitHubRelease.fromJson(
+          sampleReleaseJson(
+            assets: [
+              {
+                'name': 'mediavore-v1.5.0.apk',
+                'browser_download_url': 'https://example.com/app.apk',
+                'size': 1024,
+              },
+            ],
+          ),
+        );
+
+        await expectLater(
+          service.downloadAndVerifyApk(release),
+          throwsA(isA<AppUpdateChecksumNotFoundException>()),
+        );
+        verifyNever(
+          () => mockDio.download(
+            any<String>(),
+            any<String>(),
+            cancelToken: any(named: 'cancelToken'),
+            options: any(named: 'options'),
+            onReceiveProgress: any(named: 'onReceiveProgress'),
+          ),
+        );
+      },
+    );
+
+    test('should keep the APK inside the update directory', () async {
+      final release = GitHubRelease.fromJson(
+        sampleReleaseJson(
+          assets: [
+            {
+              'name': '../../mediavore-v1.5.0.apk',
+              'browser_download_url': 'https://example.com/app.apk',
+              'size': 4,
+            },
+            {
+              'name': 'mediavore-v1.5.0.apk.sha256',
+              'browser_download_url': 'https://example.com/app.apk.sha256',
+              'size': 90,
+            },
+          ],
+        ),
+      );
+      final apkBytes = [10, 20, 30, 40];
+      late String savedPath;
+      when(
+        () => mockDio.download(
+          any<String>(),
+          any<String>(),
+          cancelToken: any(named: 'cancelToken'),
+          options: any(named: 'options'),
+          onReceiveProgress: any(named: 'onReceiveProgress'),
+        ),
+      ).thenAnswer((invocation) async {
+        savedPath = invocation.positionalArguments[1] as String;
+        File(savedPath)
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(apkBytes);
+        return Response<Object?>(
+          requestOptions: RequestOptions(path: 'apk'),
+          statusCode: 200,
+        );
+      });
+      when(
+        () => mockDio.get<String>(
+          any<String>(),
+          cancelToken: any(named: 'cancelToken'),
+          options: any(named: 'options'),
+        ),
+      ).thenAnswer(
+        (_) async => Response<String>(
+          requestOptions: RequestOptions(path: 'sha'),
+          data: '${sha256.convert(apkBytes)}  mediavore-v1.5.0.apk\n',
+          statusCode: 200,
+        ),
+      );
+
+      final downloaded = await service.downloadAndVerifyApk(release);
+
+      expect(
+        savedPath,
+        '${tempDir.path}/mediavore_update/mediavore-v1.5.0.apk',
+      );
+      expect(downloaded.path, savedPath);
+    });
   });
 
   group('installApk', () {

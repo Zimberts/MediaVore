@@ -22,6 +22,7 @@ enum AppUpdateErrorKind {
   server,
   parsing,
   checksumMismatch,
+  checksumMissing,
   noApkAsset,
   installFailed,
   unknown,
@@ -47,6 +48,7 @@ class AppUpdateProvider with ChangeNotifier {
   AppUpdateErrorKind? _errorKind;
   CancelToken? _cancelToken;
   bool _hasCheckedOnStartup = false;
+  bool _disposed = false;
 
   AppUpdateStatus get status => _status;
   GitHubRelease? get availableRelease => _availableRelease;
@@ -214,14 +216,25 @@ class AppUpdateProvider with ChangeNotifier {
     if (e is ChecksumMismatchException) {
       return AppUpdateErrorKind.checksumMismatch;
     }
+    if (e is AppUpdateChecksumNotFoundException) {
+      return AppUpdateErrorKind.checksumMissing;
+    }
     if (e is AppUpdateAssetNotFoundException) {
       return AppUpdateErrorKind.noApkAsset;
     }
     return AppUpdateErrorKind.unknown;
   }
 
+  // A download cancelled by [dispose] still completes its future, whose
+  // handlers notify: drop those notifications instead of asserting.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     _cancelToken?.cancel('Provider disposed');
     super.dispose();
   }

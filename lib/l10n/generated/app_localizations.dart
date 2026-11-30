@@ -4484,6 +4484,12 @@ abstract class AppLocalizations {
   /// **'SHA-256 verification failed. The downloaded file was deleted for safety.'**
   String get updateErrorChecksum;
 
+  /// No description provided for @updateErrorNoChecksum.
+  ///
+  /// In en, this message translates to:
+  /// **'This release has no SHA-256 checksum, so the update was not downloaded. You can open the release page in your browser instead.'**
+  String get updateErrorNoChecksum;
+
   /// No description provided for @updateErrorNoApk.
   ///
   /// In en, this message translates to:

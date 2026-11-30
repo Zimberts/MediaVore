@@ -29,6 +29,8 @@ String appUpdateErrorMessage(AppLocalizations l10n, AppUpdateErrorKind? kind) {
       return l10n.updateErrorParsing;
     case AppUpdateErrorKind.checksumMismatch:
       return l10n.updateErrorChecksum;
+    case AppUpdateErrorKind.checksumMissing:
+      return l10n.updateErrorNoChecksum;
     case AppUpdateErrorKind.noApkAsset:
       return l10n.updateErrorNoApk;
     case AppUpdateErrorKind.installFailed:

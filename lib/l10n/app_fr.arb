@@ -775,6 +775,7 @@
   "updateErrorServer": "Impossible de joindre GitHub Releases.",
   "updateErrorParsing": "Réponse inattendue de GitHub.",
   "updateErrorChecksum": "La vérification SHA-256 a échoué. Le fichier téléchargé a été supprimé par sécurité.",
+  "updateErrorNoChecksum": "Cette release n'a pas d'empreinte SHA-256 : la mise à jour n'a pas été téléchargée. Vous pouvez ouvrir la page de la release dans votre navigateur.",
   "updateErrorNoApk": "Aucun fichier APK trouvé dans cette release.",
   "updateErrorInstallFailed": "Impossible de lancer l'installeur système (par exemple si la signature de l'application diffère). Vous pouvez ouvrir la page de la release dans votre navigateur.",
   "updateErrorUnknown": "Une erreur inattendue est survenue.",

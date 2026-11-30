@@ -11,6 +11,20 @@ import 'package:mediavore/core/utils/json_maps.dart';
 import 'package:mediavore/core/utils/semver.dart';
 import 'package:path_provider/path_provider.dart';
 
+/// Name of the [Dio] dedicated to GitHub: the app-wide one is tuned for TMDB
+/// (rate limit, retries) and app tests answer it with a fake TMDB server.
+const String githubDioName = 'github';
+
+/// Builds the [Dio] used for GitHub Releases: bounded timeouts, no TMDB rate
+/// limiting and no retry (a multi-megabyte download is not replayed).
+Dio createGitHubDio() => Dio(
+  BaseOptions(
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 20),
+    sendTimeout: const Duration(seconds: 10),
+  ),
+);
+
 /// GitHub API endpoint for the latest MediaVore release.
 const String latestReleaseUrl =
     'https://api.github.com/repos/Zimberts/MediaVore/releases/latest';
@@ -34,6 +48,12 @@ class ChecksumMismatchException extends AppException {
 /// Exception thrown when no APK asset is attached to the release.
 class AppUpdateAssetNotFoundException extends AppException {
   const AppUpdateAssetNotFoundException(super.message);
+}
+
+/// Exception thrown when the release has no `.sha256` asset for its APK: the
+/// update is refused rather than installed unverified.
+class AppUpdateChecksumNotFoundException extends AppException {
+  const AppUpdateChecksumNotFoundException(super.message);
 }
 
 /// Exception thrown when the update download is cancelled by the user.
@@ -159,7 +179,7 @@ class AppUpdateCheckResult {
 /// GitHub Releases.
 @lazySingleton
 class AppUpdateService {
-  AppUpdateService(Dio dio)
+  AppUpdateService(@Named(githubDioName) Dio dio)
     : _dio = dio,
       _tempDirectoryProvider = getTemporaryDirectory,
       _methodChannel = const MethodChannel('fr.zimberts.mediavore/app_update');
@@ -270,12 +290,24 @@ class AppUpdateService {
       );
     }
 
+    final shaAsset = release.findSha256Asset(apkAsset.name);
+    if (shaAsset == null) {
+      throw AppUpdateChecksumNotFoundException(
+        'No SHA-256 asset for ${apkAsset.name} in GitHub release',
+      );
+    }
+    // Asset names come from the network: never let one leave the update dir.
+    final fileName = apkAsset.name.split(RegExp(r'[/\\]')).last;
+    if (fileName.isEmpty || fileName == '.' || fileName == '..') {
+      throw const ParsingException('Invalid APK asset name');
+    }
+
     final baseDir = await _tempDirectoryProvider();
     final updateDir = Directory('${baseDir.path}/mediavore_update');
     if (!updateDir.existsSync()) {
       await updateDir.create(recursive: true);
     }
-    final targetPath = '${updateDir.path}/${apkAsset.name}';
+    final targetPath = '${updateDir.path}/$fileName';
     final targetFile = File(targetPath);
     if (targetFile.existsSync()) {
       await targetFile.delete();
@@ -302,31 +334,28 @@ class AppUpdateService {
       throw _mapDioException(e);
     }
 
-    final shaAsset = release.findSha256Asset(apkAsset.name);
-    if (shaAsset != null) {
-      onVerifying?.call();
-      try {
-        final shaResponse = await _dio.get<String>(
-          shaAsset.downloadUrl,
-          cancelToken: cancelToken,
-          options: Options(responseType: ResponseType.plain),
-        );
-        final shaText = shaResponse.data;
-        if (shaText == null || shaText.isEmpty) {
-          throw const ParsingException('Empty SHA-256 asset');
-        }
-        await verifyFileSha256(targetFile, shaText);
-      } on DioException catch (e) {
-        if (targetFile.existsSync()) {
-          await targetFile.delete();
-        }
-        throw _mapDioException(e);
-      } on AppException {
-        if (targetFile.existsSync()) {
-          await targetFile.delete();
-        }
-        rethrow;
+    onVerifying?.call();
+    try {
+      final shaResponse = await _dio.get<String>(
+        shaAsset.downloadUrl,
+        cancelToken: cancelToken,
+        options: Options(responseType: ResponseType.plain),
+      );
+      final shaText = shaResponse.data;
+      if (shaText == null || shaText.isEmpty) {
+        throw const ParsingException('Empty SHA-256 asset');
       }
+      await verifyFileSha256(targetFile, shaText);
+    } on DioException catch (e) {
+      if (targetFile.existsSync()) {
+        await targetFile.delete();
+      }
+      throw _mapDioException(e);
+    } on AppException {
+      if (targetFile.existsSync()) {
+        await targetFile.delete();
+      }
+      rethrow;
     }
 
     return targetFile;

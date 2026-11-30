@@ -2950,6 +2950,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'La vérification SHA-256 a échoué. Le fichier téléchargé a été supprimé par sécurité.';
 
   @override
+  String get updateErrorNoChecksum =>
+      'Cette release n\'a pas d\'empreinte SHA-256 : la mise à jour n\'a pas été téléchargée. Vous pouvez ouvrir la page de la release dans votre navigateur.';
+
+  @override
   String get updateErrorNoApk => 'Aucun fichier APK trouvé dans cette release.';
 
   @override

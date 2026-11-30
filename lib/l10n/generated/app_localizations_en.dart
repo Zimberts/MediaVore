@@ -2928,6 +2928,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'SHA-256 verification failed. The downloaded file was deleted for safety.';
 
   @override
+  String get updateErrorNoChecksum =>
+      'This release has no SHA-256 checksum, so the update was not downloaded. You can open the release page in your browser instead.';
+
+  @override
   String get updateErrorNoApk => 'No APK asset found in this release.';
 
   @override
