@@ -108,9 +108,12 @@ Future<TestApp> bootTestApp(
 
   if (live) {
     await _deleteLeftoverDatabase();
-    await _cancelBackgroundTasks();
+    // A reinstall within the test boots again with the platform still faked.
     final realWorkmanager = WorkmanagerPlatform.instance;
-    addTearDown(() => WorkmanagerPlatform.instance = realWorkmanager);
+    if (realWorkmanager is! FakeWorkmanager) {
+      await _cancelBackgroundTasks();
+      addTearDown(() => WorkmanagerPlatform.instance = realWorkmanager);
+    }
     final tmp = await getTemporaryDirectory();
     dir = Directory(
       '${tmp.path}/mediavore_test_${DateTime.now().microsecondsSinceEpoch}',
