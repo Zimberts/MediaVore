@@ -12,7 +12,7 @@
     "test": "node --test scripts/*.test.mjs && npm run test:i18n"
   },
   "dependencies": {
-    "astro": "^5.7.13"
+    "astro": "^7.4.13"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.4",

@@ -22,17 +22,24 @@ class SettingsProvider with ChangeNotifier {
   static const String watchProvidersCountryKey = 'watchProvidersCountry';
   static const String swipeModeEnabledKey = 'swipeModeEnabled';
   static const String swiperFiltersKey = 'swiperFilters';
+  static const String onboardingCompletedKey = 'onboardingCompleted';
   static const String stackSagasKey = 'stackSagas';
 
   final SharedPreferences _prefs;
   final TmdbCredentialStore _credentials;
+
+  /// Whether local storage already holds user data; lets users upgrading
+  /// from a version without onboarding skip it.
+  final bool Function()? _hasExistingUserData;
   final LocaleService? _localeService;
 
   SettingsProvider(
     this._prefs,
     this._credentials, {
     LocaleService? localeService,
-  }) : _localeService = localeService {
+    bool Function()? hasExistingUserData,
+  }) : _localeService = localeService,
+       _hasExistingUserData = hasExistingUserData {
     _loadSettings();
   }
 
@@ -52,6 +59,7 @@ class SettingsProvider with ChangeNotifier {
   AppPalette _darkPalette = AppPalette.defaultDark;
   ThemeMode _themeMode = ThemeMode.system;
   String _tmdbApiKey = '';
+  bool _onboardingCompleted = false;
 
   DisplayMode get displayMode => _displayMode;
   double get gridSize => _gridSize;
@@ -67,6 +75,7 @@ class SettingsProvider with ChangeNotifier {
 
   ThemeMode get themeMode => _themeMode;
   String get tmdbApiKey => _tmdbApiKey;
+  bool get onboardingCompleted => _onboardingCompleted;
 
   /// Language picked in Settings, or `null` to follow the device.
   AppLanguage? get appLanguageOverride => _localeService?.override;
@@ -147,12 +156,30 @@ class SettingsProvider with ChangeNotifier {
 
     _tmdbApiKey = _credentials.credential;
 
+    final storedOnboarding = _prefs.getBool(onboardingCompletedKey);
+    // Existing users (upgrading from <= 1.4) already have a TMDB key or local
+    // data: treat onboarding as completed so it is not shown on update.
+    _onboardingCompleted =
+        storedOnboarding ??
+        (_tmdbApiKey.isNotEmpty || (_hasExistingUserData?.call() ?? false));
+
     notifyListeners();
   }
 
   Future<void> setTmdbApiKey(String apiKey) async {
+    if (_onboardingCompleted &&
+        _prefs.getBool(onboardingCompletedKey) == null) {
+      await _prefs.setBool(onboardingCompletedKey, true);
+    }
     await _credentials.save(apiKey);
     _tmdbApiKey = _credentials.credential;
+    notifyListeners();
+  }
+
+  /// Persists whether the first-launch onboarding has been completed or skipped.
+  Future<void> setOnboardingCompleted(bool completed) async {
+    _onboardingCompleted = completed;
+    await _prefs.setBool(onboardingCompletedKey, completed);
     notifyListeners();
   }
 

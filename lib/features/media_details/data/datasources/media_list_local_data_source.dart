@@ -2,6 +2,7 @@ import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/features/media_details/data/models/liked_item.dart';
+import 'package:mediavore/features/media_details/data/models/manual_media_model.dart';
 import 'package:mediavore/features/media_details/data/models/media_list_item.dart';
 import 'package:mediavore/features/media_details/data/models/notified_item_model.dart';
 import 'package:mediavore/features/media_details/data/models/quick_add_item_model.dart';
@@ -16,6 +17,18 @@ class MediaListLocalDataSource {
   final Isar _isar;
 
   MediaListLocalDataSource(this._isar);
+
+  /// Whether the database already holds user data: seen history, list
+  /// items, likes, release alerts, swipe decisions, or a list other than the
+  /// default watchlist. Synchronous (a few counts) so the first frame can
+  /// decide whether to show the first-launch onboarding.
+  bool hasUserData() =>
+      _isar.seenItemModels.countSync() > 0 ||
+      _isar.mediaListItems.countSync() > 0 ||
+      _isar.likedItems.countSync() > 0 ||
+      _isar.notifiedItemModels.countSync() > 0 ||
+      _isar.swipeDecisionModels.countSync() > 0 ||
+      _isar.userLists.filter().not().nameEqualTo('watchlist').countSync() > 0;
 
   Future<void> addToList({
     required int id,
@@ -935,8 +948,22 @@ class MediaListLocalDataSource {
     List<QuickAddItemModel> quickAdd = const [],
     Map<String, List<MediaListItem>> lists = const {},
     List<QuickAddOptOutModel> optOuts = const [],
+    List<ManualMediaModel> manualMedia = const [],
   }) async {
     await _isar.writeTxn(() async {
+      if (manualMedia.isNotEmpty) {
+        await _importItemsInTxn(
+          _isar.manualMediaModels,
+          manualMedia,
+          mode: mode,
+          writeStatus: 'Importing manual media...',
+          exists: (m) => _isar.manualMediaModels
+              .where()
+              .localIdEqualTo(m.localId)
+              .findFirst()
+              .then((e) => e != null),
+        );
+      }
       if (seen.isNotEmpty) await _importSeenInTxn(seen, mode);
       if (likes.isNotEmpty) await _importLikedInTxn(likes, mode, null);
       if (notifications.isNotEmpty) {
@@ -948,6 +975,117 @@ class MediaListLocalDataSource {
       if (quickAdd.isNotEmpty || optOuts.isNotEmpty) {
         await _dropOptedOutQuickAddInTxn();
       }
+    });
+  }
+
+  /// Rewrites the title, poster and genres copied into user rows (seen
+  /// history, lists, likes, quick add) for one `(id, type)` media item, after
+  /// a manual media item was edited.
+  Future<void> syncMediaSnapshot(
+    int id,
+    String type, {
+    required String title,
+    String? posterPath,
+    List<String>? genres,
+  }) async {
+    await _isar.writeTxn(() async {
+      final seen = await _isar.seenItemModels
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.seenItemModels.putAll([
+        for (final s in seen)
+          SeenItemModel(
+            tmdbId: s.tmdbId,
+            type: s.type,
+            title: title,
+            posterPath: posterPath,
+            seenDate: s.seenDate,
+            seasonNumber: s.seasonNumber,
+            episodeNumber: s.episodeNumber,
+            runtime: s.runtime,
+            genres: genres,
+          )..isarId = s.isarId,
+      ]);
+      final listed = await _isar.mediaListItems
+          .filter()
+          .idEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.mediaListItems.putAll([
+        for (final l in listed)
+          MediaListItem(
+            id: l.id,
+            type: l.type,
+            title: title,
+            listName: l.listName,
+            position: l.position,
+          )..isarId = l.isarId,
+      ]);
+      final liked = await _isar.likedItems
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.likedItems.putAll([
+        for (final l in liked)
+          LikedItem(tmdbId: l.tmdbId, type: l.type, title: title)
+            ..isarId = l.isarId,
+      ]);
+      final quickAdd = await _isar.quickAddItemModels
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .findAll();
+      await _isar.quickAddItemModels.putAll([
+        for (final q in quickAdd)
+          QuickAddItemModel(
+            isarId: q.isarId,
+            tmdbId: q.tmdbId,
+            type: q.type,
+            seasonNumber: q.seasonNumber,
+            episodeNumber: q.episodeNumber,
+            insertedAt: q.insertedAt,
+            airDate: q.airDate,
+            title: title,
+            posterPath: posterPath,
+            runtime: q.runtime,
+          ),
+      ]);
+    });
+  }
+
+  /// Removes all user references (seen history, lists, likes, notifications,
+  /// quick add, opt-outs) for a single `(id, type)` media item.
+  Future<void> deleteAllReferencesForMedia(int id, String type) async {
+    await _isar.writeTxn(() async {
+      await _isar.seenItemModels
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .deleteAll();
+      await _isar.mediaListItems
+          .filter()
+          .idEqualTo(id)
+          .typeEqualTo(type)
+          .deleteAll();
+      await _isar.likedItems
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .deleteAll();
+      await _isar.notifiedItemModels
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .deleteAll();
+      await _isar.quickAddItemModels
+          .filter()
+          .tmdbIdEqualTo(id)
+          .typeEqualTo(type)
+          .deleteAll();
+      await _isar.quickAddOptOutModels.filter().tmdbIdEqualTo(id).deleteAll();
     });
   }
 

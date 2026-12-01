@@ -13,10 +13,12 @@ import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/background_task_service.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/theme/font_licenses.dart';
+import 'package:mediavore/core/utils/manual_poster_store.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
 import 'package:mediavore/features/home/presentation/providers/home_session_provider.dart';
+import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
@@ -65,6 +67,7 @@ Future<void> bootstrapServices({
   await locator.reset();
 
   await init(locator);
+  await ManualPosterStore.init();
   if (tmdbHttpClientAdapter != null) {
     locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
   }
@@ -308,6 +311,8 @@ class _MediaVoreAppState extends State<MediaVoreApp>
               prefs,
               locator<TmdbCredentialStore>(),
               localeService: locator<LocaleService>(),
+              hasExistingUserData:
+                  locator<MediaListLocalDataSource>().hasUserData,
             );
           },
         ),
