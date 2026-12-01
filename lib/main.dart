@@ -13,6 +13,7 @@ import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/background_task_service.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/theme/font_licenses.dart';
+import 'package:mediavore/core/utils/manual_poster_store.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
@@ -65,6 +66,7 @@ Future<void> bootstrapServices({
   await locator.reset();
 
   await init(locator);
+  await ManualPosterStore.init();
   if (tmdbHttpClientAdapter != null) {
     locator<Dio>().httpClientAdapter = tmdbHttpClientAdapter;
   }

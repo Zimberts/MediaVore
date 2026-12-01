@@ -2031,5 +2031,56 @@
         "type": "String"
       }
     }
-  }
+  },
+  "manualMediaAddTitle": "Add manually",
+  "manualMediaEditTitle": "Edit media",
+  "manualMediaNotFoundAdd": "Not found? Add it",
+  "manualMediaBadge": "Added manually",
+  "manualMediaOpenLink": "Open link",
+  "manualMediaEditAction": "Edit",
+  "manualMediaDeleteAction": "Delete",
+  "manualMediaDeleteTitle": "Delete manual media?",
+  "manualMediaDeleteMessage": "Delete \"{title}\" and all its history, lists, and likes? This cannot be undone.",
+  "@manualMediaDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaKindLabel": "Type",
+  "manualMediaKindMovie": "Film",
+  "manualMediaKindTv": "Series",
+  "manualMediaKindVideo": "Video",
+  "manualMediaKindVideoSeries": "Video series",
+  "manualMediaFillFromTitle": "Fill from…",
+  "manualMediaTitleLabel": "Title *",
+  "manualMediaTitleRequired": "Title is required",
+  "manualMediaOriginalTitleLabel": "Original title",
+  "manualMediaOverviewLabel": "Overview",
+  "manualMediaReleaseDateLabel": "Release date (YYYY or YYYY-MM-DD)",
+  "manualMediaRuntimeLabel": "Runtime (minutes)",
+  "manualMediaEpisodeRuntimeLabel": "Episode runtime (minutes)",
+  "manualMediaInvalidNumber": "Enter a positive number",
+  "manualMediaSeasonsSection": "Seasons & episodes",
+  "manualMediaSeasonLabel": "Season {number}",
+  "@manualMediaSeasonLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodesLabel": "Episodes",
+  "manualMediaAddSeason": "Add season",
+  "manualMediaRemoveSeason": "Remove season",
+  "manualMediaPosterSection": "Image",
+  "manualMediaPickImage": "Choose from gallery",
+  "manualMediaPosterUrlLabel": "Image URL",
+  "manualMediaClearImage": "Remove image",
+  "manualMediaGenresLabel": "Genres (comma-separated)",
+  "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
+  "manualMediaSourceUrlLabel": "Source link (URL)",
+  "manualMediaSave": "Save",
+  "manualMediaSaveError": "Could not save this media. Try again."
 }
