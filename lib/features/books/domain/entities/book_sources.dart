@@ -5,6 +5,9 @@ abstract final class BookSources {
   /// Open Library; `sourceId` is the bare work or edition key (`OL45804W`).
   static const openLibrary = 'openlibrary';
 
+  /// Open Library result without a work key; `sourceId` is the ISBN-13.
+  static const isbn = 'isbn';
+
   /// Book entered by hand; `sourceId` is a locally generated identifier.
   static const manual = 'manual';
 

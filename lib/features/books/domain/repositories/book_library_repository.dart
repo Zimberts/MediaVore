@@ -11,11 +11,12 @@ abstract class BookLibraryRepository {
   /// Adds [book] to the library, or returns the existing entry with the same
   /// `(source, sourceId)` unchanged.
   ///
-  /// [sourceId] defaults to the normalized Open Library key of [book]; an
-  /// [ArgumentError] is thrown when neither is available.
+  /// Without [source] and [sourceId], the book is keyed by its normalized
+  /// Open Library key, else by its ISBN-13 (`BookSources.isbn`); an
+  /// [ArgumentError] is thrown when none is available.
   Future<LibraryBook> addBook(
     Book book, {
-    String source,
+    String? source,
     String? sourceId,
     BookStatus status,
   });

@@ -93,6 +93,29 @@ void main() {
       expect(book.reads.single.finishedAt, now);
     });
 
+    test('should key a book without work key by its ISBN-13', () async {
+      final book = await repository.addBook(
+        const Book(title: 'Dune', isbn: '0441172717'),
+      );
+      expect(book.source, BookSources.isbn);
+      expect(book.sourceId, '9780441172719');
+      expect(book.isbn13, '9780441172719');
+    });
+
+    test('should drop an invalid ISBN instead of storing it', () async {
+      final book = await repository.addBook(
+        dune.copyWith(isbn: '9780441172710'),
+      );
+      expect(book.isbn13, isNull);
+    });
+
+    test('should require a sourceId for a non Open Library source', () async {
+      expect(
+        () => repository.addBook(dune, source: BookSources.manual),
+        throwsArgumentError,
+      );
+    });
+
     test('should throw when no source identifier is available', () async {
       expect(
         () => repository.addBook(const Book(title: 'No key')),
@@ -264,6 +287,22 @@ void main() {
 
       expect(toRead.map((e) => e.id), [b.id]);
       expect(all.map((e) => e.id), [a.id, b.id]);
+    });
+
+    test('should attach reads to books filtered by status', () async {
+      await repository.addBook(dune, status: BookStatus.read);
+      await repository.addBook(
+        const Book(openLibraryKey: '/works/OL1W', title: 'Other'),
+        status: BookStatus.read,
+      );
+      await repository.addBook(
+        const Book(openLibraryKey: '/works/OL2W', title: 'Unread'),
+      );
+
+      final read = await repository.getBooks(status: BookStatus.read);
+
+      expect(read, hasLength(2));
+      expect(read.every((b) => b.readCount == 1), isTrue);
     });
 
     test('should emit on book and read changes', () async {

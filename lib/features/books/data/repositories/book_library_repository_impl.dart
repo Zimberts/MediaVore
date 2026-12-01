@@ -10,6 +10,7 @@ import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
+import 'package:mediavore/features/books/domain/services/isbn.dart';
 
 /// Isar implementation of [BookLibraryRepository].
 @LazySingleton(as: BookLibraryRepository)
@@ -25,24 +26,21 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
   @override
   Future<LibraryBook> addBook(
     Book book, {
-    String source = BookSources.openLibrary,
+    String? source,
     String? sourceId,
     BookStatus status = BookStatus.toRead,
   }) async {
-    final id =
-        sourceId ?? BookSources.normalizeOpenLibraryKey(book.openLibraryKey);
-    if (id == null || id.isEmpty) {
-      throw ArgumentError('A book needs a sourceId or an Open Library key.');
-    }
+    final isbn13 = Isbn.toIsbn13(book.isbn);
+    final (key, id) = _identify(book, isbn13, source, sourceId);
     final bookId = await _isar.writeTxn(() async {
-      final existing = await _isar.bookModels.getBySourceSourceId(source, id);
+      final existing = await _isar.bookModels.getBySourceSourceId(key, id);
       if (existing != null) return existing.id;
       final now = _now();
       final pageCount = (book.pageCount ?? 0) > 0 ? book.pageCount : null;
       final model = BookModel()
-        ..source = source
+        ..source = key
         ..sourceId = id
-        ..isbn13 = book.isbn
+        ..isbn13 = isbn13
         ..title = book.title
         ..authors = List.of(book.authors)
         ..authorIds = book.authorKeys
@@ -77,6 +75,27 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     return (await getBook(bookId))!;
   }
 
+  /// Resolves the `(source, sourceId)` key of a book to add.
+  static (String, String) _identify(
+    Book book,
+    String? isbn13,
+    String? source,
+    String? sourceId,
+  ) {
+    if (sourceId != null && sourceId.trim().isNotEmpty) {
+      return (source ?? BookSources.openLibrary, sourceId.trim());
+    }
+    if (source != null && source != BookSources.openLibrary) {
+      throw ArgumentError('A sourceId is required for source "$source".');
+    }
+    final olKey = BookSources.normalizeOpenLibraryKey(book.openLibraryKey);
+    if (olKey != null) return (BookSources.openLibrary, olKey);
+    if (source == null && isbn13 != null) return (BookSources.isbn, isbn13);
+    throw ArgumentError(
+      'A book needs a sourceId, an Open Library key or an ISBN.',
+    );
+  }
+
   @override
   Future<void> removeBook(int bookId) async {
     await _isar.writeTxn(() async {
@@ -108,10 +127,16 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
               .statusEqualTo(status)
               .sortByUpdatedAtDesc()
               .findAll();
-    final reads = await _isar.bookReadModels
-        .where()
-        .sortByFinishedAt()
-        .findAll();
+    final reads = status == null
+        ? await _isar.bookReadModels.where().sortByFinishedAt().findAll()
+        : await _isar.bookReadModels
+              .where()
+              .anyOf<BookModel, BookReadModel>(
+                models,
+                (q, m) => q.bookIdEqualTo(m.id),
+              )
+              .sortByFinishedAt()
+              .findAll();
     final readsByBook = <int, List<BookReadModel>>{};
     for (final read in reads) {
       (readsByBook[read.bookId] ??= []).add(read);
@@ -130,8 +155,12 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     void emit() {
       pending = pending.then((_) async {
         if (controller.isClosed) return;
-        final books = await getBooks();
-        if (!controller.isClosed) controller.add(books);
+        try {
+          final books = await getBooks();
+          if (!controller.isClosed) controller.add(books);
+        } catch (error, stackTrace) {
+          if (!controller.isClosed) controller.addError(error, stackTrace);
+        }
       });
     }
 
