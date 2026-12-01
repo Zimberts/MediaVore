@@ -427,9 +427,10 @@ class AppLocalizationsEn extends AppLocalizations {
     int likes,
     int notifications,
     int lists,
+    int books,
     String warnings,
   ) {
-    return 'This file contains:\nSeen: $seen\nLikes: $likes\nNotifications: $notifications\nLists: $lists\n$warnings\nChoose how to apply the data to your current profile.';
+    return 'This file contains:\nSeen: $seen\nLikes: $likes\nNotifications: $notifications\nLists: $lists\nBooks: $books\n$warnings\nChoose how to apply the data to your current profile.';
   }
 
   @override

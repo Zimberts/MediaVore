@@ -494,6 +494,7 @@ class _DataCacheSettingsPageState extends State<DataCacheSettingsPage> {
                 likesCount,
                 notCount,
                 listsCount,
+                envelope.books.length,
                 warningsText,
               ),
             ),

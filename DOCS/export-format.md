@@ -14,6 +14,8 @@ category:
 - `lists.csv` — user lists (watchlist and named lists).
 - `optouts.csv` — series streaks excluded from quick add.
 - `manualmedia.csv` — manually added media items (negative local IDs).
+- `books.csv` — books of the library and their reading state.
+- `book_reads.csv` — finished reads of those books (re-reads included).
 
 > The `.mdv` extension is the app's own naming for this archive. The import
 > dialog also accepts `.zip` files with identical contents as a convenience.
@@ -29,7 +31,9 @@ export.mdv
 ├── quickadd.csv
 ├── lists.csv
 ├── optouts.csv
-└── manualmedia.csv
+├── manualmedia.csv
+├── books.csv
+└── book_reads.csv
 ```
 
 ## CSV files rules
@@ -49,7 +53,8 @@ export.mdv
   (archives written before this rule) are read as local time of the importing
   device.
 - Booleans are the strings `true` / `false`.
-- Free-text cells (`title`, `listName`, `posterPath`, `genres`, `source`) whose
+- Free-text cells (`title`, `listName`, `posterPath`, `genres`, `source`, and
+  every text cell of `books.csv` and `book_reads.csv`) whose
   first character after any leading `'` is `=`, `+`, `-`, `@`, tab or CR are
   prefixed with one extra `'` to prevent formula injection when the file is
   opened in a spreadsheet. The importer removes exactly that prefix.
@@ -155,6 +160,37 @@ Columns: `localId`, `kind`, `title`, `originalTitle`, `overview`, `releaseDate`,
 Added without a version bump: older apps skip the unknown entry, and archives
 without it import no manual media.
 
+### `books.csv`
+
+Columns: `source`, `sourceId`, `isbn13`, `title`, `authors`, `authorIds`, `coverUrl`, `firstPublishYear`, `pageCount`, `pageCountIsManual`, `status`, `currentPage`, `addedAt`, `updatedAt`, `seriesName`, `seriesPosition`, `subjects`, `linkedMedia`
+
+- `source`, `sourceId` — strings, required; together they identify the book
+  (`openlibrary` + work key such as `OL893415W`, `isbn` + ISBN-13, or `manual`
+  + local id).
+- `isbn13`, `coverUrl`, `seriesName` — nullable strings.
+- `title` — string, required.
+- `authors`, `authorIds`, `subjects` — nullable pipe-separated lists of strings.
+- `firstPublishYear`, `pageCount` — nullable int (`pageCount` ≤ 0 is read as
+  unknown).
+- `pageCountIsManual` — boolean.
+- `status` — `toRead` | `reading` | `read`.
+- `currentPage` — int ≥ 0 (empty = 0), clamped to `pageCount` on import.
+- `addedAt`, `updatedAt` — ISO8601 strings (the archive's `exportedAt` when
+  empty).
+- `seriesPosition` — nullable decimal (tome number).
+- `linkedMedia` — nullable pipe-separated list of `tmdbId:type` (`438631:movie`).
+
+### `book_reads.csv`
+
+Columns: `source`, `sourceId`, `finishedAt`
+
+- `source`, `sourceId` — the book read, as in `books.csv`.
+- `finishedAt` — ISO8601 string, required.
+
+Both files were added without a version bump: older apps skip entries of
+unknown names (see Validation), so an archive with books still imports there,
+without its books.
+
 ## Validation
 
 - The archive is rejected as a whole (nothing is imported) when it is not a
@@ -165,12 +201,17 @@ without it import no manual media.
   (`<file> row <line>: <reason>`), when `tmdbId` is missing or not a positive
   integer, `type` is not `movie` / `tv` (all files but `optouts.csv`), `seenDate` (seen) is missing or not a
   date, or `listName` (lists) is empty. Blank lines are ignored.
+- Book rows are skipped with a warning when `source`, `sourceId` or `title` is
+  missing, `status` is unknown, `currentPage` is negative or not an integer,
+  `pageCount` is not an integer, or `addedAt` / `updatedAt` is not a date. Read
+  rows are skipped with a warning when the book key is missing or `finishedAt`
+  is not a date.
 - Entries with unknown names are ignored.
 
 ## Import semantics
 
-Imports are processed in a fixed order: seen, likes, notifications, quick add, lists,
-opt-outs. Importing an opt-out removes the quick-add entries it excludes.
+Imports are processed in a fixed order: manual media, seen, likes, notifications, quick
+add, lists, opt-outs, books, book reads. Importing an opt-out removes the quick-add entries it excludes.
 A category is only imported when its CSV file is present in the archive.
 
 - **append** — insert everything as-is, no deduplication.
@@ -187,6 +228,16 @@ A category is only imported when its CSV file is present in the archive.
   - Opt-outs: `(tmdbId, seasonNumber, episodeNumber)`.
   - Lists: behaves the same as append; duplicates are resolved by
     `(tmdbId, type, listName)`.
+  - Books: `(source, sourceId)`; the local book keeps its metadata and takes the
+    imported page and status only when they are further (higher page, then
+    `read` > `reading` > `toRead` at the same page).
+  - Book reads: same book and `finishedAt` within ±1 second.
+
+Books are unique by `(source, sourceId)` in every mode: append keeps an existing
+book unchanged (its reads are still appended). Replace clears books **and**
+their reads only when `books.csv` is present. A read is attached to the book of
+the same key, from the archive or already local, and silently skipped when there
+is none.
 
 ## Format notes
 

@@ -4,6 +4,9 @@ import 'package:archive/archive.dart';
 import 'package:csv/csv.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../features/books/data/models/book_model.dart';
+import '../../features/books/data/models/book_read_record.dart';
+import '../../features/books/domain/entities/book_status.dart';
 import '../../features/media_details/data/models/liked_item.dart';
 import '../../features/media_details/data/models/manual_media_model.dart';
 import '../../features/media_details/data/models/media_list_item.dart';
@@ -32,6 +35,13 @@ class ExportEnvelope {
   /// Manually added media items (negative local IDs).
   final List<ManualMediaModel> manualMedia;
 
+  /// Books of the library (`books.csv`).
+  final List<BookModel> books;
+
+  /// Finished reads, keyed by their book's `(source, sourceId)`
+  /// (`book_reads.csv`).
+  final List<BookReadRecord> bookReads;
+
   /// Non-fatal problems found while parsing (e.g. skipped invalid rows).
   /// Always empty for envelopes built in memory.
   final List<String> warnings;
@@ -42,7 +52,7 @@ class ExportEnvelope {
   /// Upper bounds applied when decoding an archive, to fail fast on corrupted
   /// or hostile files instead of exhausting memory.
   ///
-  /// Exports only hold up to 6 CSVs; the entry cap just rejects junk ZIPs.
+  /// Exports only hold up to 11 CSVs; the entry cap just rejects junk ZIPs.
   static const int maxArchiveEntries = 64;
 
   /// Zip-bomb guard on the uncompressed size of each entry.
@@ -59,6 +69,8 @@ class ExportEnvelope {
     Map<String, List<MediaListItem>>? lists,
     List<QuickAddOptOutModel>? optOuts,
     List<ManualMediaModel>? manualMedia,
+    List<BookModel>? books,
+    List<BookReadRecord>? bookReads,
     List<String>? warnings,
   }) : seen = seen ?? [],
        likes = likes ?? [],
@@ -67,6 +79,8 @@ class ExportEnvelope {
        lists = lists ?? {},
        optOuts = optOuts ?? [],
        manualMedia = manualMedia ?? [],
+       books = books ?? [],
+       bookReads = bookReads ?? [],
        warnings = warnings ?? [];
 
   /// Serializes this envelope into a ZIP archive.
@@ -260,8 +274,68 @@ class ExportEnvelope {
       _addCsv(archive, 'manualmedia.csv', manualRows);
     }
 
+    // books.csv
+    if (books.isNotEmpty) {
+      final bookRows = <List<dynamic>>[_bookColumns];
+      for (final b in books) {
+        bookRows.add([
+          _text(b.source),
+          _text(b.sourceId),
+          _text(b.isbn13 ?? ''),
+          _text(b.title),
+          _text(b.authors.join('|')),
+          _text(b.authorIds.join('|')),
+          _text(b.coverUrl ?? ''),
+          b.firstPublishYear?.toString() ?? '',
+          b.pageCount?.toString() ?? '',
+          b.pageCountIsManual.toString(),
+          b.status.name,
+          b.currentPage,
+          _date(b.addedAt),
+          _date(b.updatedAt),
+          _text(b.seriesName ?? ''),
+          b.seriesPosition?.toString() ?? '',
+          _text(b.subjects.join('|')),
+          _text(b.linkedMedia.join('|')),
+        ]);
+      }
+      _addCsv(archive, 'books.csv', bookRows);
+    }
+
+    // book_reads.csv
+    if (bookReads.isNotEmpty) {
+      final readRows = <List<dynamic>>[
+        ['source', 'sourceId', 'finishedAt'],
+      ];
+      for (final r in bookReads) {
+        readRows.add([_text(r.source), _text(r.sourceId), _date(r.finishedAt)]);
+      }
+      _addCsv(archive, 'book_reads.csv', readRows);
+    }
+
     return ZipEncoder().encode(archive);
   }
+
+  static const _bookColumns = [
+    'source',
+    'sourceId',
+    'isbn13',
+    'title',
+    'authors',
+    'authorIds',
+    'coverUrl',
+    'firstPublishYear',
+    'pageCount',
+    'pageCountIsManual',
+    'status',
+    'currentPage',
+    'addedAt',
+    'updatedAt',
+    'seriesName',
+    'seriesPosition',
+    'subjects',
+    'linkedMedia',
+  ];
 
   /// Asynchronously serializes this envelope to a ZIP archive on a background isolate.
   Future<List<int>> toZipBytesAsync() {
@@ -531,6 +605,31 @@ class ExportEnvelope {
       );
     }
 
+    final books = <BookModel>[];
+    for (final r in _RowReader.rowsOf('books.csv', tables, warnings)) {
+      final book = _parseBook(r, exportedAt);
+      if (book != null) books.add(book);
+    }
+
+    final bookReads = <BookReadRecord>[];
+    for (final r in _RowReader.rowsOf('book_reads.csv', tables, warnings)) {
+      final source = r.optText('source');
+      final sourceId = r.optText('sourceId');
+      if (source == null || sourceId == null) {
+        r.warn('missing source or sourceId');
+        continue;
+      }
+      final finishedAt = r.requiredDate('finishedAt');
+      if (finishedAt == null) continue;
+      bookReads.add(
+        BookReadRecord(
+          source: source,
+          sourceId: sourceId,
+          finishedAt: finishedAt,
+        ),
+      );
+    }
+
     return ExportEnvelope(
       version: version,
       exportedAt: exportedAt,
@@ -542,8 +641,67 @@ class ExportEnvelope {
       lists: lists,
       optOuts: optOuts,
       manualMedia: manualMedia,
+      books: books,
+      bookReads: bookReads,
       warnings: warnings,
     );
+  }
+
+  /// Parses one `books.csv` row, or returns `null` (with a warning) when a
+  /// required value is missing or invalid.
+  static BookModel? _parseBook(_RowReader r, DateTime exportedAt) {
+    final source = r.optText('source');
+    final sourceId = r.optText('sourceId');
+    if (source == null || sourceId == null) {
+      r.warn('missing source or sourceId');
+      return null;
+    }
+    final title = r.optText('title');
+    if (title == null) {
+      r.warn('missing title');
+      return null;
+    }
+    final statusName = r.optText('status');
+    final status = BookStatus.values
+        .where((s) => s.name == statusName)
+        .firstOrNull;
+    if (status == null) {
+      r.warn('invalid status "${statusName ?? ''}"');
+      return null;
+    }
+    final page = r.strictInt('currentPage');
+    if (page.invalid) return null;
+    final currentPage = page.value ?? 0;
+    if (currentPage < 0) {
+      r.warn('invalid currentPage "$currentPage"');
+      return null;
+    }
+    final pageCount = r.strictInt('pageCount');
+    if (pageCount.invalid) return null;
+    final addedAt = r.strictDate('addedAt');
+    final updatedAt = r.strictDate('updatedAt');
+    if (addedAt.invalid || updatedAt.invalid) return null;
+    final total = (pageCount.value ?? 0) > 0 ? pageCount.value : null;
+    return BookModel()
+      ..source = source
+      ..sourceId = sourceId
+      ..isbn13 = r.optText('isbn13')
+      ..title = title
+      ..authors = r.optList('authors')
+      ..authorIds = r.optList('authorIds')
+      ..coverUrl = r.optText('coverUrl')
+      ..firstPublishYear = r.optInt('firstPublishYear')
+      ..pageCount = total
+      ..pageCountIsManual =
+          r.optText('pageCountIsManual')?.toLowerCase() == 'true'
+      ..status = status
+      ..currentPage = total != null && currentPage > total ? total : currentPage
+      ..addedAt = addedAt.value ?? exportedAt
+      ..updatedAt = updatedAt.value ?? addedAt.value ?? exportedAt
+      ..seriesName = r.optText('seriesName')
+      ..seriesPosition = double.tryParse(r.optText('seriesPosition') ?? '')
+      ..subjects = r.optList('subjects')
+      ..linkedMedia = r.optList('linkedMedia');
   }
 
   static const _knownFiles = {
@@ -555,6 +713,8 @@ class ExportEnvelope {
     'lists.csv',
     'optouts.csv',
     'manualmedia.csv',
+    'books.csv',
+    'book_reads.csv',
   };
 
   /// Dates are written in UTC with an explicit `Z` so that an export read on a
@@ -674,6 +834,19 @@ class _RowReader {
       return null;
     }
     return t;
+  }
+
+  /// Pipe-separated list; empty when the cell is empty.
+  List<String> optList(String column) =>
+      optText(column)?.split('|').where((v) => v.isNotEmpty).toList() ?? [];
+
+  /// [optDate] that tells an empty cell (`value` null) from an unreadable one
+  /// (`invalid`, with a warning).
+  ({DateTime? value, bool invalid}) strictDate(String column) {
+    final value = optDate(column);
+    final invalid = value == null && optText(column) != null;
+    if (invalid) warn('invalid $column "${raw(column)}"');
+    return (value: value, invalid: invalid);
   }
 
   DateTime? requiredDate(String column) {

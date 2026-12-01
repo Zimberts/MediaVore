@@ -4,6 +4,7 @@ import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/utils/export_import_serializer.dart';
+import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/manual_media_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/models/liked_item.dart';
@@ -25,6 +26,9 @@ class ImportExportService {
   final MediaDetailsService details;
   final ManualMediaLocalDataSource? manualMediaDataSource;
 
+  /// Books and their reads; `null` exports no book.
+  final BookLocalDataSource? bookDataSource;
+
   /// Language of the progress messages; `null` uses the fallback language.
   final LocaleService? localeService;
 
@@ -32,6 +36,7 @@ class ImportExportService {
     required this.localDataSource,
     required this.details,
     this.manualMediaDataSource,
+    this.bookDataSource,
     this.localeService,
   });
 
@@ -48,6 +53,8 @@ class ImportExportService {
     final optOutModels = await localDataSource.getOptOuts();
     final manualModels =
         await manualMediaDataSource?.getAllModels() ?? const [];
+    final bookModels = await bookDataSource?.getAllModels() ?? const [];
+    final bookReads = await bookDataSource?.getAllReadRecords() ?? const [];
 
     final names = await localDataSource.getAllListNames();
     final Map<String, List<MediaListItem>> lists = {};
@@ -65,6 +72,8 @@ class ImportExportService {
       lists: lists,
       optOuts: optOutModels,
       manualMedia: manualModels,
+      books: bookModels,
+      bookReads: bookReads,
     );
 
     return envelope.toZipBytesAsync();
@@ -105,6 +114,8 @@ class ImportExportService {
       lists: remapped.lists,
       optOuts: remapped.optOuts,
       manualMedia: remapped.manualMedia,
+      books: envelope.books,
+      bookReads: envelope.bookReads,
     );
     await manualMediaDataSource?.syncCounter();
     onProgress?.call(1.0, _l10n.progressImportComplete);

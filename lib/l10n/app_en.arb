@@ -157,7 +157,7 @@
   },
   "dataInvalidFile": "Please select a valid .mdv or .zip export file.",
   "dataImportPreviewTitle": "Import Preview",
-  "dataImportPreviewMessage": "This file contains:\nSeen: {seen}\nLikes: {likes}\nNotifications: {notifications}\nLists: {lists}\n{warnings}\nChoose how to apply the data to your current profile.",
+  "dataImportPreviewMessage": "This file contains:\nSeen: {seen}\nLikes: {likes}\nNotifications: {notifications}\nLists: {lists}\nBooks: {books}\n{warnings}\nChoose how to apply the data to your current profile.",
   "@dataImportPreviewMessage": {
     "placeholders": {
       "seen": {
@@ -170,6 +170,9 @@
         "type": "int"
       },
       "lists": {
+        "type": "int"
+      },
+      "books": {
         "type": "int"
       },
       "warnings": {
