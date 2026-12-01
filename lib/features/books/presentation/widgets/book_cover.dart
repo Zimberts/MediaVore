@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 
@@ -49,10 +50,13 @@ class BookCover extends StatelessWidget {
                 if (url == null)
                   placeholder
                 else
-                  Image.network(
-                    url,
+                  CachedNetworkImage(
+                    imageUrl: url,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => placeholder,
+                    fadeInDuration: Duration.zero,
+                    fadeOutDuration: Duration.zero,
+                    placeholder: (_, _) => placeholder,
+                    errorWidget: (_, _, _) => placeholder,
                   ),
                 const Positioned(
                   left: 0,

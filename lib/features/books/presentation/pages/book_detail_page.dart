@@ -103,6 +103,10 @@ class _BookDetailPageState extends State<BookDetailPage> {
   final _pageController = TextEditingController();
   final _pageFocus = FocusNode();
 
+  /// Tail of the queue of progress changes: each one starts from the result
+  /// of the previous one, so fast taps never compute from a stale page.
+  Future<void> _pending = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
@@ -152,12 +156,23 @@ class _BookDetailPageState extends State<BookDetailPage> {
 
   /// Runs a progress change, then reports it with « Annuler », which removes
   /// the reads it added and restores the previous status and page.
+  ///
+  /// Changes are queued: each reads the book as left by the previous one.
   Future<void> _change(
+    Future<LibraryBook> Function(LibraryBook book) action,
+    String Function(LibraryBook before, LibraryBook after) message,
+  ) {
+    final next = _pending.then((_) => _applyChange(action, message));
+    _pending = next;
+    return next;
+  }
+
+  Future<void> _applyChange(
     Future<LibraryBook> Function(LibraryBook book) action,
     String Function(LibraryBook before, LibraryBook after) message,
   ) async {
     final before = _book;
-    if (before == null) return;
+    if (before == null || !mounted) return;
     final snapshot = _snapshot(before);
     final LibraryBook after;
     try {
@@ -167,6 +182,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
       return;
     }
     if (!mounted) return;
+    // Do not wait for the stream: the next queued change starts from here.
+    setState(() => _book = after);
     final l10n = context.l10n;
     final added = [
       for (final r in after.reads)

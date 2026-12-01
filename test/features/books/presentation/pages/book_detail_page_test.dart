@@ -316,6 +316,24 @@ void main() {
       expect(find.text('Page 60'), findsOneWidget);
     });
 
+    testWidgets('should chain fast taps from the latest page', (tester) async {
+      final book = await library.addBook(dune);
+      await pumpPage(tester, initial: book);
+
+      // No frame between the taps: the second must not reuse page 0.
+      await tester.tap(find.bySemanticsLabel('Forward 10 pages'));
+      await tester.tap(find.bySemanticsLabel('Forward 10 pages'));
+      await tester.tap(find.bySemanticsLabel('Forward 50 pages'));
+      await tester.pumpAndSettle();
+
+      expect(library.byKey('openlibrary', 'OL893415W')!.currentPage, 70);
+      expect(pageText(tester), 'p. 70 of 600');
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(library.byKey('openlibrary', 'OL893415W')!.currentPage, 20);
+    });
+
     testWidgets('should finish the book at the last page and undo it', (
       tester,
     ) async {
