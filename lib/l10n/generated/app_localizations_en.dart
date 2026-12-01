@@ -3148,7 +3148,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookDeleteLastRead => 'Delete the last read';
 
   @override
-  String bookDeleteLastReadMessage(String date) {
+  String bookDeleteReadMessage(String date) {
     return 'The read finished on $date will be deleted.';
   }
 
@@ -3167,4 +3167,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String bookRemoved(String title) {
     return '« $title » removed';
   }
+
+  @override
+  String get bookFinishedOn => 'Finished on';
+
+  @override
+  String get bookReadsSectionTitle => 'Reads';
+
+  @override
+  String bookReadOrdinal(String ordinal) {
+    String _temp0 = intl.Intl.selectLogic(ordinal, {
+      '1': '1st',
+      '2': '2nd',
+      '3': '3rd',
+      'other': '${ordinal}th',
+    });
+    return '$_temp0 read';
+  }
+
+  @override
+  String get bookDeleteRead => 'Delete this read';
+
+  @override
+  String get bookReadDateUpdated => 'Date updated';
 }

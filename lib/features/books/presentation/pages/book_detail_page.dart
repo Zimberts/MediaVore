@@ -18,7 +18,11 @@ import 'package:mediavore/features/books/domain/entities/book_sources.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
 import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
+import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
+import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
+import 'package:provider/provider.dart';
 
 /// Book detail page: cover, status, page progress and reads.
 ///
@@ -232,25 +236,79 @@ class _BookDetailPageState extends State<BookDetailPage> {
       ? context.l10n.bookFinished
       : context.l10n.bookPageUpdated(after.currentPage);
 
-  void _setStatus(BookStatus status) {
-    unawaited(
-      _change(
-        (book) => _repository.setStatus(book.id, status),
-        (before, after) => after.readCount > before.readCount
-            ? context.l10n.bookFinished
-            : context.l10n.bookStatusChanged(_statusLabel(after.status)),
-      ),
+  /// Advanced mode (#319): finish dates are chosen, reads are editable.
+  bool get _advanced =>
+      Provider.of<SettingsProvider?>(
+        context,
+        listen: false,
+      )?.advancedTracking ??
+      false;
+
+  /// Asks for a finish date in advanced mode; `now` otherwise. `null` when
+  /// the user dismissed the dialog (the change must not happen).
+  Future<({DateTime? at, bool cancelled})> _finishDate(
+    LibraryBook book, {
+    DateTime? initial,
+    String? kicker,
+  }) async {
+    if (!_advanced) return (at: null, cancelled: false);
+    final l10n = context.l10n;
+    final at = await showDateTimeEntryDialog(
+      context,
+      subject: book.title,
+      icon: MediaKind.book.icon,
+      kicker: kicker ?? l10n.bookFinishedOn,
+      confirmLabel: l10n.commonSave,
+      initialDate: initial ?? DateTime.now(),
+    );
+    return (at: at, cancelled: at == null);
+  }
+
+  Future<void> _setStatus(BookStatus status) async {
+    final book = _book;
+    if (book == null) return;
+    DateTime? finishedAt;
+    if (status == BookStatus.read && book.status != BookStatus.read) {
+      final date = await _finishDate(book);
+      if (date.cancelled || !mounted) return;
+      finishedAt = date.at;
+    }
+    await _change(
+      (book) => _repository.setStatus(book.id, status, finishedAt: finishedAt),
+      (before, after) => after.readCount > before.readCount
+          ? context.l10n.bookFinished
+          : context.l10n.bookStatusChanged(_statusLabel(after.status)),
     );
   }
 
-  void _stepPage(int delta) {
-    unawaited(
-      _change(
-        (book) => _repository.setCurrentPage(book.id, book.currentPage + delta),
-        _pageMessage,
+  /// Moves to the page [target] computes from the latest book. In advanced
+  /// mode, a page that finishes the book first asks for the finish date.
+  Future<void> _setPage(int Function(LibraryBook book) target) async {
+    final book = _book;
+    if (book == null) return;
+    DateTime? finishedAt;
+    final preview = BookProgressRules.applyPage(
+      status: book.status,
+      pageCount: book.pageCount,
+      requestedPage: target(book),
+    );
+    if (preview.finishesReading) {
+      final date = await _finishDate(book);
+      if (date.cancelled || !mounted) return;
+      finishedAt = date.at;
+    }
+    await _change(
+      (book) => _repository.setCurrentPage(
+        book.id,
+        target(book),
+        finishedAt: finishedAt,
       ),
+      _pageMessage,
     );
   }
+
+  void _stepPage(int delta) =>
+      unawaited(_setPage((book) => book.currentPage + delta));
 
   void _submitPage(String text) {
     final page = int.tryParse(text.trim());
@@ -260,22 +318,41 @@ class _BookDetailPageState extends State<BookDetailPage> {
       return;
     }
     unawaited(
-      _change(
-        (book) => _repository.setCurrentPage(book.id, page),
-        _pageMessage,
-      ).whenComplete(() {
+      _setPage((_) => page).whenComplete(() {
         if (mounted) _syncPageField();
       }),
     );
   }
 
-  void _readAgain() {
-    unawaited(
-      _change(
-        (book) => _repository.addRead(book.id),
-        (_, _) => context.l10n.bookReadAdded,
-      ),
+  Future<void> _readAgain() async {
+    final book = _book;
+    if (book == null) return;
+    final date = await _finishDate(book);
+    if (date.cancelled || !mounted) return;
+    await _change(
+      (book) => _repository.addRead(book.id, finishedAt: date.at),
+      (_, _) => context.l10n.bookReadAdded,
     );
+  }
+
+  Future<void> _editRead(LibraryBook book, BookRead read) async {
+    final l10n = context.l10n;
+    final at = await showDateTimeEntryDialog(
+      context,
+      subject: book.title,
+      icon: MediaKind.book.icon,
+      kicker: l10n.seenEditViewing,
+      confirmLabel: l10n.commonSave,
+      initialDate: read.finishedAt,
+    );
+    if (at == null || !mounted) return;
+    try {
+      await _repository.updateRead(read.id, at);
+    } catch (e) {
+      debugPrint('BookDetailPage: update read failed: $e');
+      return;
+    }
+    if (mounted) showAppMessage(l10n.bookReadDateUpdated);
   }
 
   Future<void> _add(BookStatus status) async {
@@ -344,7 +421,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
       case _MenuAction.editPageCount:
         await _editPageCount(book);
       case _MenuAction.deleteLastRead:
-        await _deleteLastRead(book);
+        await _deleteRead(book.reads.last, title: l10n.bookDeleteLastRead);
       case _MenuAction.remove:
         await _remove(book);
     }
@@ -377,13 +454,12 @@ class _BookDetailPageState extends State<BookDetailPage> {
     if (mounted) showAppMessage(l10n.bookPageCountUpdated);
   }
 
-  Future<void> _deleteLastRead(LibraryBook book) async {
+  Future<void> _deleteRead(BookRead read, {required String title}) async {
     final l10n = context.l10n;
-    final last = book.reads.last;
     final confirmed = await showAppDialog<bool>(
       context: context,
-      title: l10n.bookDeleteLastRead,
-      message: l10n.bookDeleteLastReadMessage(_formatDate(last.finishedAt)),
+      title: title,
+      message: l10n.bookDeleteReadMessage(_formatDate(read.finishedAt)),
       actions: [
         AppDialogAction(label: l10n.commonCancel, value: false),
         AppDialogAction(label: l10n.commonDelete, value: true, danger: true),
@@ -391,7 +467,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
     );
     if (!mounted || confirmed != true) return;
     try {
-      await _repository.deleteRead(last.id);
+      await _repository.deleteRead(read.id);
     } catch (e) {
       debugPrint('BookDetailPage: delete read failed: $e');
       return;
@@ -433,6 +509,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
   Widget build(BuildContext context) {
     final book = _book;
     final remote = widget.remote;
+    final advanced =
+        Provider.of<SettingsProvider?>(context)?.advancedTracking ?? false;
     return Scaffold(
       appBar: AppBar(
         actions: [
@@ -469,7 +547,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                       ],
                       selected: book.status,
                       accent: context.appColors.book,
-                      onChanged: _setStatus,
+                      onChanged: (s) => unawaited(_setStatus(s)),
                     ),
                     const SizedBox(height: 20),
                     _Progress(
@@ -483,8 +561,13 @@ class _BookDetailPageState extends State<BookDetailPage> {
                       const SizedBox(height: 20),
                       _Reads(
                         book: book,
+                        advanced: advanced,
                         formatDate: _formatDate,
-                        onReadAgain: _readAgain,
+                        onReadAgain: () => unawaited(_readAgain()),
+                        onEdit: (read) => unawaited(_editRead(book, read)),
+                        onDelete: (read) => unawaited(
+                          _deleteRead(read, title: context.l10n.bookDeleteRead),
+                        ),
                       ),
                     ],
                   ] else if (_loaded && remote != null)
@@ -732,20 +815,75 @@ class _StepButton extends StatelessWidget {
   }
 }
 
+/// Finished reads: one summary line in simple mode, the editable list
+/// « Lectures » in advanced mode; both end with « Relu ».
 class _Reads extends StatelessWidget {
   const _Reads({
     required this.book,
+    required this.advanced,
     required this.formatDate,
     required this.onReadAgain,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   final LibraryBook book;
+  final bool advanced;
   final String Function(DateTime) formatDate;
   final VoidCallback onReadAgain;
+  final ValueChanged<BookRead> onEdit;
+  final ValueChanged<BookRead> onDelete;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final readAgain = OutlinedButton.icon(
+      key: const Key('bookReadAgainButton'),
+      onPressed: onReadAgain,
+      icon: const Icon(Icons.add, size: 18),
+      label: Text(l10n.bookReadAgain),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, kMinTapTarget),
+      ),
+    );
+    if (advanced) {
+      return Column(
+        key: const Key('bookReadsSection'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.bookReadsSectionTitle, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
+          for (var i = 0; i < book.reads.length; i++)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.history, color: colors.book),
+              title: Text(
+                '${l10n.bookReadOrdinal('${i + 1}')} · '
+                '${formatDate(book.reads[i].finishedAt)}',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: l10n.seenEditViewing,
+                    onPressed: () => onEdit(book.reads[i]),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.delete_outline, color: colors.danger),
+                    tooltip: l10n.bookDeleteRead,
+                    onPressed: () => onDelete(book.reads[i]),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          readAgain,
+        ],
+      );
+    }
     final last = formatDate(book.lastFinishedAt!);
     final summary = book.readCount > 1
         ? l10n.bookReadTimes(book.readCount, last)
@@ -755,27 +893,19 @@ class _Reads extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(Icons.check, size: 16, color: context.appColors.success),
+            Icon(Icons.check, size: 16, color: colors.success),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 summary,
                 key: const Key('bookReadsSummary'),
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: theme.textTheme.bodyMedium,
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
-        OutlinedButton.icon(
-          key: const Key('bookReadAgainButton'),
-          onPressed: onReadAgain,
-          icon: const Icon(Icons.add, size: 18),
-          label: Text(l10n.bookReadAgain),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, kMinTapTarget),
-          ),
-        ),
+        readAgain,
       ],
     );
   }

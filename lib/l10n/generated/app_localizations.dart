@@ -4815,11 +4815,11 @@ abstract class AppLocalizations {
   /// **'Delete the last read'**
   String get bookDeleteLastRead;
 
-  /// No description provided for @bookDeleteLastReadMessage.
+  /// No description provided for @bookDeleteReadMessage.
   ///
   /// In en, this message translates to:
   /// **'The read finished on {date} will be deleted.'**
-  String bookDeleteLastReadMessage(String date);
+  String bookDeleteReadMessage(String date);
 
   /// No description provided for @bookReadDeleted.
   ///
@@ -4844,6 +4844,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'« {title} » removed'**
   String bookRemoved(String title);
+
+  /// No description provided for @bookFinishedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished on'**
+  String get bookFinishedOn;
+
+  /// No description provided for @bookReadsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads'**
+  String get bookReadsSectionTitle;
+
+  /// No description provided for @bookReadOrdinal.
+  ///
+  /// In en, this message translates to:
+  /// **'{ordinal, select, 1{1st} 2{2nd} 3{3rd} other{{ordinal}th}} read'**
+  String bookReadOrdinal(String ordinal);
+
+  /// No description provided for @bookDeleteRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this read'**
+  String get bookDeleteRead;
+
+  /// No description provided for @bookReadDateUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Date updated'**
+  String get bookReadDateUpdated;
 }
 
 class _AppLocalizationsDelegate

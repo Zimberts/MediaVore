@@ -55,8 +55,13 @@ abstract class BookLibraryRepository {
     DateTime? finishedAt,
   });
 
-  /// Sets the current page (clamped); may change the status and record a read.
-  Future<LibraryBook> setCurrentPage(int bookId, int page);
+  /// Sets the current page (clamped); may change the status and record a read
+  /// finished at [finishedAt] (default: now).
+  Future<LibraryBook> setCurrentPage(
+    int bookId,
+    int page, {
+    DateTime? finishedAt,
+  });
 
   /// Overrides the number of pages (marked manual); clamps the current page.
   Future<LibraryBook> setPageCount(int bookId, int pageCount);

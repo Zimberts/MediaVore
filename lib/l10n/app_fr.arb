@@ -830,9 +830,14 @@
   "bookPageCountUpdated": "Nombre de pages modifié",
   "bookPageCountInvalid": "Saisissez un nombre de pages supérieur à 0",
   "bookDeleteLastRead": "Supprimer la dernière lecture",
-  "bookDeleteLastReadMessage": "La lecture terminée le {date} sera supprimée.",
+  "bookDeleteReadMessage": "La lecture terminée le {date} sera supprimée.",
   "bookReadDeleted": "Lecture supprimée",
   "bookRemove": "Retirer de mes livres",
   "bookRemoveMessage": "« {title} », sa progression et ses lectures seront supprimées.",
-  "bookRemoved": "« {title} » retiré"
+  "bookRemoved": "« {title} » retiré",
+  "bookFinishedOn": "Terminé le",
+  "bookReadsSectionTitle": "Lectures",
+  "bookReadOrdinal": "{ordinal, select, 1{1re} other{{ordinal}e}} lecture",
+  "bookDeleteRead": "Supprimer cette lecture",
+  "bookReadDateUpdated": "Date modifiée"
 }

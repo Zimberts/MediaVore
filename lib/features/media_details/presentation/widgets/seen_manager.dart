@@ -28,15 +28,43 @@ Future<SeenDateTimeResult?> showSeenDateTimePickerDialog(
   bool isEditing = false,
   List<CandidateEpisode> previousEpisodes = const [],
 }) {
+  final l10n = context.l10n;
   return showDialog<SeenDateTimeResult>(
     context: context,
     builder: (dialogContext) => _SeenDateTimePickerDialog(
-      item: item,
+      subject: item.title,
+      icon: item.mediaType == MediaType.movie ? Icons.movie : Icons.tv,
+      kicker: isEditing ? l10n.seenEditViewing : l10n.commonMarkAsSeen,
+      confirmLabel: isEditing ? l10n.commonSave : l10n.seenLogViewing,
       initialDate: initialDate,
       isEditing: isEditing,
       previousEpisodes: previousEpisodes,
     ),
   );
+}
+
+/// Date and time picker of the design for any dated entry (a viewing, a
+/// finished read): [kicker] above [subject], calendar or typed date, time.
+/// Completes with the chosen moment, or `null` when dismissed.
+Future<DateTime?> showDateTimeEntryDialog(
+  BuildContext context, {
+  required String subject,
+  required IconData icon,
+  required String kicker,
+  required String confirmLabel,
+  required DateTime initialDate,
+}) async {
+  final result = await showDialog<SeenDateTimeResult>(
+    context: context,
+    builder: (dialogContext) => _SeenDateTimePickerDialog(
+      subject: subject,
+      icon: icon,
+      kicker: kicker,
+      confirmLabel: confirmLabel,
+      initialDate: initialDate,
+    ),
+  );
+  return result?.date;
 }
 
 /// Displays the previous unseen episodes confirmation dialog in simple mode.
@@ -676,13 +704,19 @@ class _EpisodeSeenHistorySheet extends StatelessWidget {
 }
 
 class _SeenDateTimePickerDialog extends StatefulWidget {
-  final MediaItem item;
+  final String subject;
+  final IconData icon;
+  final String kicker;
+  final String confirmLabel;
   final DateTime initialDate;
   final bool isEditing;
   final List<CandidateEpisode> previousEpisodes;
 
   const _SeenDateTimePickerDialog({
-    required this.item,
+    required this.subject,
+    required this.icon,
+    required this.kicker,
+    required this.confirmLabel,
     required this.initialDate,
     this.isEditing = false,
     this.previousEpisodes = const [],
@@ -741,15 +775,9 @@ class _SeenDateTimePickerDialogState extends State<_SeenDateTimePickerDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final isMovie = widget.item.mediaType == MediaType.movie;
     final l10n = context.l10n;
-
-    final title = widget.isEditing
-        ? l10n.seenEditViewing
-        : l10n.commonMarkAsSeen;
-    final buttonLabel = widget.isEditing
-        ? l10n.commonSave
-        : l10n.seenLogViewing;
+    final title = widget.kicker;
+    final buttonLabel = widget.confirmLabel;
 
     final now = DateTime.now();
     final calendarInitialDate = _selectedDate.isAfter(now)
@@ -767,11 +795,7 @@ class _SeenDateTimePickerDialogState extends State<_SeenDateTimePickerDialog> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    isMovie ? Icons.movie : Icons.tv,
-                    color: colors.primary,
-                    size: 24,
-                  ),
+                  Icon(widget.icon, color: colors.primary, size: 24),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -784,7 +808,7 @@ class _SeenDateTimePickerDialogState extends State<_SeenDateTimePickerDialog> {
                           ).textTheme.titleSmall?.copyWith(color: colors.text2),
                         ),
                         Text(
-                          widget.item.title,
+                          widget.subject,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.bold),
                           maxLines: 1,

@@ -2195,8 +2195,8 @@
   "bookPageCountUpdated": "Number of pages updated",
   "bookPageCountInvalid": "Enter a number of pages above 0",
   "bookDeleteLastRead": "Delete the last read",
-  "bookDeleteLastReadMessage": "The read finished on {date} will be deleted.",
-  "@bookDeleteLastReadMessage": {
+  "bookDeleteReadMessage": "The read finished on {date} will be deleted.",
+  "@bookDeleteReadMessage": {
     "placeholders": {
       "date": {
         "type": "String"
@@ -2220,5 +2220,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "bookFinishedOn": "Finished on",
+  "bookReadsSectionTitle": "Reads",
+  "bookReadOrdinal": "{ordinal, select, 1{1st} 2{2nd} 3{3rd} other{{ordinal}th}} read",
+  "@bookReadOrdinal": {
+    "placeholders": {
+      "ordinal": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDeleteRead": "Delete this read",
+  "bookReadDateUpdated": "Date updated"
 }

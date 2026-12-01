@@ -227,14 +227,18 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
   }
 
   @override
-  Future<LibraryBook> setCurrentPage(int bookId, int page) {
+  Future<LibraryBook> setCurrentPage(
+    int bookId,
+    int page, {
+    DateTime? finishedAt,
+  }) {
     return _mutate(bookId, (model) {
       final change = BookProgressRules.applyPage(
         status: model.status,
         pageCount: model.pageCount,
         requestedPage: page,
       );
-      return (change, null);
+      return (change, finishedAt);
     });
   }
 

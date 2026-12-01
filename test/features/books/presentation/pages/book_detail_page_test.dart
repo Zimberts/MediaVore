@@ -10,7 +10,11 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
 import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../helpers/mocks.dart';
 import '../../../../helpers/pump_app.dart';
 
 /// In-memory library applying the real [BookProgressRules]; the Isar
@@ -159,7 +163,11 @@ class _FakeLibrary implements BookLibraryRepository {
   }
 
   @override
-  Future<LibraryBook> setCurrentPage(int bookId, int page) async {
+  Future<LibraryBook> setCurrentPage(
+    int bookId,
+    int page, {
+    DateTime? finishedAt,
+  }) async {
     final b = _books[bookId]!;
     return _apply(
       b,
@@ -168,7 +176,7 @@ class _FakeLibrary implements BookLibraryRepository {
         pageCount: b.pageCount,
         requestedPage: page,
       ),
-      null,
+      finishedAt,
     );
   }
 
@@ -199,8 +207,22 @@ class _FakeLibrary implements BookLibraryRepository {
   }
 
   @override
-  Future<LibraryBook> updateRead(int readId, DateTime finishedAt) =>
-      throw UnimplementedError();
+  Future<LibraryBook> updateRead(int readId, DateTime finishedAt) async {
+    final b = _books.values.firstWhere(
+      (b) => b.reads.any((r) => r.id == readId),
+    );
+    return _put(
+      _copy(
+        b,
+        reads: [
+          for (final r in b.reads)
+            r.id == readId
+                ? BookRead(id: r.id, bookId: r.bookId, finishedAt: finishedAt)
+                : r,
+        ],
+      ),
+    );
+  }
 
   @override
   Future<LibraryBook> deleteRead(int readId) async {
@@ -478,6 +500,95 @@ void main() {
       expect(library.byKey('openlibrary', 'OL893415W'), isNull);
       expect(find.byType(BookDetailPage), findsNothing);
       expect(find.text('« Dune » removed'), findsOneWidget);
+    });
+
+    group('in advanced mode', () {
+      late SettingsProvider settings;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({
+          SettingsProvider.advancedTrackingKey: true,
+        });
+        settings = SettingsProvider(
+          await SharedPreferences.getInstance(),
+          FakeTmdbCredentialStore(),
+        );
+      });
+
+      Future<void> pumpAdvanced(WidgetTester tester, LibraryBook book) async {
+        expect(settings.advancedTracking, isTrue);
+        await tester.pumpWidget(
+          ChangeNotifierProvider<SettingsProvider?>.value(
+            value: settings,
+            child: testApp(
+              BookDetailPage(
+                source: book.source,
+                sourceId: book.sourceId,
+                initial: book,
+                repository: library,
+              ),
+              scaffold: false,
+              builder: (context, child) => AppMessageHost(child: child!),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('should ask the finish date when marked read', (
+        tester,
+      ) async {
+        final book = await library.addBook(dune);
+        await pumpAdvanced(tester, book);
+
+        await tester.tap(find.text('Read'));
+        await tester.pumpAndSettle();
+        expect(find.text('Finished on'), findsOneWidget);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        final current = library.byKey('openlibrary', 'OL893415W')!;
+        expect(current.status, BookStatus.read);
+        expect(current.readCount, 1);
+        expect(find.byKey(const Key('bookReadsSection')), findsOneWidget);
+        expect(find.textContaining('1st read'), findsOneWidget);
+      });
+
+      testWidgets('should not finish when the date dialog is dismissed', (
+        tester,
+      ) async {
+        final book = await library.addBook(dune);
+        await library.setCurrentPage(book.id, 580);
+        await pumpAdvanced(tester, book);
+
+        await tester.tap(find.bySemanticsLabel('Forward 50 pages'));
+        await tester.pumpAndSettle();
+        expect(find.text('Finished on'), findsOneWidget);
+        await tester.tapAt(const Offset(4, 4)); // barrier
+        await tester.pumpAndSettle();
+
+        final current = library.byKey('openlibrary', 'OL893415W')!;
+        expect(current.currentPage, 580);
+        expect(current.status, BookStatus.reading);
+        expect(current.reads, isEmpty);
+      });
+
+      testWidgets('should go back to reading when its only read is deleted', (
+        tester,
+      ) async {
+        final book = await library.addBook(dune, status: BookStatus.read);
+        await pumpAdvanced(tester, book);
+
+        await tester.tap(find.byTooltip('Delete this read'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+
+        final current = library.byKey('openlibrary', 'OL893415W')!;
+        expect(current.reads, isEmpty);
+        expect(current.status, BookStatus.reading);
+        expect(find.byKey(const Key('bookReadsSection')), findsNothing);
+      });
     });
 
     testWidgets('should show French labels', (tester) async {
