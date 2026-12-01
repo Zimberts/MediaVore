@@ -34,6 +34,19 @@ abstract class BookLibraryRepository {
   /// Emits [getBooks] now and after every change to books or reads.
   Stream<List<LibraryBook>> watchBooks();
 
+  /// Emits the book keyed `(source, sourceId)` now and after every change,
+  /// `null` while it is not in the library.
+  Stream<LibraryBook?> watchBook(String source, String sourceId);
+
+  /// Sets status, page and update time exactly as given, without transition
+  /// rules nor read changes: undoes a change whose previous state is known.
+  Future<LibraryBook> restoreProgress(
+    int bookId, {
+    required BookStatus status,
+    required int currentPage,
+    required DateTime updatedAt,
+  });
+
   /// Moves the book to [status]. Moving to « Lu » records a read finished at
   /// [finishedAt] (default: now).
   Future<LibraryBook> setStatus(

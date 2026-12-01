@@ -4658,6 +4658,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save this media. Try again.'**
   String get manualMediaSaveError;
+
+  /// No description provided for @bookStatusToRead.
+  ///
+  /// In en, this message translates to:
+  /// **'To read'**
+  String get bookStatusToRead;
+
+  /// No description provided for @bookStatusReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get bookStatusReading;
+
+  /// No description provided for @bookStatusRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get bookStatusRead;
+
+  /// No description provided for @bookPageOf.
+  ///
+  /// In en, this message translates to:
+  /// **'p. {page} of {total}'**
+  String bookPageOf(int page, int total);
+
+  /// No description provided for @bookPageOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'p. {page}'**
+  String bookPageOnly(int page);
+
+  /// No description provided for @bookPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String bookPercent(int percent);
+
+  /// No description provided for @bookPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String bookPageCount(int count);
+
+  /// No description provided for @bookPageCountUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of pages unknown'**
+  String get bookPageCountUnknown;
+
+  /// No description provided for @bookCurrentPageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page'**
+  String get bookCurrentPageLabel;
+
+  /// No description provided for @bookPagesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {count} pages'**
+  String bookPagesBack(int count);
+
+  /// No description provided for @bookPagesForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward {count} pages'**
+  String bookPagesForward(int count);
+
+  /// No description provided for @bookReadOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Read · finished on {date}'**
+  String bookReadOnce(String date);
+
+  /// No description provided for @bookReadTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {count} times · last finished on {date}'**
+  String bookReadTimes(int count, String date);
+
+  /// No description provided for @bookReadAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Read again'**
+  String get bookReadAgain;
+
+  /// No description provided for @bookReadAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Read added'**
+  String get bookReadAdded;
+
+  /// No description provided for @bookFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Book finished'**
+  String get bookFinished;
+
+  /// No description provided for @bookPageUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page}'**
+  String bookPageUpdated(int page);
+
+  /// No description provided for @bookStatusChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to « {status} »'**
+  String bookStatusChanged(String status);
+
+  /// No description provided for @bookAddToRead.
+  ///
+  /// In en, this message translates to:
+  /// **'To read'**
+  String get bookAddToRead;
+
+  /// No description provided for @bookAddOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More add options'**
+  String get bookAddOptions;
+
+  /// No description provided for @bookAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to « {status} »'**
+  String bookAdded(String status);
+
+  /// No description provided for @bookMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get bookMoreActions;
+
+  /// No description provided for @bookEditPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit number of pages'**
+  String get bookEditPageCount;
+
+  /// No description provided for @bookPageCountUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of pages updated'**
+  String get bookPageCountUpdated;
+
+  /// No description provided for @bookPageCountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number of pages above 0'**
+  String get bookPageCountInvalid;
+
+  /// No description provided for @bookDeleteLastRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the last read'**
+  String get bookDeleteLastRead;
+
+  /// No description provided for @bookDeleteLastReadMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The read finished on {date} will be deleted.'**
+  String bookDeleteLastReadMessage(String date);
+
+  /// No description provided for @bookReadDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Read deleted'**
+  String get bookReadDeleted;
+
+  /// No description provided for @bookRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from my books'**
+  String get bookRemove;
+
+  /// No description provided for @bookRemoveMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'« {title} », its progress and its reads will be deleted.'**
+  String bookRemoveMessage(String title);
+
+  /// No description provided for @bookRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'« {title} » removed'**
+  String bookRemoved(String title);
 }
 
 class _AppLocalizationsDelegate

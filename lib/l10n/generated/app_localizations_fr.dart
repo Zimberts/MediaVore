@@ -3062,4 +3062,132 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get manualMediaSaveError =>
       'Impossible d\'enregistrer ce média. Réessayez.';
+
+  @override
+  String get bookStatusToRead => 'À lire';
+
+  @override
+  String get bookStatusReading => 'En cours';
+
+  @override
+  String get bookStatusRead => 'Lu';
+
+  @override
+  String bookPageOf(int page, int total) {
+    return 'p. $page sur $total';
+  }
+
+  @override
+  String bookPageOnly(int page) {
+    return 'p. $page';
+  }
+
+  @override
+  String bookPercent(int percent) {
+    return '$percent %';
+  }
+
+  @override
+  String bookPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bookPageCountUnknown => 'Nombre de pages inconnu';
+
+  @override
+  String get bookCurrentPageLabel => 'Page actuelle';
+
+  @override
+  String bookPagesBack(int count) {
+    return 'Reculer de $count pages';
+  }
+
+  @override
+  String bookPagesForward(int count) {
+    return 'Avancer de $count pages';
+  }
+
+  @override
+  String bookReadOnce(String date) {
+    return 'Lu · terminé le $date';
+  }
+
+  @override
+  String bookReadTimes(int count, String date) {
+    return 'Lu $count fois · terminé le $date';
+  }
+
+  @override
+  String get bookReadAgain => 'Relu';
+
+  @override
+  String get bookReadAdded => 'Lecture ajoutée';
+
+  @override
+  String get bookFinished => 'Livre terminé';
+
+  @override
+  String bookPageUpdated(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String bookStatusChanged(String status) {
+    return 'Passé en « $status »';
+  }
+
+  @override
+  String get bookAddToRead => 'À lire';
+
+  @override
+  String get bookAddOptions => 'Autres choix d\'ajout';
+
+  @override
+  String bookAdded(String status) {
+    return 'Ajouté à « $status »';
+  }
+
+  @override
+  String get bookMoreActions => 'Plus d\'actions';
+
+  @override
+  String get bookEditPageCount => 'Modifier le nombre de pages';
+
+  @override
+  String get bookPageCountUpdated => 'Nombre de pages modifié';
+
+  @override
+  String get bookPageCountInvalid =>
+      'Saisissez un nombre de pages supérieur à 0';
+
+  @override
+  String get bookDeleteLastRead => 'Supprimer la dernière lecture';
+
+  @override
+  String bookDeleteLastReadMessage(String date) {
+    return 'La lecture terminée le $date sera supprimée.';
+  }
+
+  @override
+  String get bookReadDeleted => 'Lecture supprimée';
+
+  @override
+  String get bookRemove => 'Retirer de mes livres';
+
+  @override
+  String bookRemoveMessage(String title) {
+    return '« $title », sa progression et ses lectures seront supprimées.';
+  }
+
+  @override
+  String bookRemoved(String title) {
+    return '« $title » retiré';
+  }
 }

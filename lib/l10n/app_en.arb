@@ -2085,5 +2085,140 @@
   "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
   "manualMediaSourceUrlLabel": "Source link (URL)",
   "manualMediaSave": "Save",
-  "manualMediaSaveError": "Could not save this media. Try again."
+  "manualMediaSaveError": "Could not save this media. Try again.",
+  "bookStatusToRead": "To read",
+  "bookStatusReading": "Reading",
+  "bookStatusRead": "Read",
+  "bookPageOf": "p. {page} of {total}",
+  "@bookPageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPageOnly": "p. {page}",
+  "@bookPageOnly": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPercent": "{percent}%",
+  "@bookPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@bookPageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPageCountUnknown": "Number of pages unknown",
+  "bookCurrentPageLabel": "Current page",
+  "bookPagesBack": "Back {count} pages",
+  "@bookPagesBack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPagesForward": "Forward {count} pages",
+  "@bookPagesForward": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookReadOnce": "Read · finished on {date}",
+  "@bookReadOnce": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadTimes": "Read {count} times · last finished on {date}",
+  "@bookReadTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadAgain": "Read again",
+  "bookReadAdded": "Read added",
+  "bookFinished": "Book finished",
+  "bookPageUpdated": "Page {page}",
+  "@bookPageUpdated": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookStatusChanged": "Moved to « {status} »",
+  "@bookStatusChanged": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "bookAddToRead": "To read",
+  "bookAddOptions": "More add options",
+  "bookAdded": "Added to « {status} »",
+  "@bookAdded": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "bookMoreActions": "More actions",
+  "bookEditPageCount": "Edit number of pages",
+  "bookPageCountUpdated": "Number of pages updated",
+  "bookPageCountInvalid": "Enter a number of pages above 0",
+  "bookDeleteLastRead": "Delete the last read",
+  "bookDeleteLastReadMessage": "The read finished on {date} will be deleted.",
+  "@bookDeleteLastReadMessage": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadDeleted": "Read deleted",
+  "bookRemove": "Remove from my books",
+  "bookRemoveMessage": "« {title} », its progress and its reads will be deleted.",
+  "@bookRemoveMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRemoved": "« {title} » removed",
+  "@bookRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -3040,4 +3040,131 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualMediaSaveError => 'Could not save this media. Try again.';
+
+  @override
+  String get bookStatusToRead => 'To read';
+
+  @override
+  String get bookStatusReading => 'Reading';
+
+  @override
+  String get bookStatusRead => 'Read';
+
+  @override
+  String bookPageOf(int page, int total) {
+    return 'p. $page of $total';
+  }
+
+  @override
+  String bookPageOnly(int page) {
+    return 'p. $page';
+  }
+
+  @override
+  String bookPercent(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String bookPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bookPageCountUnknown => 'Number of pages unknown';
+
+  @override
+  String get bookCurrentPageLabel => 'Current page';
+
+  @override
+  String bookPagesBack(int count) {
+    return 'Back $count pages';
+  }
+
+  @override
+  String bookPagesForward(int count) {
+    return 'Forward $count pages';
+  }
+
+  @override
+  String bookReadOnce(String date) {
+    return 'Read · finished on $date';
+  }
+
+  @override
+  String bookReadTimes(int count, String date) {
+    return 'Read $count times · last finished on $date';
+  }
+
+  @override
+  String get bookReadAgain => 'Read again';
+
+  @override
+  String get bookReadAdded => 'Read added';
+
+  @override
+  String get bookFinished => 'Book finished';
+
+  @override
+  String bookPageUpdated(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String bookStatusChanged(String status) {
+    return 'Moved to « $status »';
+  }
+
+  @override
+  String get bookAddToRead => 'To read';
+
+  @override
+  String get bookAddOptions => 'More add options';
+
+  @override
+  String bookAdded(String status) {
+    return 'Added to « $status »';
+  }
+
+  @override
+  String get bookMoreActions => 'More actions';
+
+  @override
+  String get bookEditPageCount => 'Edit number of pages';
+
+  @override
+  String get bookPageCountUpdated => 'Number of pages updated';
+
+  @override
+  String get bookPageCountInvalid => 'Enter a number of pages above 0';
+
+  @override
+  String get bookDeleteLastRead => 'Delete the last read';
+
+  @override
+  String bookDeleteLastReadMessage(String date) {
+    return 'The read finished on $date will be deleted.';
+  }
+
+  @override
+  String get bookReadDeleted => 'Read deleted';
+
+  @override
+  String get bookRemove => 'Remove from my books';
+
+  @override
+  String bookRemoveMessage(String title) {
+    return '« $title », its progress and its reads will be deleted.';
+  }
+
+  @override
+  String bookRemoved(String title) {
+    return '« $title » removed';
+  }
 }

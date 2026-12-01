@@ -1,0 +1,487 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/widgets/app_message.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+
+import '../../../../helpers/pump_app.dart';
+
+/// In-memory library applying the real [BookProgressRules]; the Isar
+/// implementation is covered by `book_library_repository_impl_test.dart`.
+class _FakeLibrary implements BookLibraryRepository {
+  final _books = <int, LibraryBook>{};
+  final _changes = StreamController<void>.broadcast();
+  var _nextId = 1;
+  final now = DateTime(2026, 12, 1, 20);
+
+  LibraryBook? byKey(String source, String sourceId) => _books.values
+      .where((b) => b.source == source && b.sourceId == sourceId)
+      .firstOrNull;
+
+  LibraryBook _put(LibraryBook book) {
+    _books[book.id] = book;
+    _changes.add(null);
+    return book;
+  }
+
+  LibraryBook _copy(
+    LibraryBook b, {
+    BookStatus? status,
+    int? currentPage,
+    int? pageCount,
+    List<BookRead>? reads,
+    DateTime? updatedAt,
+  }) => LibraryBook(
+    id: b.id,
+    source: b.source,
+    sourceId: b.sourceId,
+    title: b.title,
+    authors: b.authors,
+    pageCount: pageCount ?? b.pageCount,
+    pageCountIsManual: pageCount != null || b.pageCountIsManual,
+    status: status ?? b.status,
+    currentPage: currentPage ?? b.currentPage,
+    addedAt: b.addedAt,
+    updatedAt: updatedAt ?? now,
+    reads: reads ?? b.reads,
+  );
+
+  LibraryBook _apply(LibraryBook b, BookProgressChange c, DateTime? at) => _put(
+    _copy(
+      b,
+      status: c.status,
+      currentPage: c.currentPage,
+      reads: c.finishesReading
+          ? [
+              ...b.reads,
+              BookRead(id: _nextId++, bookId: b.id, finishedAt: at ?? now),
+            ]
+          : null,
+    ),
+  );
+
+  @override
+  Future<LibraryBook> addBook(
+    Book book, {
+    String? source,
+    String? sourceId,
+    BookStatus status = BookStatus.toRead,
+  }) async {
+    final key = BookSources.keyOf(book)!;
+    final existing = byKey(source ?? key.$1, sourceId ?? key.$2);
+    if (existing != null) return existing;
+    final created = LibraryBook(
+      id: _nextId++,
+      source: source ?? key.$1,
+      sourceId: sourceId ?? key.$2,
+      title: book.title,
+      authors: book.authors,
+      pageCount: book.pageCount,
+      status: BookStatus.toRead,
+      currentPage: 0,
+      addedAt: now,
+      updatedAt: now,
+    );
+    _put(created);
+    return setStatus(created.id, status);
+  }
+
+  @override
+  Future<void> removeBook(int bookId) async {
+    _books.remove(bookId);
+    _changes.add(null);
+  }
+
+  @override
+  Future<LibraryBook?> getBook(int bookId) async => _books[bookId];
+
+  @override
+  Future<LibraryBook?> findBySource(String source, String sourceId) async =>
+      byKey(source, sourceId);
+
+  @override
+  Future<List<LibraryBook>> getBooks({BookStatus? status}) async => [
+    for (final b in _books.values)
+      if (status == null || b.status == status) b,
+  ];
+
+  @override
+  Stream<List<LibraryBook>> watchBooks() => throw UnimplementedError();
+
+  @override
+  Stream<LibraryBook?> watchBook(String source, String sourceId) async* {
+    yield byKey(source, sourceId);
+    await for (final _ in _changes.stream) {
+      yield byKey(source, sourceId);
+    }
+  }
+
+  @override
+  Future<LibraryBook> restoreProgress(
+    int bookId, {
+    required BookStatus status,
+    required int currentPage,
+    required DateTime updatedAt,
+  }) async => _put(
+    _copy(
+      _books[bookId]!,
+      status: status,
+      currentPage: currentPage,
+      updatedAt: updatedAt,
+    ),
+  );
+
+  @override
+  Future<LibraryBook> setStatus(
+    int bookId,
+    BookStatus status, {
+    DateTime? finishedAt,
+  }) async {
+    final b = _books[bookId]!;
+    if (b.status == status) return b;
+    return _apply(
+      b,
+      BookProgressRules.applyStatus(
+        status: b.status,
+        currentPage: b.currentPage,
+        pageCount: b.pageCount,
+        target: status,
+      ),
+      finishedAt,
+    );
+  }
+
+  @override
+  Future<LibraryBook> setCurrentPage(int bookId, int page) async {
+    final b = _books[bookId]!;
+    return _apply(
+      b,
+      BookProgressRules.applyPage(
+        status: b.status,
+        pageCount: b.pageCount,
+        requestedPage: page,
+      ),
+      null,
+    );
+  }
+
+  @override
+  Future<LibraryBook> setPageCount(int bookId, int pageCount) async {
+    final b = _books[bookId]!;
+    return _put(
+      _copy(
+        b,
+        pageCount: pageCount,
+        currentPage: BookProgressRules.clampPage(b.currentPage, pageCount),
+      ),
+    );
+  }
+
+  @override
+  Future<LibraryBook> addRead(int bookId, {DateTime? finishedAt}) async {
+    final b = _books[bookId]!;
+    return _apply(
+      b,
+      BookProgressChange(
+        status: BookStatus.read,
+        currentPage: b.pageCount ?? b.currentPage,
+        finishesReading: true,
+      ),
+      finishedAt,
+    );
+  }
+
+  @override
+  Future<LibraryBook> updateRead(int readId, DateTime finishedAt) =>
+      throw UnimplementedError();
+
+  @override
+  Future<LibraryBook> deleteRead(int readId) async {
+    final b = _books.values.firstWhere(
+      (b) => b.reads.any((r) => r.id == readId),
+    );
+    final reads = [...b.reads]..removeWhere((r) => r.id == readId);
+    final revert = reads.isEmpty && b.status == BookStatus.read;
+    return _put(
+      _copy(b, reads: reads, status: revert ? BookStatus.reading : null),
+    );
+  }
+}
+
+void main() {
+  late _FakeLibrary library;
+
+  const dune = Book(
+    openLibraryKey: '/works/OL893415W',
+    title: 'Dune',
+    authors: ['Frank Herbert'],
+    publishYear: 1965,
+    pageCount: 600,
+  );
+
+  setUp(() => library = _FakeLibrary());
+
+  Future<void> pumpPage(
+    WidgetTester tester, {
+    LibraryBook? initial,
+    Book? remote,
+  }) async {
+    final key = initial != null
+        ? (initial.source, initial.sourceId)
+        : BookSources.keyOf(remote!)!;
+    await tester.pumpWidget(
+      testApp(
+        BookDetailPage(
+          source: key.$1,
+          sourceId: key.$2,
+          initial: initial,
+          remote: remote,
+          repository: library,
+        ),
+        scaffold: false,
+        builder: (context, child) => AppMessageHost(child: child!),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  String pageText(WidgetTester tester) =>
+      tester.widget<Text>(find.byKey(const Key('bookPageText'))).data!;
+
+  group('BookDetailPage', () {
+    testWidgets('should add a remote book to « To read » and undo it', (
+      tester,
+    ) async {
+      await pumpPage(tester, remote: dune);
+      expect(find.text('Dune'), findsWidgets);
+      expect(find.text('Frank Herbert · 1965 · 600 pages'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('bookAddButton')));
+      await tester.pumpAndSettle();
+
+      expect(library.byKey(BookSources.openLibrary, 'OL893415W'), isNotNull);
+      expect(find.text('Added to « To read »'), findsOneWidget);
+      expect(pageText(tester), 'p. 0 of 600');
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(library.byKey(BookSources.openLibrary, 'OL893415W'), isNull);
+      expect(find.byKey(const Key('bookAddButton')), findsOneWidget);
+    });
+
+    testWidgets('should add directly as reading from the arrow menu', (
+      tester,
+    ) async {
+      await pumpPage(tester, remote: dune);
+
+      await tester.tap(find.byKey(const Key('bookAddMoreButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reading').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        library.byKey(BookSources.openLibrary, 'OL893415W')!.status,
+        BookStatus.reading,
+      );
+    });
+
+    testWidgets('should step pages within bounds and move to reading', (
+      tester,
+    ) async {
+      final book = await library.addBook(dune);
+      await pumpPage(tester, initial: book);
+
+      await tester.tap(find.bySemanticsLabel('Back 10 pages'));
+      await tester.pumpAndSettle();
+      expect(pageText(tester), 'p. 0 of 600');
+
+      await tester.tap(find.bySemanticsLabel('Forward 50 pages'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Forward 10 pages'));
+      await tester.pumpAndSettle();
+
+      expect(pageText(tester), 'p. 60 of 600');
+      expect(find.text('10%'), findsOneWidget);
+      expect(
+        library.byKey('openlibrary', 'OL893415W')!.status,
+        BookStatus.reading,
+      );
+      expect(find.text('Page 60'), findsOneWidget);
+    });
+
+    testWidgets('should finish the book at the last page and undo it', (
+      tester,
+    ) async {
+      final book = await library.addBook(dune);
+      await library.setCurrentPage(book.id, 580);
+      await pumpPage(tester, initial: book);
+
+      await tester.tap(find.bySemanticsLabel('Forward 50 pages'));
+      await tester.pumpAndSettle();
+
+      var current = library.byKey('openlibrary', 'OL893415W')!;
+      expect(current.status, BookStatus.read);
+      expect(current.readCount, 1);
+      expect(pageText(tester), 'p. 600 of 600');
+      expect(find.text('Book finished'), findsOneWidget);
+      expect(find.byKey(const Key('bookReadsSummary')), findsOneWidget);
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+
+      current = library.byKey('openlibrary', 'OL893415W')!;
+      expect(current.status, BookStatus.reading);
+      expect(current.currentPage, 580);
+      expect(current.reads, isEmpty);
+    });
+
+    testWidgets('should clamp an exact page above the page count', (
+      tester,
+    ) async {
+      final book = await library.addBook(dune);
+      await pumpPage(tester, initial: book);
+
+      await tester.enterText(find.byKey(const Key('bookPageField')), '9999');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(pageText(tester), 'p. 600 of 600');
+      expect(library.byKey('openlibrary', 'OL893415W')!.readCount, 1);
+    });
+
+    testWidgets('should keep reads when going back to « To read »', (
+      tester,
+    ) async {
+      final book = await library.addBook(dune, status: BookStatus.read);
+      await pumpPage(tester, initial: book);
+      expect(find.textContaining('Read · finished on'), findsOneWidget);
+
+      await tester.tap(find.text('To read'));
+      await tester.pumpAndSettle();
+
+      final current = library.byKey('openlibrary', 'OL893415W')!;
+      expect(current.status, BookStatus.toRead);
+      expect(current.currentPage, 0);
+      expect(current.readCount, 1);
+      expect(find.text('Moved to « To read »'), findsOneWidget);
+    });
+
+    testWidgets('should add up re-reads with « Read again »', (tester) async {
+      final book = await library.addBook(dune, status: BookStatus.read);
+      await pumpPage(tester, initial: book);
+
+      await tester.tap(find.byKey(const Key('bookReadAgainButton')));
+      await tester.pumpAndSettle();
+
+      expect(library.byKey('openlibrary', 'OL893415W')!.readCount, 2);
+      expect(find.textContaining('Read 2 times'), findsOneWidget);
+    });
+
+    testWidgets('should delete the last read after confirmation', (
+      tester,
+    ) async {
+      final book = await library.addBook(dune, status: BookStatus.read);
+      await pumpPage(tester, initial: book);
+
+      await tester.tap(find.byKey(const Key('bookMenuButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete the last read'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      final current = library.byKey('openlibrary', 'OL893415W')!;
+      expect(current.reads, isEmpty);
+      expect(current.status, BookStatus.reading);
+    });
+
+    testWidgets('should edit the page count and clamp the page', (
+      tester,
+    ) async {
+      final book = await library.addBook(dune);
+      await library.setCurrentPage(book.id, 500);
+      await pumpPage(tester, initial: book);
+
+      await tester.tap(find.byKey(const Key('bookMenuButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit number of pages'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const Key('bookPageCountField')),
+        '412',
+      );
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(pageText(tester), 'p. 412 of 412');
+    });
+
+    testWidgets('should remove the book after confirmation and close', (
+      tester,
+    ) async {
+      final book = await library.addBook(dune);
+      await tester.pumpWidget(
+        testApp(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => BookDetailPage(
+                    source: book.source,
+                    sourceId: book.sourceId,
+                    initial: book,
+                    repository: library,
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+          builder: (context, child) => AppMessageHost(child: child!),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('bookMenuButton')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+
+      expect(library.byKey('openlibrary', 'OL893415W'), isNull);
+      expect(find.byType(BookDetailPage), findsNothing);
+      expect(find.text('« Dune » removed'), findsOneWidget);
+    });
+
+    testWidgets('should show French labels', (tester) async {
+      final book = await library.addBook(dune);
+      await library.setCurrentPage(book.id, 312);
+      await tester.pumpWidget(
+        testApp(
+          BookDetailPage(
+            source: book.source,
+            sourceId: book.sourceId,
+            initial: book,
+            repository: library,
+          ),
+          locale: const Locale('fr'),
+          scaffold: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(pageText(tester), 'p. 312 sur 600');
+      expect(find.text('52 %'), findsOneWidget);
+      expect(find.text('En cours'), findsOneWidget);
+    });
+  });
+}
