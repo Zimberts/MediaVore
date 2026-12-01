@@ -489,31 +489,6 @@ void main() {
     );
   });
 
-  group('SettingsProvider - swiperFilters', () {
-    test('should default to hideUnreleased enabled', () {
-      expect(provider.swiperFilters, const SearchFilters(hideUnreleased: true));
-    });
-
-    test(
-      'should persist and restore swiperFilters via SharedPreferences',
-      () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-        final instance = SettingsProvider(prefs, FakeTmdbCredentialStore());
-
-        const custom = SearchFilters(
-          sort: SearchSort.rating,
-          genreIds: {35},
-          excludedGenreIds: {27},
-          minRating: 7.0,
-          originalLanguage: 'fr',
-        );
-
-        await instance.setSwiperFilters(custom);
-        expect(instance.swiperFilters, custom);
-
-        final reloaded = SettingsProvider(prefs, FakeTmdbCredentialStore());
-        expect(reloaded.swiperFilters, custom);
   group('SettingsProvider - Onboarding', () {
     test(
       'should default onboardingCompleted to false when no key is stored',
@@ -595,18 +570,6 @@ void main() {
     );
 
     test(
-      'should fall back to default when stored swiperFilters JSON is invalid',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          SettingsProvider.swiperFiltersKey: '{invalid-json',
-        });
-        final prefs = await SharedPreferences.getInstance();
-        final instance = SettingsProvider(prefs, FakeTmdbCredentialStore());
-
-        expect(
-          instance.swiperFilters,
-          const SearchFilters(hideUnreleased: true),
-        );
       'should persist onboardingCompleted when an existing user removes their key',
       () async {
         when(
@@ -626,6 +589,51 @@ void main() {
           () =>
               mockPrefs.setBool(SettingsProvider.onboardingCompletedKey, true),
         ).called(1);
+      },
+    );
+  });
+
+  group('SettingsProvider - swiperFilters', () {
+    test('should default to hideUnreleased enabled', () {
+      expect(provider.swiperFilters, const SearchFilters(hideUnreleased: true));
+    });
+
+    test(
+      'should persist and restore swiperFilters via SharedPreferences',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final instance = SettingsProvider(prefs, FakeTmdbCredentialStore());
+
+        const custom = SearchFilters(
+          sort: SearchSort.rating,
+          genreIds: {35},
+          excludedGenreIds: {27},
+          minRating: 7.0,
+          originalLanguage: 'fr',
+        );
+
+        await instance.setSwiperFilters(custom);
+        expect(instance.swiperFilters, custom);
+
+        final reloaded = SettingsProvider(prefs, FakeTmdbCredentialStore());
+        expect(reloaded.swiperFilters, custom);
+      },
+    );
+
+    test(
+      'should fall back to default when stored swiperFilters JSON is invalid',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          SettingsProvider.swiperFiltersKey: '{invalid-json',
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final instance = SettingsProvider(prefs, FakeTmdbCredentialStore());
+
+        expect(
+          instance.swiperFilters,
+          const SearchFilters(hideUnreleased: true),
+        );
       },
     );
   });
