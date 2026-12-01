@@ -344,6 +344,21 @@ void main() {
       },
     );
 
+    test('should clamp merged progress to the local page count', () async {
+      final d = await library.addBook(dune);
+      await library.setCurrentPage(d.id, 500);
+      final bytes = await service.exportAllData();
+      await library.setStatus(d.id, BookStatus.toRead);
+      await library.setPageCount(d.id, 412);
+
+      await service.importAllData(bytes, mode: ImportMode.merge);
+
+      final book = (await library.getBooks()).single;
+      expect(book.pageCount, 412);
+      expect(book.currentPage, 412);
+      expect(book.status, BookStatus.read);
+    });
+
     test('should not duplicate a known book on append', () async {
       final d = await library.addBook(dune);
       await library.addRead(d.id, finishedAt: DateTime.utc(2020));

@@ -3,6 +3,7 @@ import 'package:isar_community/isar.dart';
 import 'package:mediavore/features/books/data/models/book_model.dart';
 import 'package:mediavore/features/books/data/models/book_read_model.dart';
 import 'package:mediavore/features/books/data/models/book_read_record.dart';
+import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 
 /// Raw access to the book collections for export and import.
@@ -76,9 +77,16 @@ class BookLocalDataSource {
       }
       idsByKey[key] = existing.id;
       if (mode == ImportMode.merge && _isAhead(incoming, existing)) {
+        // The local page count wins (it may be a manual correction): the
+        // imported progress is re-applied within it.
+        final change = BookProgressRules.applyPage(
+          status: incoming.status,
+          pageCount: existing.pageCount,
+          requestedPage: incoming.currentPage,
+        );
         existing
-          ..currentPage = incoming.currentPage
-          ..status = incoming.status
+          ..currentPage = change.currentPage
+          ..status = change.status
           ..updatedAt = incoming.updatedAt.isAfter(existing.updatedAt)
               ? incoming.updatedAt
               : existing.updatedAt;
