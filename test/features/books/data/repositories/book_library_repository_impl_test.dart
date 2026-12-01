@@ -305,18 +305,19 @@ void main() {
       expect(read.every((b) => b.readCount == 1), isTrue);
     });
 
+    // Isar change notifications arrive from a native thread: wait for the
+    // expected emission instead of counting event-loop turns.
     test('should emit on book and read changes', () async {
-      final emissions = <List<LibraryBook>>[];
-      final sub = repository.watchBooks().listen(emissions.add);
-      await pumpEventQueue();
-      final book = await repository.addBook(dune);
-      await pumpEventQueue();
-      await repository.addRead(book.id);
-      await pumpEventQueue();
-      await sub.cancel();
+      final stream = repository.watchBooks().asBroadcastStream();
+      expect(await stream.first, isEmpty);
 
-      expect(emissions.first, isEmpty);
-      expect(emissions.last.single.readCount, 1);
+      final withRead = stream.firstWhere(
+        (books) => books.length == 1 && books.single.readCount == 1,
+      );
+      final book = await repository.addBook(dune);
+      await repository.addRead(book.id);
+
+      await withRead.timeout(const Duration(seconds: 5));
     });
   });
 }
