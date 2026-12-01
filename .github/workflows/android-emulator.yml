@@ -87,16 +87,14 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            set +e
-            flutter test integration_test/app_test.dart --no-pub
-            status=$?
-            if [ "$status" -ne 0 ]; then
-              mkdir -p build/emulator-artifacts
-              adb exec-out screencap -p > build/emulator-artifacts/failure-screen.png || true
-              adb logcat -d > build/emulator-artifacts/logcat.txt || true
-            fi
-            exit "$status"
+          # The runner executes each line of `script` in its own `sh -c`: the
+          # failure capture must stay on the test's line.
+          script: >-
+            flutter test integration_test/app_test.dart --no-pub ||
+            { mkdir -p build/emulator-artifacts;
+            adb exec-out screencap -p > build/emulator-artifacts/failure-screen.png;
+            adb logcat -d > build/emulator-artifacts/logcat.txt;
+            exit 1; }
 
       - name: Upload failure artifacts
         if: failure()
