@@ -123,8 +123,6 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  void _queueAchievementNotification(Achievement achievement) {
-    _achievementQueue.add(achievement);
   void _queueAchievementNotification(List<Achievement> batch) {
     if (batch.isEmpty) return;
     final pending = _achievementQueue.expand((e) => e).toList()..addAll(batch);

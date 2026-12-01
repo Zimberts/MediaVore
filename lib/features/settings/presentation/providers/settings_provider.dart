@@ -189,6 +189,9 @@ class SettingsProvider with ChangeNotifier {
   Future<void> setAutoCheckUpdates(bool enabled) async {
     _autoCheckUpdates = enabled;
     await _prefs.setBool(autoCheckUpdatesKey, enabled);
+    notifyListeners();
+  }
+
   Future<void> setStackSagas(bool enabled) async {
     _stackSagas = enabled;
     await _prefs.setBool(stackSagasKey, enabled);
