@@ -25,6 +25,7 @@ jobs:
         uses: withastro/action@v6
         with:
           path: site
+          node-version: '22' # same as site.yml, so the deployed build is the checked one
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
