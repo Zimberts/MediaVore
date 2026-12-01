@@ -1,0 +1,59 @@
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+
+/// Local persistence of the user's books and their reading state.
+///
+/// Every mutation that targets a missing book or read throws a
+/// [StateError]. Status and page transitions follow `BookProgressRules`;
+/// no transition deletes a past read: only [deleteRead] does.
+abstract class BookLibraryRepository {
+  /// Adds [book] to the library, or returns the existing entry with the same
+  /// `(source, sourceId)` unchanged.
+  ///
+  /// [sourceId] defaults to the normalized Open Library key of [book]; an
+  /// [ArgumentError] is thrown when neither is available.
+  Future<LibraryBook> addBook(
+    Book book, {
+    String source,
+    String? sourceId,
+    BookStatus status,
+  });
+
+  /// Removes a book and all its reads. No-op when absent.
+  Future<void> removeBook(int bookId);
+
+  Future<LibraryBook?> getBook(int bookId);
+
+  Future<LibraryBook?> findBySource(String source, String sourceId);
+
+  /// All books, optionally filtered by [status], most recently updated first.
+  Future<List<LibraryBook>> getBooks({BookStatus? status});
+
+  /// Emits [getBooks] now and after every change to books or reads.
+  Stream<List<LibraryBook>> watchBooks();
+
+  /// Moves the book to [status]. Moving to « Lu » records a read finished at
+  /// [finishedAt] (default: now).
+  Future<LibraryBook> setStatus(
+    int bookId,
+    BookStatus status, {
+    DateTime? finishedAt,
+  });
+
+  /// Sets the current page (clamped); may change the status and record a read.
+  Future<LibraryBook> setCurrentPage(int bookId, int page);
+
+  /// Overrides the number of pages (marked manual); clamps the current page.
+  Future<LibraryBook> setPageCount(int bookId, int pageCount);
+
+  /// Records a finished read (« Relu ») and moves the book to « Lu ».
+  Future<LibraryBook> addRead(int bookId, {DateTime? finishedAt});
+
+  /// Changes the finish date of a read.
+  Future<LibraryBook> updateRead(int readId, DateTime finishedAt);
+
+  /// Deletes one read. When it was the last read of a « Lu » book, the book
+  /// goes back to « En cours » (page kept).
+  Future<LibraryBook> deleteRead(int readId);
+}

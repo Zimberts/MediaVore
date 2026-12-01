@@ -5,6 +5,9 @@ import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/cache/cached_media.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
 import 'package:mediavore/features/achievements/data/models/achievement_model.dart';
+import 'package:mediavore/features/books/data/models/book_model.dart';
+import 'package:mediavore/features/books/data/models/book_read_model.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/media_details/data/models/liked_item.dart';
 import 'package:mediavore/features/media_details/data/models/manual_media_model.dart';
 import 'package:mediavore/features/media_details/data/models/media_list_item.dart';
@@ -88,6 +91,8 @@ void main() {
       CachedSeasonSchema,
       AchievementModelSchema,
       ManualMediaModelSchema,
+      BookModelSchema,
+      BookReadModelSchema,
     ], directory: runtimeDir);
   });
 
@@ -195,5 +200,40 @@ void main() {
         expect(saved.kind, ManualMediaKind.video);
       },
     );
+
+    test('should read and write books on a legacy database', () async {
+      // Existing collections are untouched by the new book schemas.
+      expect(await isar.seenItemModels.count(), greaterThanOrEqualTo(2));
+      expect(await isar.bookModels.count(), 0);
+      expect(await isar.bookReadModels.count(), 0);
+
+      final now = DateTime.utc(2026, 12, 2);
+      await isar.writeTxn(() async {
+        final bookId = await isar.bookModels.put(
+          BookModel()
+            ..source = 'openlibrary'
+            ..sourceId = 'OL893415W'
+            ..title = 'Dune'
+            ..pageCount = 600
+            ..status = BookStatus.read
+            ..currentPage = 600
+            ..addedAt = now
+            ..updatedAt = now,
+        );
+        await isar.bookReadModels.put(
+          BookReadModel()
+            ..bookId = bookId
+            ..finishedAt = now,
+        );
+      });
+
+      final saved = await isar.bookModels.getBySourceSourceId(
+        'openlibrary',
+        'OL893415W',
+      );
+      expect(saved, isNotNull);
+      expect(saved!.status, BookStatus.read);
+      expect(await isar.bookReadModels.count(), 1);
+    });
   });
 }
