@@ -2100,5 +2100,21 @@
   "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
   "manualMediaSourceUrlLabel": "Source link (URL)",
   "manualMediaSave": "Save",
-  "manualMediaSaveError": "Could not save this media. Try again."
+  "manualMediaSaveError": "Could not save this media. Try again.",
+  "filtersExcludeGenres": "Exclude genres",
+  "filtersLanguageTitle": "Original language",
+  "filtersLanguageAll": "All languages",
+  "filtersHideUnreleased": "Hide unreleased movies",
+  "filtersChipExcludeGenre": "No {genre}",
+  "@filtersChipExcludeGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "filtersChipHideUnreleased": "Released only",
+  "swiperFilteredEmptyTitle": "No movies match these filters",
+  "swiperFilteredEmptyMessage": "Try broadening your filters to discover more movies.",
+  "swiperWidenFilters": "Broaden filters"
 }
