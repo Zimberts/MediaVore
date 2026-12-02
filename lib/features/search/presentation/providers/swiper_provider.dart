@@ -76,10 +76,15 @@ class SwiperProvider extends ChangeNotifier {
   Set<int> _existingListIds = {};
   Set<int> _seenIds = {};
 
+  SearchFilters _filters = const SearchFilters();
+  int _loadGeneration = 0;
+  Future<void>? _pastDecisionsLoad;
+
   List<SwipeCardCandidate> get candidates => List.unmodifiable(_candidates);
   SwipeCardCandidate? get currentCandidate =>
       _candidates.isNotEmpty ? _candidates.first : null;
 
+  SearchFilters get filters => _filters;
   bool get isLoading => _isLoading;
   bool get hasMore => _hasMore || _pendingItems.isNotEmpty;
   bool get canUndo => _historyStack.isNotEmpty;
@@ -92,25 +97,25 @@ class SwiperProvider extends ChangeNotifier {
   Future<void> init({
     Set<int> existingListIds = const {},
     Set<int> seenIds = const {},
+    SearchFilters? filters,
   }) async {
     _existingListIds = Set.from(existingListIds);
     _seenIds = Set.from(seenIds);
+    if (filters != null) {
+      _filters = filters;
+    }
 
+    _loadGeneration++;
+    final generation = _loadGeneration;
+    _isFetchingMore = false;
     _isLoading = true;
     notifyListeners();
 
     try {
-      final decided = await repository.getDecidedTmdbIds();
-      _decidedTmdbIds.clear();
-      _decidedTmdbIds.addAll(decided);
-
-      final pastDecisions = await repository.getSwipeDecisions();
-      _seenSagaCollectionIds.clear();
-      for (final d in pastDecisions) {
-        if (d.collectionId != null) {
-          _seenSagaCollectionIds.add(d.collectionId!);
-        }
-      }
+      final decisions = _loadPastDecisions();
+      _pastDecisionsLoad = decisions;
+      await decisions;
+      if (generation != _loadGeneration) return;
 
       _candidates.clear();
       _historyStack.clear();
@@ -123,8 +128,63 @@ class SwiperProvider extends ChangeNotifier {
 
       await _loadCandidatesUntilThreshold();
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Loads the decisions persisted by earlier sessions. Never aborted by a
+  /// newer load generation: a deck built by [setFilters] while [init] is
+  /// still running must exclude them too.
+  Future<void> _loadPastDecisions() async {
+    final decided = await repository.getDecidedTmdbIds();
+    _decidedTmdbIds
+      ..clear()
+      ..addAll(decided);
+
+    final pastDecisions = await repository.getSwipeDecisions();
+    _seenSagaCollectionIds.clear();
+    for (final d in pastDecisions) {
+      if (d.collectionId != null) {
+        _seenSagaCollectionIds.add(d.collectionId!);
+      }
+    }
+  }
+
+  /// Applies new discovery [newFilters] and reloads the deck from page 1,
+  /// preserving session decisions and undo history.
+  Future<void> setFilters(SearchFilters newFilters) async {
+    if (_filters == newFilters) return;
+    _filters = newFilters;
+    _loadGeneration++;
+    final generation = _loadGeneration;
+
+    _candidates.clear();
+    _pendingItems.clear();
+    _currentPage = 1;
+    _hasMore = true;
+    _isFetchingMore = false;
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final pendingDecisions = _pastDecisionsLoad;
+      if (pendingDecisions != null) {
+        try {
+          await pendingDecisions;
+        } catch (_) {
+          // init reports the failure; build the deck with what is known.
+        }
+        if (generation != _loadGeneration) return;
+      }
+      await _loadCandidatesUntilThreshold();
+    } finally {
+      if (generation == _loadGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -448,16 +508,26 @@ class SwiperProvider extends ChangeNotifier {
   Future<void> _loadCandidatesUntilThreshold({int targetCount = 4}) async {
     if (_isFetchingMore || !hasMore) return;
     _isFetchingMore = true;
+    final generation = _loadGeneration;
+    final activeFilters = _filters;
 
     try {
       while (_candidates.length < targetCount) {
+        if (generation != _loadGeneration) return;
         if (_pendingItems.isEmpty) {
           if (!_hasMore) break;
           if (_currentPage > _maxPages) {
             _hasMore = false;
             break;
           }
-          final pageItems = await repository.discoverMedia(page: _currentPage);
+          final pageItems = activeFilters.isEmpty
+              ? await repository.discoverMedia(page: _currentPage)
+              : await repository.discoverMedia(
+                  page: _currentPage,
+                  filters: activeFilters,
+                  genresMatchAny: true,
+                );
+          if (generation != _loadGeneration) return;
           _currentPage++;
 
           if (pageItems.isEmpty) {
@@ -476,6 +546,7 @@ class SwiperProvider extends ChangeNotifier {
         // Enrich with details to detect collections/sagas
         try {
           final details = await repository.getMediaDetails(item.id);
+          if (generation != _loadGeneration) return;
           final collId = details.item.collectionId;
           final collName = details.item.collectionName;
 
@@ -499,14 +570,17 @@ class SwiperProvider extends ChangeNotifier {
             _candidates.add(SwipeCardCandidate(item: details.item));
           }
         } catch (_) {
+          if (generation != _loadGeneration) return;
           _candidates.add(SwipeCardCandidate(item: item));
         }
       }
     } catch (_) {
       // In case of network errors, preserve existing candidates
     } finally {
-      _isFetchingMore = false;
-      notifyListeners();
+      if (generation == _loadGeneration) {
+        _isFetchingMore = false;
+        notifyListeners();
+      }
     }
   }
 }

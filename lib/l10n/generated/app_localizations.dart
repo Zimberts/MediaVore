@@ -4874,6 +4874,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Date updated'**
   String get bookReadDateUpdated;
+
+  /// No description provided for @settingsCheckForUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates'**
+  String get settingsCheckForUpdates;
+
+  /// No description provided for @settingsCurrentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Current version: v{version}'**
+  String settingsCurrentVersion(String version);
+
+  /// No description provided for @settingsAutoCheckUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates on startup'**
+  String get settingsAutoCheckUpdates;
+
+  /// No description provided for @settingsAutoCheckUpdatesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify when a new GitHub release is available'**
+  String get settingsAutoCheckUpdatesSubtitle;
+
+  /// No description provided for @updateChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for updates…'**
+  String get updateChecking;
+
+  /// No description provided for @updateUpToDate.
+  ///
+  /// In en, this message translates to:
+  /// **'You are up to date (v{version})'**
+  String updateUpToDate(String version);
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available: {tag}'**
+  String updateAvailableTitle(String tag);
+
+  /// No description provided for @updateAvailableBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'MediaVore {tag} is available'**
+  String updateAvailableBanner(String tag);
+
+  /// No description provided for @updateViewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get updateViewAction;
+
+  /// No description provided for @updateNoChangelog.
+  ///
+  /// In en, this message translates to:
+  /// **'No release notes provided.'**
+  String get updateNoChangelog;
+
+  /// No description provided for @updateDownloadAndInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Download & install'**
+  String get updateDownloadAndInstall;
+
+  /// No description provided for @updateInstallButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
+  String get updateInstallButton;
+
+  /// No description provided for @updateOpenReleasePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open release page'**
+  String get updateOpenReleasePage;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLater;
+
+  /// No description provided for @updateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading… {percent}%'**
+  String updateDownloading(int percent);
+
+  /// No description provided for @updateVerifyingSha256.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying SHA-256 checksum…'**
+  String get updateVerifyingSha256;
+
+  /// No description provided for @updateIosNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct installation is not supported on this platform. Open the release page in your browser to update.'**
+  String get updateIosNotice;
+
+  /// No description provided for @updateErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Network error while checking for updates.'**
+  String get updateErrorNetwork;
+
+  /// No description provided for @updateErrorRateLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub API rate limit reached. Try again later.'**
+  String get updateErrorRateLimit;
+
+  /// No description provided for @updateErrorServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach GitHub Releases.'**
+  String get updateErrorServer;
+
+  /// No description provided for @updateErrorParsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Unexpected response from GitHub.'**
+  String get updateErrorParsing;
+
+  /// No description provided for @updateErrorChecksum.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA-256 verification failed. The downloaded file was deleted for safety.'**
+  String get updateErrorChecksum;
+
+  /// No description provided for @updateErrorNoChecksum.
+  ///
+  /// In en, this message translates to:
+  /// **'This release has no SHA-256 checksum, so the update was not downloaded. You can open the release page in your browser instead.'**
+  String get updateErrorNoChecksum;
+
+  /// No description provided for @updateErrorNoApk.
+  ///
+  /// In en, this message translates to:
+  /// **'No APK asset found in this release.'**
+  String get updateErrorNoApk;
+
+  /// No description provided for @updateErrorInstallFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not launch the system installer (for example if the app signature differs). You can open the release page in your browser instead.'**
+  String get updateErrorInstallFailed;
+
+  /// No description provided for @updateErrorUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'An unexpected error occurred.'**
+  String get updateErrorUnknown;
+
+  /// No description provided for @onboardingSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get onboardingSkip;
+
+  /// No description provided for @onboardingStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get onboardingStart;
+
+  /// No description provided for @onboardingNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get onboardingNext;
+
+  /// No description provided for @onboardingDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get onboardingDone;
+
+  /// No description provided for @onboardingWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to MediaVore'**
+  String get onboardingWelcomeTitle;
+
+  /// No description provided for @onboardingWelcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Track the movies and series you watch, organize your lists, and get release alerts — without an account. All your data stays on your device.'**
+  String get onboardingWelcomeBody;
+
+  /// No description provided for @onboardingTourDiscoverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Home & Discover'**
+  String get onboardingTourDiscoverTitle;
+
+  /// No description provided for @onboardingTourDiscoverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'See what to watch tonight and upcoming releases on Home, or search and explore trending titles in Discover.'**
+  String get onboardingTourDiscoverBody;
+
+  /// No description provided for @onboardingTourLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Library & Together'**
+  String get onboardingTourLibraryTitle;
+
+  /// No description provided for @onboardingTourLibraryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Organize your watchlist, custom lists, and watch history in Library, or vote together to pick tonight\'s title.'**
+  String get onboardingTourLibraryBody;
+
+  /// No description provided for @onboardingTourMeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Me & Your Data'**
+  String get onboardingTourMeTitle;
+
+  /// No description provided for @onboardingTourMeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'View your stats and achievements, back up your data, and manage your TMDB API key anytime in Me › Settings.'**
+  String get onboardingTourMeBody;
+
+  /// No description provided for @onboardingImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Have a MediaVore backup?'**
+  String get onboardingImportTitle;
+
+  /// No description provided for @onboardingImportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'If you exported your lists, watch history, or alerts from another device, you can restore them now.'**
+  String get onboardingImportBody;
+
+  /// No description provided for @onboardingImportButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a backup'**
+  String get onboardingImportButton;
+
+  /// No description provided for @onboardingImportSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'No thanks'**
+  String get onboardingImportSkip;
+
+  /// No description provided for @settingsReviewOnboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Review introduction'**
+  String get settingsReviewOnboarding;
+
+  /// No description provided for @settingsReviewOnboardingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay the welcome and app tour'**
+  String get settingsReviewOnboardingSubtitle;
+
+  /// No description provided for @filtersExcludeGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude genres'**
+  String get filtersExcludeGenres;
+
+  /// No description provided for @filtersLanguageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Original language'**
+  String get filtersLanguageTitle;
+
+  /// No description provided for @filtersLanguageAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All languages'**
+  String get filtersLanguageAll;
+
+  /// No description provided for @filtersHideUnreleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide unreleased movies'**
+  String get filtersHideUnreleased;
+
+  /// No description provided for @filtersChipExcludeGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'No {genre}'**
+  String filtersChipExcludeGenre(String genre);
+
+  /// No description provided for @filtersChipHideUnreleased.
+  ///
+  /// In en, this message translates to:
+  /// **'Released only'**
+  String get filtersChipHideUnreleased;
+
+  /// No description provided for @swiperFilteredEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No movies match these filters'**
+  String get swiperFilteredEmptyTitle;
+
+  /// No description provided for @swiperFilteredEmptyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Try broadening your filters to discover more movies.'**
+  String get swiperFilteredEmptyMessage;
+
+  /// No description provided for @swiperWidenFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Broaden filters'**
+  String get swiperWidenFilters;
 }
 
 class _AppLocalizationsDelegate
