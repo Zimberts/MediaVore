@@ -21,6 +21,7 @@ class SettingsProvider with ChangeNotifier {
   static const String previousEpisodesKey = 'previousEpisodes';
   static const String watchProvidersCountryKey = 'watchProvidersCountry';
   static const String swipeModeEnabledKey = 'swipeModeEnabled';
+  static const String autoCheckUpdatesKey = 'autoCheckUpdates';
   static const String swiperFiltersKey = 'swiperFilters';
   static const String onboardingCompletedKey = 'onboardingCompleted';
   static const String stackSagasKey = 'stackSagas';
@@ -52,6 +53,7 @@ class SettingsProvider with ChangeNotifier {
   String? _watchProvidersCountry;
   bool _swipeModeEnabled = true;
   String _swipeTargetList = 'watchlist';
+  bool _autoCheckUpdates = true;
   SearchFilters _swiperFilters = const SearchFilters(hideUnreleased: true);
   bool _stackSagas = true;
 
@@ -70,6 +72,7 @@ class SettingsProvider with ChangeNotifier {
   String? get watchProvidersCountry => _watchProvidersCountry;
   bool get isSwipeModeEnabled => _swipeModeEnabled;
   String get swipeTargetList => _swipeTargetList;
+  bool get autoCheckUpdates => _autoCheckUpdates;
   SearchFilters get swiperFilters => _swiperFilters;
   bool get stackSagas => _stackSagas;
 
@@ -120,6 +123,7 @@ class SettingsProvider with ChangeNotifier {
     }
     _swipeModeEnabled = _prefs.getBool(swipeModeEnabledKey) ?? true;
     _swipeTargetList = _prefs.getString('swipeTargetList') ?? 'watchlist';
+    _autoCheckUpdates = _prefs.getBool(autoCheckUpdatesKey) ?? true;
     final rawSwiperFilters = _prefs.getString(swiperFiltersKey);
     if (rawSwiperFilters != null && rawSwiperFilters.isNotEmpty) {
       try {
@@ -224,6 +228,12 @@ class SettingsProvider with ChangeNotifier {
   Future<void> setSwipeTargetList(String listName) async {
     _swipeTargetList = listName;
     await _prefs.setString('swipeTargetList', listName);
+    notifyListeners();
+  }
+
+  Future<void> setAutoCheckUpdates(bool enabled) async {
+    _autoCheckUpdates = enabled;
+    await _prefs.setBool(autoCheckUpdatesKey, enabled);
     notifyListeners();
   }
 

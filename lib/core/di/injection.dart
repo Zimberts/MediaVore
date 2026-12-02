@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mediavore/core/network/tmdb_dio.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
+import 'package:mediavore/core/services/app_update_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final GetIt locator = GetIt.instance;
@@ -15,6 +16,9 @@ void configureDependencies() {}
 abstract class RegisterModule {
   @singleton
   Dio get dio => createTmdbDio();
+  @singleton
+  @Named(githubDioName)
+  Dio get githubDio => createGitHubDio();
   @singleton
   bool get autoInit => true;
 

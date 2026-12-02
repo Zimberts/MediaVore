@@ -45,6 +45,7 @@ import '../cache/media_cache.dart' as _i384;
 import '../database/app_database.dart' as _i982;
 import '../l10n/locale_service.dart' as _i903;
 import '../security/tmdb_credential_store.dart' as _i1033;
+import '../services/app_update_service.dart' as _i379;
 import 'asset_definitions_loader.dart' as _i719;
 import 'definitions_loader.dart' as _i216;
 import 'injection.dart' as _i464;
@@ -95,8 +96,15 @@ Future<_i174.GetIt> init(
       prefs: gh<_i460.SharedPreferences>(),
     ),
   );
+  gh.singleton<_i361.Dio>(
+    () => registerModule.githubDio,
+    instanceName: 'github',
+  );
   gh.lazySingleton<_i906.BookRemoteDataSource>(
     () => _i906.BookRemoteDataSource(gh<_i361.Dio>()),
+  );
+  gh.lazySingleton<_i379.AppUpdateService>(
+    () => _i379.AppUpdateService(gh<_i361.Dio>(instanceName: 'github')),
   );
   await gh.singletonAsync<_i1033.TmdbCredentialStore>(
     () => registerModule.tmdbCredentialStore(
