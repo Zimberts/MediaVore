@@ -2,6 +2,16 @@
 
 Static Astro site deployed to GitHub Pages at <https://zimberts.github.io/MediaVore/>.
 
+## Deployment
+
+`.github/workflows/pages.yml` builds and deploys the site. It runs:
+
+- on every push to `main` that touches `site/**` (the `deploy` job of `site.yml`, after the checks pass);
+- after each app release (the `pages` job of `release.yml`), to refresh the version and APK fingerprint;
+- manually (`workflow_dispatch`), preferably from `main`, which the `github-pages` environment accepts.
+
+One-time repository setting: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
 ## Local development
 
 ```bash

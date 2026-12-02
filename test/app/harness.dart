@@ -18,6 +18,7 @@ import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/pages/main_page.dart';
+import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:mediavore/main.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -52,8 +53,15 @@ class AppSeed {
   /// Stored TMDB credential; null for a first launch without a key.
   final String? tmdbCredential;
 
-  /// Initial SharedPreferences values (settings).
+  /// Initial SharedPreferences values (settings). The startup update check
+  /// is off unless a test sets [SettingsProvider.autoCheckUpdatesKey]: it
+  /// would call GitHub, which no fake answers.
   final Map<String, Object> prefs;
+
+  Map<String, Object> get _effectivePrefs => {
+    SettingsProvider.autoCheckUpdatesKey: false,
+    ...prefs,
+  };
 
   /// Lists to create, by name, with their items in order.
   final Map<String, List<MediaItem>> lists;
@@ -124,7 +132,7 @@ Future<TestApp> bootTestApp(
     )..createSync(recursive: true);
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
-    for (final entry in seed.prefs.entries) {
+    for (final entry in seed._effectivePrefs.entries) {
       await _writePref(prefs, entry.key, entry.value);
     }
     const storage = FlutterSecureStorage();
@@ -146,7 +154,7 @@ Future<TestApp> bootTestApp(
     // pending on its fake clock would never complete in this one (big assets,
     // such as the achievement definitions, are decoded off the main isolate).
     rootBundle.clear();
-    SharedPreferences.setMockInitialValues(seed.prefs);
+    SharedPreferences.setMockInitialValues(seed._effectivePrefs);
     FlutterSecureStorage.setMockInitialValues({
       if (seed.tmdbCredential != null)
         TmdbCredentialStore.secureStorageKey: seed.tmdbCredential!,

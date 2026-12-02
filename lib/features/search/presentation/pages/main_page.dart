@@ -8,18 +8,21 @@ import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/navigation/app_tab_bar.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
+import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/home/presentation/pages/home_page.dart';
 import 'package:mediavore/features/library/presentation/pages/library_page.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
+import 'package:mediavore/features/onboarding/presentation/pages/onboarding_page.dart';
 import 'package:mediavore/features/profile/presentation/pages/profile_page.dart';
 import 'package:mediavore/features/search/presentation/pages/search_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/search/presentation/widgets/incoming_list_sheet.dart';
-import 'package:mediavore/features/settings/presentation/pages/tmdb_credential_page.dart';
+import 'package:mediavore/features/settings/presentation/providers/app_update_provider.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
+import 'package:mediavore/features/settings/presentation/widgets/app_update_dialog.dart';
 import 'package:mediavore/features/together/presentation/pages/together_page.dart';
 import 'package:mediavore/features/together/presentation/providers/together_session_provider.dart';
 import 'package:provider/provider.dart';
@@ -47,6 +50,9 @@ class _MainPageState extends State<MainPage> {
   /// Completes when the banner on screen goes away; the queue waits on it.
   Completer<void>? _notificationDone;
 
+  bool _isOnboardingActive = false;
+  Uri? _pendingDeepLink;
+
   List<AppTab> get _tabs => widget.tabs ?? AppTab.visibleTabs;
 
   /// Provisional content of each tab; every epic then replaces its own.
@@ -65,6 +71,9 @@ class _MainPageState extends State<MainPage> {
   @override
   void initState() {
     super.initState();
+    // Set before any deep link can arrive, so a share link opened on a cold
+    // first launch waits for the onboarding instead of racing it.
+    _isOnboardingActive = !context.read<SettingsProvider>().onboardingCompleted;
     _initDeepLinks();
 
     // Listen for achievements
@@ -74,10 +83,13 @@ class _MainPageState extends State<MainPage> {
         _queueAchievementNotification,
       );
 
-      // Check if TMDB API key is missing
-      final settings = context.read<SettingsProvider>();
-      if (settings.tmdbApiKey.isEmpty) {
-        _showCredentialOnboarding();
+      if (_isOnboardingActive) {
+        unawaited(_showOnboarding());
+      } else if (context.read<SettingsProvider>().autoCheckUpdates) {
+        final updateProvider = context.read<AppUpdateProvider?>();
+        if (updateProvider != null && !updateProvider.hasCheckedOnStartup) {
+          unawaited(_checkForAppUpdateOnStartup(updateProvider));
+        }
       }
     });
   }
@@ -89,6 +101,30 @@ class _MainPageState extends State<MainPage> {
     _achievementQueue.clear();
     _closeNotification();
     super.dispose();
+  }
+
+  Future<void> _checkForAppUpdateOnStartup(
+    AppUpdateProvider updateProvider,
+  ) async {
+    final hasUpdate = await updateProvider.checkForUpdate(silent: true);
+    if (!mounted || !hasUpdate) return;
+    final release = updateProvider.availableRelease;
+    if (release == null) return;
+    final l10n = context.l10n;
+    showAppMessage(
+      l10n.updateAvailableBanner(release.tagName),
+      actionLabel: l10n.updateViewAction,
+      onAction: () {
+        if (!mounted) return;
+        showDialog<void>(
+          context: context,
+          builder: (_) => ChangeNotifierProvider.value(
+            value: updateProvider,
+            child: AppUpdateDialog(release: release),
+          ),
+        );
+      },
+    );
   }
 
   void _queueAchievementNotification(List<Achievement> batch) {
@@ -178,6 +214,10 @@ class _MainPageState extends State<MainPage> {
   void _handleLink(Uri uri) {
     if (uri.path == '/share' ||
         (uri.scheme == 'mediavore' && uri.host == 'share')) {
+      if (_isOnboardingActive) {
+        _pendingDeepLink = uri;
+        return;
+      }
       final payload = ListShareCodec.decodeUri(uri);
       if (payload != null && payload.entries.isNotEmpty) {
         showIncomingListOptionsSheet(
@@ -224,22 +264,41 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
-  /// First-launch TMDB credential screen. Discover reloads by itself once a
-  /// key is saved (it listens to [SettingsProvider.tmdbApiKey]).
-  Future<void> _showCredentialOnboarding() async {
-    final saved = await Navigator.of(context).push<bool>(
+  /// First-launch onboarding; replays any deep link received meanwhile.
+  Future<void> _showOnboarding() async {
+    try {
+      await _pushOnboarding();
+    } finally {
+      _finishOnboardingWait();
+    }
+  }
+
+  Future<void> _pushOnboarding() async {
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => const TmdbCredentialPage(onboarding: true),
+        builder: (_) => const OnboardingPage(),
       ),
     );
-    if (saved == true || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.l10n.tmdbCredentialLater),
-        duration: const Duration(seconds: 5),
-      ),
-    );
+    if (!mounted) return;
+
+    if (context.read<SettingsProvider>().tmdbApiKey.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.l10n.tmdbCredentialLater),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
+  }
+
+  void _finishOnboardingWait() {
+    _isOnboardingActive = false;
+    final pending = _pendingDeepLink;
+    _pendingDeepLink = null;
+    if (pending != null && mounted) {
+      _handleLink(pending);
+    }
   }
 }
 

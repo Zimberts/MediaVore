@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -32,6 +33,17 @@ val hasReleaseSigning = listOf(
 // Never set it in CI: the resulting APK/AAB is signed with the public debug key.
 val allowDebugSigning = (findProperty("mediavoreAllowDebugSigning") as String?).toBoolean()
 
+// In-app update from GitHub Releases (#487), only in the APK attached to GitHub releases:
+// `--dart-define=MEDIAVORE_GITHUB_UPDATES=true` (also read by lib/core/utils/app_distribution.dart)
+// adds REQUEST_INSTALL_PACKAGES and the APK FileProvider. Google Play forbids that permission for
+// self-updates, so the Play Store AAB is built without the define. Flutter passes the defines to
+// Gradle as base64 entries of the `dart-defines` property.
+val githubUpdates = (findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.filter { it.isNotBlank() }
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.contains("MEDIAVORE_GITHUB_UPDATES=true") == true
+
 android {
     namespace = "fr.zimberts.mediavore"
     compileSdk = 36
@@ -62,6 +74,16 @@ android {
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
+    sourceSets {
+        // One manifest per source set: the build-type ones (debug and profile only hold
+        // INTERNET, already in main) are swapped for the GitHub-update one.
+        if (githubUpdates) {
+            listOf("debug", "profile", "release").forEach {
+                getByName(it).manifest.srcFile("src/githubUpdates/AndroidManifest.xml")
             }
         }
     }

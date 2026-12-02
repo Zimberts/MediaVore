@@ -21,6 +21,18 @@ class MediaListLocalDataSource {
 
   MediaListLocalDataSource(this._isar);
 
+  /// Whether the database already holds user data: seen history, list
+  /// items, likes, release alerts, swipe decisions, or a list other than the
+  /// default watchlist. Synchronous (a few counts) so the first frame can
+  /// decide whether to show the first-launch onboarding.
+  bool hasUserData() =>
+      _isar.seenItemModels.countSync() > 0 ||
+      _isar.mediaListItems.countSync() > 0 ||
+      _isar.likedItems.countSync() > 0 ||
+      _isar.notifiedItemModels.countSync() > 0 ||
+      _isar.swipeDecisionModels.countSync() > 0 ||
+      _isar.userLists.filter().not().nameEqualTo('watchlist').countSync() > 0;
+
   Future<void> addToList({
     required int id,
     required String type,
