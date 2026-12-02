@@ -123,4 +123,47 @@ void main() {
     await dataSource.clearAllSwipeDecisions();
     expect((await dataSource.getDecidedTmdbIds()).isEmpty, true);
   });
+
+  group('hasUserData', () {
+    test(
+      'should be false on a fresh database with only the watchlist',
+      () async {
+        await isar.writeTxn(
+          () => isar.userLists.put(UserList(name: 'watchlist')),
+        );
+
+        expect(dataSource.hasUserData(), isFalse);
+      },
+    );
+
+    test('should be true when only swipe decisions exist', () async {
+      await dataSource.recordSwipeDecision(
+        SwipeDecisionModel(
+          tmdbId: 1,
+          title: 'Dune',
+          decision: 'skipped',
+          decidedAt: DateTime(2026),
+        ),
+      );
+
+      expect(dataSource.hasUserData(), isTrue);
+    });
+
+    test('should be true when a custom list exists, even empty', () async {
+      await dataSource.createList('Favourites');
+
+      expect(dataSource.hasUserData(), isTrue);
+    });
+
+    test('should be true when an item is in the watchlist', () async {
+      await dataSource.addToList(
+        id: 1,
+        type: 'movie',
+        listName: 'watchlist',
+        title: 'Dune',
+      );
+
+      expect(dataSource.hasUserData(), isTrue);
+    });
+  });
 }

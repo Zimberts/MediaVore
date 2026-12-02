@@ -18,14 +18,14 @@ dependencies:
   shared_preferences: ^2.5.6
   equatable: ^3.0.0
   get_it: ^9.3.0
-  injectable: ^2.4.2
+  injectable: ^2.7.1+4
   cached_network_image: ^4.0.3
   isar_community: ^3.3.2
   isar_community_flutter_libs: ^3.4.1
   path_provider: ^2.1.2
   intl: ^0.20.2
   share_plus: ^13.3.1
-  file_picker: ^13.3.2
+  file_picker: ^13.4.1
   app_links: ^7.2.2
   qr_flutter: ^4.1.0
   mobile_scanner: ^7.5.0
@@ -51,13 +51,13 @@ dev_dependencies:
   # App-level test harness (test/app/): fake image cache, path provider and
   # background sync.
   file: ^7.0.1
-  flutter_cache_manager: ^3.4.1
+  flutter_cache_manager: ^3.5.0
   path_provider_platform_interface: ^2.1.2
   workmanager_android: ^0.10.9
-  injectable_generator: ^2.10.0
+  injectable_generator: ^2.12.1
   isar_community_generator: ^3.4.1
   build_runner: ^2.4.8
-  flutter_launcher_icons: ^0.13.1
+  flutter_launcher_icons: ^0.14.4
   flutter_native_splash: ^2.4.8
 flutter_native_splash:
   color: "#000000" # Comme pour ton icône adaptive

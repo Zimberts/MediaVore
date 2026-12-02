@@ -2067,6 +2067,24 @@
   "updateErrorNoApk": "No APK asset found in this release.",
   "updateErrorInstallFailed": "Could not launch the system installer (for example if the app signature differs). You can open the release page in your browser instead.",
   "updateErrorUnknown": "An unexpected error occurred.",
+  "onboardingSkip": "Skip",
+  "onboardingStart": "Get started",
+  "onboardingNext": "Next",
+  "onboardingDone": "Done",
+  "onboardingWelcomeTitle": "Welcome to MediaVore",
+  "onboardingWelcomeBody": "Track the movies and series you watch, organize your lists, and get release alerts — without an account. All your data stays on your device.",
+  "onboardingTourDiscoverTitle": "Home & Discover",
+  "onboardingTourDiscoverBody": "See what to watch tonight and upcoming releases on Home, or search and explore trending titles in Discover.",
+  "onboardingTourLibraryTitle": "Library & Together",
+  "onboardingTourLibraryBody": "Organize your watchlist, custom lists, and watch history in Library, or vote together to pick tonight's title.",
+  "onboardingTourMeTitle": "Me & Your Data",
+  "onboardingTourMeBody": "View your stats and achievements, back up your data, and manage your TMDB API key anytime in Me › Settings.",
+  "onboardingImportTitle": "Have a MediaVore backup?",
+  "onboardingImportBody": "If you exported your lists, watch history, or alerts from another device, you can restore them now.",
+  "onboardingImportButton": "Import a backup",
+  "onboardingImportSkip": "No thanks",
+  "settingsReviewOnboarding": "Review introduction",
+  "settingsReviewOnboardingSubtitle": "Replay the welcome and app tour",
   "listsMoveOrCopy": "Move or copy to another list",
   "listsMoveOrCopyTitle": "Move or copy to…",
   "listsActionMove": "Move",
@@ -2092,5 +2110,72 @@
         "type": "String"
       }
     }
-  }
+  },
+  "manualMediaAddTitle": "Add manually",
+  "manualMediaEditTitle": "Edit media",
+  "manualMediaNotFoundAdd": "Not found? Add it",
+  "manualMediaBadge": "Added manually",
+  "manualMediaOpenLink": "Open link",
+  "manualMediaEditAction": "Edit",
+  "manualMediaDeleteAction": "Delete",
+  "manualMediaDeleteTitle": "Delete manual media?",
+  "manualMediaDeleteMessage": "Delete \"{title}\" and all its history, lists, and likes? This cannot be undone.",
+  "@manualMediaDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaKindLabel": "Type",
+  "manualMediaKindMovie": "Film",
+  "manualMediaKindTv": "Series",
+  "manualMediaKindVideo": "Video",
+  "manualMediaKindVideoSeries": "Video series",
+  "manualMediaFillFromTitle": "Fill from…",
+  "manualMediaTitleLabel": "Title *",
+  "manualMediaTitleRequired": "Title is required",
+  "manualMediaOriginalTitleLabel": "Original title",
+  "manualMediaOverviewLabel": "Overview",
+  "manualMediaReleaseDateLabel": "Release date (YYYY or YYYY-MM-DD)",
+  "manualMediaRuntimeLabel": "Runtime (minutes)",
+  "manualMediaEpisodeRuntimeLabel": "Episode runtime (minutes)",
+  "manualMediaInvalidNumber": "Enter a positive number",
+  "manualMediaSeasonsSection": "Seasons & episodes",
+  "manualMediaSeasonLabel": "Season {number}",
+  "@manualMediaSeasonLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodesLabel": "Episodes",
+  "manualMediaAddSeason": "Add season",
+  "manualMediaRemoveSeason": "Remove season",
+  "manualMediaPosterSection": "Image",
+  "manualMediaPickImage": "Choose from gallery",
+  "manualMediaPosterUrlLabel": "Image URL",
+  "manualMediaClearImage": "Remove image",
+  "manualMediaGenresLabel": "Genres (comma-separated)",
+  "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
+  "manualMediaSourceUrlLabel": "Source link (URL)",
+  "manualMediaSave": "Save",
+  "manualMediaSaveError": "Could not save this media. Try again.",
+  "filtersExcludeGenres": "Exclude genres",
+  "filtersLanguageTitle": "Original language",
+  "filtersLanguageAll": "All languages",
+  "filtersHideUnreleased": "Hide unreleased movies",
+  "filtersChipExcludeGenre": "No {genre}",
+  "@filtersChipExcludeGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "filtersChipHideUnreleased": "Released only",
+  "swiperFilteredEmptyTitle": "No movies match these filters",
+  "swiperFilteredEmptyMessage": "Try broadening your filters to discover more movies.",
+  "swiperWidenFilters": "Broaden filters"
 }

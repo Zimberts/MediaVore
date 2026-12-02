@@ -3007,6 +3007,66 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateErrorUnknown => 'Une erreur inattendue est survenue.';
 
   @override
+  String get onboardingSkip => 'Passer';
+
+  @override
+  String get onboardingStart => 'Commencer';
+
+  @override
+  String get onboardingNext => 'Suivant';
+
+  @override
+  String get onboardingDone => 'Terminer';
+
+  @override
+  String get onboardingWelcomeTitle => 'Bienvenue dans MediaVore';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'Suivez les films et séries que vous regardez, organisez vos listes et recevez des alertes de sortie, sans compte. Toutes vos données restent sur votre appareil.';
+
+  @override
+  String get onboardingTourDiscoverTitle => 'Accueil & Découvrir';
+
+  @override
+  String get onboardingTourDiscoverBody =>
+      'Retrouvez quoi regarder ce soir et les prochaines sorties dans Accueil, ou recherchez et explorez les tendances dans Découvrir.';
+
+  @override
+  String get onboardingTourLibraryTitle => 'Bibliothèque & Ensemble';
+
+  @override
+  String get onboardingTourLibraryBody =>
+      'Organisez votre liste à voir, vos listes personnalisées et votre historique dans Bibliothèque, ou votez à plusieurs pour choisir le titre du soir.';
+
+  @override
+  String get onboardingTourMeTitle => 'Moi & vos données';
+
+  @override
+  String get onboardingTourMeBody =>
+      'Consultez vos statistiques et succès, sauvegardez vos données et gérez votre clé d\'API TMDB à tout moment dans Moi › Paramètres.';
+
+  @override
+  String get onboardingImportTitle => 'Vous avez une sauvegarde MediaVore ?';
+
+  @override
+  String get onboardingImportBody =>
+      'Si vous avez exporté vos listes, votre historique ou vos alertes depuis un autre appareil, vous pouvez les restaurer maintenant.';
+
+  @override
+  String get onboardingImportButton => 'Importer une sauvegarde';
+
+  @override
+  String get onboardingImportSkip => 'Non merci';
+
+  @override
+  String get settingsReviewOnboarding => 'Revoir l\'introduction';
+
+  @override
+  String get settingsReviewOnboardingSubtitle =>
+      'Revoir l\'écran de bienvenue et la visite guidée';
+
+  @override
   String get listsMoveOrCopy => 'Déplacer ou copier vers une autre liste';
 
   @override
@@ -3039,4 +3099,153 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get manualMediaAddTitle => 'Ajouter à la main';
+
+  @override
+  String get manualMediaEditTitle => 'Modifier le média';
+
+  @override
+  String get manualMediaNotFoundAdd => 'Introuvable ? Ajoutez-le';
+
+  @override
+  String get manualMediaBadge => 'Ajouté à la main';
+
+  @override
+  String get manualMediaOpenLink => 'Ouvrir le lien';
+
+  @override
+  String get manualMediaEditAction => 'Modifier';
+
+  @override
+  String get manualMediaDeleteAction => 'Supprimer';
+
+  @override
+  String get manualMediaDeleteTitle => 'Supprimer ce média ?';
+
+  @override
+  String manualMediaDeleteMessage(String title) {
+    return 'Supprimer « $title » ainsi que tout son historique, ses listes et ses favoris ? Cette action est irréversible.';
+  }
+
+  @override
+  String get manualMediaKindLabel => 'Type';
+
+  @override
+  String get manualMediaKindMovie => 'Film';
+
+  @override
+  String get manualMediaKindTv => 'Série';
+
+  @override
+  String get manualMediaKindVideo => 'Vidéo';
+
+  @override
+  String get manualMediaKindVideoSeries => 'Série de vidéos';
+
+  @override
+  String get manualMediaFillFromTitle => 'Remplir depuis…';
+
+  @override
+  String get manualMediaTitleLabel => 'Titre *';
+
+  @override
+  String get manualMediaTitleRequired => 'Le titre est obligatoire';
+
+  @override
+  String get manualMediaOriginalTitleLabel => 'Titre original';
+
+  @override
+  String get manualMediaOverviewLabel => 'Synopsis';
+
+  @override
+  String get manualMediaReleaseDateLabel =>
+      'Date de sortie (AAAA ou AAAA-MM-JJ)';
+
+  @override
+  String get manualMediaRuntimeLabel => 'Durée (minutes)';
+
+  @override
+  String get manualMediaEpisodeRuntimeLabel => 'Durée par épisode (minutes)';
+
+  @override
+  String get manualMediaInvalidNumber => 'Saisissez un nombre positif';
+
+  @override
+  String get manualMediaSeasonsSection => 'Saisons et épisodes';
+
+  @override
+  String manualMediaSeasonLabel(int number) {
+    return 'Saison $number';
+  }
+
+  @override
+  String get manualMediaEpisodesLabel => 'Épisodes';
+
+  @override
+  String get manualMediaAddSeason => 'Ajouter une saison';
+
+  @override
+  String get manualMediaRemoveSeason => 'Supprimer la saison';
+
+  @override
+  String get manualMediaPosterSection => 'Image';
+
+  @override
+  String get manualMediaPickImage => 'Choisir dans la galerie';
+
+  @override
+  String get manualMediaPosterUrlLabel => 'URL de l\'image';
+
+  @override
+  String get manualMediaClearImage => 'Retirer l\'image';
+
+  @override
+  String get manualMediaGenresLabel => 'Genres (séparés par des virgules)';
+
+  @override
+  String get manualMediaCountriesLabel =>
+      'Pays d\'origine (séparés par des virgules, ex. FR, US)';
+
+  @override
+  String get manualMediaSourceUrlLabel => 'Lien d\'origine (URL)';
+
+  @override
+  String get manualMediaSave => 'Enregistrer';
+
+  @override
+  String get manualMediaSaveError =>
+      'Impossible d\'enregistrer ce média. Réessayez.';
+
+  @override
+  String get filtersExcludeGenres => 'Exclure des genres';
+
+  @override
+  String get filtersLanguageTitle => 'Langue originale';
+
+  @override
+  String get filtersLanguageAll => 'Toutes les langues';
+
+  @override
+  String get filtersHideUnreleased => 'Masquer les films non sortis';
+
+  @override
+  String filtersChipExcludeGenre(String genre) {
+    return 'Sans $genre';
+  }
+
+  @override
+  String get filtersChipHideUnreleased => 'Déjà sortis';
+
+  @override
+  String get swiperFilteredEmptyTitle =>
+      'Aucun film ne correspond à ces filtres';
+
+  @override
+  String get swiperFilteredEmptyMessage =>
+      'Essayez d\'élargir vos filtres pour découvrir plus de films.';
+
+  @override
+  String get swiperWidenFilters => 'Élargir les filtres';
 }

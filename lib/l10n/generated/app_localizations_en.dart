@@ -2985,6 +2985,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateErrorUnknown => 'An unexpected error occurred.';
 
   @override
+  String get onboardingSkip => 'Skip';
+
+  @override
+  String get onboardingStart => 'Get started';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingDone => 'Done';
+
+  @override
+  String get onboardingWelcomeTitle => 'Welcome to MediaVore';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'Track the movies and series you watch, organize your lists, and get release alerts — without an account. All your data stays on your device.';
+
+  @override
+  String get onboardingTourDiscoverTitle => 'Home & Discover';
+
+  @override
+  String get onboardingTourDiscoverBody =>
+      'See what to watch tonight and upcoming releases on Home, or search and explore trending titles in Discover.';
+
+  @override
+  String get onboardingTourLibraryTitle => 'Library & Together';
+
+  @override
+  String get onboardingTourLibraryBody =>
+      'Organize your watchlist, custom lists, and watch history in Library, or vote together to pick tonight\'s title.';
+
+  @override
+  String get onboardingTourMeTitle => 'Me & Your Data';
+
+  @override
+  String get onboardingTourMeBody =>
+      'View your stats and achievements, back up your data, and manage your TMDB API key anytime in Me › Settings.';
+
+  @override
+  String get onboardingImportTitle => 'Have a MediaVore backup?';
+
+  @override
+  String get onboardingImportBody =>
+      'If you exported your lists, watch history, or alerts from another device, you can restore them now.';
+
+  @override
+  String get onboardingImportButton => 'Import a backup';
+
+  @override
+  String get onboardingImportSkip => 'No thanks';
+
+  @override
+  String get settingsReviewOnboarding => 'Review introduction';
+
+  @override
+  String get settingsReviewOnboardingSubtitle =>
+      'Replay the welcome and app tour';
+
+  @override
   String get listsMoveOrCopy => 'Move or copy to another list';
 
   @override
@@ -3017,4 +3077,150 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get manualMediaAddTitle => 'Add manually';
+
+  @override
+  String get manualMediaEditTitle => 'Edit media';
+
+  @override
+  String get manualMediaNotFoundAdd => 'Not found? Add it';
+
+  @override
+  String get manualMediaBadge => 'Added manually';
+
+  @override
+  String get manualMediaOpenLink => 'Open link';
+
+  @override
+  String get manualMediaEditAction => 'Edit';
+
+  @override
+  String get manualMediaDeleteAction => 'Delete';
+
+  @override
+  String get manualMediaDeleteTitle => 'Delete manual media?';
+
+  @override
+  String manualMediaDeleteMessage(String title) {
+    return 'Delete \"$title\" and all its history, lists, and likes? This cannot be undone.';
+  }
+
+  @override
+  String get manualMediaKindLabel => 'Type';
+
+  @override
+  String get manualMediaKindMovie => 'Film';
+
+  @override
+  String get manualMediaKindTv => 'Series';
+
+  @override
+  String get manualMediaKindVideo => 'Video';
+
+  @override
+  String get manualMediaKindVideoSeries => 'Video series';
+
+  @override
+  String get manualMediaFillFromTitle => 'Fill from…';
+
+  @override
+  String get manualMediaTitleLabel => 'Title *';
+
+  @override
+  String get manualMediaTitleRequired => 'Title is required';
+
+  @override
+  String get manualMediaOriginalTitleLabel => 'Original title';
+
+  @override
+  String get manualMediaOverviewLabel => 'Overview';
+
+  @override
+  String get manualMediaReleaseDateLabel => 'Release date (YYYY or YYYY-MM-DD)';
+
+  @override
+  String get manualMediaRuntimeLabel => 'Runtime (minutes)';
+
+  @override
+  String get manualMediaEpisodeRuntimeLabel => 'Episode runtime (minutes)';
+
+  @override
+  String get manualMediaInvalidNumber => 'Enter a positive number';
+
+  @override
+  String get manualMediaSeasonsSection => 'Seasons & episodes';
+
+  @override
+  String manualMediaSeasonLabel(int number) {
+    return 'Season $number';
+  }
+
+  @override
+  String get manualMediaEpisodesLabel => 'Episodes';
+
+  @override
+  String get manualMediaAddSeason => 'Add season';
+
+  @override
+  String get manualMediaRemoveSeason => 'Remove season';
+
+  @override
+  String get manualMediaPosterSection => 'Image';
+
+  @override
+  String get manualMediaPickImage => 'Choose from gallery';
+
+  @override
+  String get manualMediaPosterUrlLabel => 'Image URL';
+
+  @override
+  String get manualMediaClearImage => 'Remove image';
+
+  @override
+  String get manualMediaGenresLabel => 'Genres (comma-separated)';
+
+  @override
+  String get manualMediaCountriesLabel =>
+      'Origin countries (comma-separated, e.g. FR, US)';
+
+  @override
+  String get manualMediaSourceUrlLabel => 'Source link (URL)';
+
+  @override
+  String get manualMediaSave => 'Save';
+
+  @override
+  String get manualMediaSaveError => 'Could not save this media. Try again.';
+
+  @override
+  String get filtersExcludeGenres => 'Exclude genres';
+
+  @override
+  String get filtersLanguageTitle => 'Original language';
+
+  @override
+  String get filtersLanguageAll => 'All languages';
+
+  @override
+  String get filtersHideUnreleased => 'Hide unreleased movies';
+
+  @override
+  String filtersChipExcludeGenre(String genre) {
+    return 'No $genre';
+  }
+
+  @override
+  String get filtersChipHideUnreleased => 'Released only';
+
+  @override
+  String get swiperFilteredEmptyTitle => 'No movies match these filters';
+
+  @override
+  String get swiperFilteredEmptyMessage =>
+      'Try broadening your filters to discover more movies.';
+
+  @override
+  String get swiperWidenFilters => 'Broaden filters';
 }
