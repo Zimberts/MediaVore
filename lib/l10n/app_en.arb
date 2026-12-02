@@ -2006,6 +2006,85 @@
   "swiperResetConfirmMessage": "Titles you previously discarded will be able to appear again in swipe mode. Your earned achievements remain unlocked.",
   "swiperResetSuccessToast": "Swipe choices reset",
   "settingsAboutTmdb": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "settingsCheckForUpdates": "Check for updates",
+  "settingsCurrentVersion": "Current version: v{version}",
+  "@settingsCurrentVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAutoCheckUpdates": "Check for updates on startup",
+  "settingsAutoCheckUpdatesSubtitle": "Notify when a new GitHub release is available",
+  "updateChecking": "Checking for updates…",
+  "updateUpToDate": "You are up to date (v{version})",
+  "@updateUpToDate": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAvailableTitle": "Update available: {tag}",
+  "@updateAvailableTitle": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "updateAvailableBanner": "MediaVore {tag} is available",
+  "@updateAvailableBanner": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "updateViewAction": "View",
+  "updateNoChangelog": "No release notes provided.",
+  "updateDownloadAndInstall": "Download & install",
+  "updateInstallButton": "Install",
+  "updateOpenReleasePage": "Open release page",
+  "updateLater": "Later",
+  "updateDownloading": "Downloading… {percent}%",
+  "@updateDownloading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateVerifyingSha256": "Verifying SHA-256 checksum…",
+  "updateIosNotice": "Direct installation is not supported on this platform. Open the release page in your browser to update.",
+  "updateErrorNetwork": "Network error while checking for updates.",
+  "updateErrorRateLimit": "GitHub API rate limit reached. Try again later.",
+  "updateErrorServer": "Could not reach GitHub Releases.",
+  "updateErrorParsing": "Unexpected response from GitHub.",
+  "updateErrorChecksum": "SHA-256 verification failed. The downloaded file was deleted for safety.",
+  "updateErrorNoChecksum": "This release has no SHA-256 checksum, so the update was not downloaded. You can open the release page in your browser instead.",
+  "updateErrorNoApk": "No APK asset found in this release.",
+  "updateErrorInstallFailed": "Could not launch the system installer (for example if the app signature differs). You can open the release page in your browser instead.",
+  "updateErrorUnknown": "An unexpected error occurred.",
+  "onboardingSkip": "Skip",
+  "onboardingStart": "Get started",
+  "onboardingNext": "Next",
+  "onboardingDone": "Done",
+  "onboardingWelcomeTitle": "Welcome to MediaVore",
+  "onboardingWelcomeBody": "Track the movies and series you watch, organize your lists, and get release alerts — without an account. All your data stays on your device.",
+  "onboardingTourDiscoverTitle": "Home & Discover",
+  "onboardingTourDiscoverBody": "See what to watch tonight and upcoming releases on Home, or search and explore trending titles in Discover.",
+  "onboardingTourLibraryTitle": "Library & Together",
+  "onboardingTourLibraryBody": "Organize your watchlist, custom lists, and watch history in Library, or vote together to pick tonight's title.",
+  "onboardingTourMeTitle": "Me & Your Data",
+  "onboardingTourMeBody": "View your stats and achievements, back up your data, and manage your TMDB API key anytime in Me › Settings.",
+  "onboardingImportTitle": "Have a MediaVore backup?",
+  "onboardingImportBody": "If you exported your lists, watch history, or alerts from another device, you can restore them now.",
+  "onboardingImportButton": "Import a backup",
+  "onboardingImportSkip": "No thanks",
+  "settingsReviewOnboarding": "Review introduction",
+  "settingsReviewOnboardingSubtitle": "Replay the welcome and app tour",
   "listsMoveOrCopy": "Move or copy to another list",
   "listsMoveOrCopyTitle": "Move or copy to…",
   "listsActionMove": "Move",
@@ -2082,5 +2161,21 @@
   "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
   "manualMediaSourceUrlLabel": "Source link (URL)",
   "manualMediaSave": "Save",
-  "manualMediaSaveError": "Could not save this media. Try again."
+  "manualMediaSaveError": "Could not save this media. Try again.",
+  "filtersExcludeGenres": "Exclude genres",
+  "filtersLanguageTitle": "Original language",
+  "filtersLanguageAll": "All languages",
+  "filtersHideUnreleased": "Hide unreleased movies",
+  "filtersChipExcludeGenre": "No {genre}",
+  "@filtersChipExcludeGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "filtersChipHideUnreleased": "Released only",
+  "swiperFilteredEmptyTitle": "No movies match these filters",
+  "swiperFilteredEmptyMessage": "Try broadening your filters to discover more movies.",
+  "swiperWidenFilters": "Broaden filters"
 }

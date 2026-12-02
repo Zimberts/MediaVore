@@ -2891,6 +2891,160 @@ class AppLocalizationsEn extends AppLocalizations {
       'This product uses the TMDB API but is not endorsed or certified by TMDB.';
 
   @override
+  String get settingsCheckForUpdates => 'Check for updates';
+
+  @override
+  String settingsCurrentVersion(String version) {
+    return 'Current version: v$version';
+  }
+
+  @override
+  String get settingsAutoCheckUpdates => 'Check for updates on startup';
+
+  @override
+  String get settingsAutoCheckUpdatesSubtitle =>
+      'Notify when a new GitHub release is available';
+
+  @override
+  String get updateChecking => 'Checking for updates…';
+
+  @override
+  String updateUpToDate(String version) {
+    return 'You are up to date (v$version)';
+  }
+
+  @override
+  String updateAvailableTitle(String tag) {
+    return 'Update available: $tag';
+  }
+
+  @override
+  String updateAvailableBanner(String tag) {
+    return 'MediaVore $tag is available';
+  }
+
+  @override
+  String get updateViewAction => 'View';
+
+  @override
+  String get updateNoChangelog => 'No release notes provided.';
+
+  @override
+  String get updateDownloadAndInstall => 'Download & install';
+
+  @override
+  String get updateInstallButton => 'Install';
+
+  @override
+  String get updateOpenReleasePage => 'Open release page';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String updateDownloading(int percent) {
+    return 'Downloading… $percent%';
+  }
+
+  @override
+  String get updateVerifyingSha256 => 'Verifying SHA-256 checksum…';
+
+  @override
+  String get updateIosNotice =>
+      'Direct installation is not supported on this platform. Open the release page in your browser to update.';
+
+  @override
+  String get updateErrorNetwork => 'Network error while checking for updates.';
+
+  @override
+  String get updateErrorRateLimit =>
+      'GitHub API rate limit reached. Try again later.';
+
+  @override
+  String get updateErrorServer => 'Could not reach GitHub Releases.';
+
+  @override
+  String get updateErrorParsing => 'Unexpected response from GitHub.';
+
+  @override
+  String get updateErrorChecksum =>
+      'SHA-256 verification failed. The downloaded file was deleted for safety.';
+
+  @override
+  String get updateErrorNoChecksum =>
+      'This release has no SHA-256 checksum, so the update was not downloaded. You can open the release page in your browser instead.';
+
+  @override
+  String get updateErrorNoApk => 'No APK asset found in this release.';
+
+  @override
+  String get updateErrorInstallFailed =>
+      'Could not launch the system installer (for example if the app signature differs). You can open the release page in your browser instead.';
+
+  @override
+  String get updateErrorUnknown => 'An unexpected error occurred.';
+
+  @override
+  String get onboardingSkip => 'Skip';
+
+  @override
+  String get onboardingStart => 'Get started';
+
+  @override
+  String get onboardingNext => 'Next';
+
+  @override
+  String get onboardingDone => 'Done';
+
+  @override
+  String get onboardingWelcomeTitle => 'Welcome to MediaVore';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'Track the movies and series you watch, organize your lists, and get release alerts — without an account. All your data stays on your device.';
+
+  @override
+  String get onboardingTourDiscoverTitle => 'Home & Discover';
+
+  @override
+  String get onboardingTourDiscoverBody =>
+      'See what to watch tonight and upcoming releases on Home, or search and explore trending titles in Discover.';
+
+  @override
+  String get onboardingTourLibraryTitle => 'Library & Together';
+
+  @override
+  String get onboardingTourLibraryBody =>
+      'Organize your watchlist, custom lists, and watch history in Library, or vote together to pick tonight\'s title.';
+
+  @override
+  String get onboardingTourMeTitle => 'Me & Your Data';
+
+  @override
+  String get onboardingTourMeBody =>
+      'View your stats and achievements, back up your data, and manage your TMDB API key anytime in Me › Settings.';
+
+  @override
+  String get onboardingImportTitle => 'Have a MediaVore backup?';
+
+  @override
+  String get onboardingImportBody =>
+      'If you exported your lists, watch history, or alerts from another device, you can restore them now.';
+
+  @override
+  String get onboardingImportButton => 'Import a backup';
+
+  @override
+  String get onboardingImportSkip => 'No thanks';
+
+  @override
+  String get settingsReviewOnboarding => 'Review introduction';
+
+  @override
+  String get settingsReviewOnboardingSubtitle =>
+      'Replay the welcome and app tour';
+
+  @override
   String get listsMoveOrCopy => 'Move or copy to another list';
 
   @override
@@ -3039,4 +3193,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualMediaSaveError => 'Could not save this media. Try again.';
+
+  @override
+  String get filtersExcludeGenres => 'Exclude genres';
+
+  @override
+  String get filtersLanguageTitle => 'Original language';
+
+  @override
+  String get filtersLanguageAll => 'All languages';
+
+  @override
+  String get filtersHideUnreleased => 'Hide unreleased movies';
+
+  @override
+  String filtersChipExcludeGenre(String genre) {
+    return 'No $genre';
+  }
+
+  @override
+  String get filtersChipHideUnreleased => 'Released only';
+
+  @override
+  String get swiperFilteredEmptyTitle => 'No movies match these filters';
+
+  @override
+  String get swiperFilteredEmptyMessage =>
+      'Try broadening your filters to discover more movies.';
+
+  @override
+  String get swiperWidenFilters => 'Broaden filters';
 }
