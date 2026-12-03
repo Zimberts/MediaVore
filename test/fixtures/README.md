@@ -312,3 +312,12 @@ data. Keep them in sync if you ever replace the blob:
 | `CachedMedia` | 1 | JSON payload preserved |
 | `CachedSeason` | 1 | — |
 | `AchievementModel` | 1 | `first_seen`, `unlockedAt` preserved |
+
+## `openlibrary/search_dune_fr.json`
+
+A reduced `search.json` answer of Open Library for `q=dune&lang=fr` with the
+`editions.*` fields: two works for the same novel (a duplicate record with
+another author spelling), a sequel, and a homonym by another author. It is
+written by hand after the documented response shape (the API was not
+reachable from the environment that wrote it); ids are illustrative. Replace
+it with a recorded answer when one is available.

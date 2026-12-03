@@ -23,5 +23,11 @@ class BookRepositoryImpl implements BookRepository {
     String query, {
     int page = 1,
     int limit = 20,
-  }) => remoteDataSource.searchBooks(query, page: page, limit: limit);
+    String? language,
+  }) => remoteDataSource.searchBooks(
+    query,
+    page: page,
+    limit: limit,
+    language: language,
+  );
 }

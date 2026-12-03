@@ -359,31 +359,7 @@ bool matchesSearchFilters(
     }
   }
 
-  if (filters.exactYear != null) {
-    if (item.releaseYearNumber != filters.exactYear) return false;
-  } else if (filters.period != SearchReleasePeriod.all) {
-    final year = item.releaseYearNumber;
-    if (year == null) return false;
-    switch (filters.period) {
-      case SearchReleasePeriod.before1990:
-        if (year >= 1990) return false;
-        break;
-      case SearchReleasePeriod.d1990s:
-        if (year < 1990 || year > 1999) return false;
-        break;
-      case SearchReleasePeriod.d2000s:
-        if (year < 2000 || year > 2009) return false;
-        break;
-      case SearchReleasePeriod.d2010s:
-        if (year < 2010 || year > 2019) return false;
-        break;
-      case SearchReleasePeriod.d2020plus:
-        if (year < 2020) return false;
-        break;
-      case SearchReleasePeriod.all:
-        break;
-    }
-  }
+  if (!matchesYearFilter(item.releaseYearNumber, filters)) return false;
 
   if (filters.genreIds.isNotEmpty) {
     final itemGenreIds = item.resolvedGenreIds;
@@ -417,6 +393,22 @@ bool matchesSearchFilters(
   }
 
   return true;
+}
+
+/// Whether [year] satisfies the exact year or release period of [filters].
+/// An unknown [year] only matches when neither is set.
+bool matchesYearFilter(int? year, SearchFilters filters) {
+  if (filters.exactYear != null) return year == filters.exactYear;
+  if (filters.period == SearchReleasePeriod.all) return true;
+  if (year == null) return false;
+  return switch (filters.period) {
+    SearchReleasePeriod.before1990 => year < 1990,
+    SearchReleasePeriod.d1990s => year >= 1990 && year <= 1999,
+    SearchReleasePeriod.d2000s => year >= 2000 && year <= 2009,
+    SearchReleasePeriod.d2010s => year >= 2010 && year <= 2019,
+    SearchReleasePeriod.d2020plus => year >= 2020,
+    SearchReleasePeriod.all => true,
+  };
 }
 
 /// Sorts [items] in place according to [sort].

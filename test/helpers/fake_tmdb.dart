@@ -64,6 +64,9 @@ class FakeShow {
 /// Host of every TMDB API request.
 const String tmdbApiHost = 'api.themoviedb.org';
 
+/// Host of the book search, answered with no result.
+const String openLibraryHost = 'openlibrary.org';
+
 /// Fake TMDB server at the HTTP level: the adapter of the app's TMDB [Dio],
 /// so the real interceptors (rate limit, retry) and the real data source run.
 ///
@@ -173,11 +176,21 @@ class FakeTmdb implements HttpClientAdapter {
     if (inFlight > maxInFlight) maxInFlight = inFlight;
     try {
       if (latency > Duration.zero) await Future<void>.delayed(latency);
+      final failure = _failure;
+      // The book search (Open Library) runs next to TMDB: it finds nothing,
+      // and goes down with TMDB when every request fails.
+      if (uri.host == openLibraryHost && uri.path == '/search.json') {
+        if (failure != null &&
+            _failurePrefix == null &&
+            _failuresLeft == null) {
+          return _failWith(failure, options);
+        }
+        return _json({'docs': <Object>[]}, 200);
+      }
       if (uri.host != tmdbApiHost || uri.pathSegments.firstOrNull != '3') {
         return _unhandled(uri);
       }
       final path = _path(uri);
-      final failure = _failure;
       if (failure != null &&
           (_failurePrefix == null || path.startsWith(_failurePrefix!))) {
         final left = _failuresLeft;

@@ -18,6 +18,9 @@ import 'package:mediavore/core/utils/app_distribution.dart';
 import 'package:mediavore/core/utils/manual_poster_store.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/books/presentation/providers/book_search_provider.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
 import 'package:mediavore/features/home/presentation/providers/home_session_provider.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
@@ -321,6 +324,13 @@ class _MediaVoreAppState extends State<MediaVoreApp>
         ),
         ChangeNotifierProvider(
           create: (context) => locator<AchievementProvider>(),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => BookSearchProvider(
+            repository: locator<BookRepository>(),
+            library: locator<BookLibraryRepository>(),
+            language: () => locator<LocaleService>().current.code,
+          ),
         ),
         // Only the APK published on GitHub updates itself (#487): Google
         // Play forbids self-updates through REQUEST_INSTALL_PACKAGES.

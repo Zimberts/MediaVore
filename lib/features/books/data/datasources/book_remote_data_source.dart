@@ -193,7 +193,29 @@ class BookRemoteDataSource {
     });
   }
 
+  /// Open Library (MARC, ISO 639-2/B) codes of the app languages.
+  static const Map<String, String> _marcLanguages = {'en': 'eng', 'fr': 'fre'};
+
+  /// Open Library language code of an ISO 639-1 [code] (`fr` -> `fre`), or
+  /// `null` when unknown.
+  @visibleForTesting
+  static String? marcLanguage(String? code) =>
+      code == null ? null : _marcLanguages[code.toLowerCase()];
+
+  static const String _searchFields =
+      'key,title,author_name,author_key,isbn,cover_i,publisher,'
+      'first_publish_year,number_of_pages_median,subject,language';
+
+  /// Fields of the edition Open Library picks for the requested language.
+  static const String _editionFields =
+      ',editions,editions.key,editions.title,editions.language,'
+      'editions.cover_i,editions.isbn';
+
   /// Searches books by title, author, or general query on Open Library.
+  ///
+  /// Results are works (one per work key). When [language] (ISO 639-1, e.g.
+  /// `fr`) is a known app language, Open Library is asked for the edition in
+  /// that language, whose title, cover and ISBN then replace the work's.
   ///
   /// Returns an empty list immediately when [query] is blank.
   /// Throws an [AppException] on network, server, or parsing failures.
@@ -201,9 +223,11 @@ class BookRemoteDataSource {
     String query, {
     int page = 1,
     int limit = 20,
+    String? language,
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const [];
+    final marc = marcLanguage(language);
 
     return guardDioRequest('searching books', () async {
       final response = await dio.get<dynamic>(
@@ -212,9 +236,10 @@ class BookRemoteDataSource {
           'q': trimmed,
           'page': page,
           'limit': limit,
-          'fields':
-              'key,title,author_name,author_key,isbn,cover_i,publisher,'
-              'first_publish_year,number_of_pages_median,subject,language',
+          'fields': marc == null
+              ? _searchFields
+              : _searchFields + _editionFields,
+          if (marc != null) 'lang': language!.toLowerCase(),
         },
       );
 
@@ -253,25 +278,45 @@ class BookRemoteDataSource {
         final publishers = _extractStringList(doc['publisher']);
         final languages = _extractStringList(doc['language']);
 
-        books.add(
-          Book(
-            isbn: isbn,
-            openLibraryKey: openLibraryKey,
-            title: title,
-            authors: authors,
-            authorKeys: authorKeys,
-            coverUrl: coverUrl,
-            publisher: publishers.isNotEmpty ? publishers.first : null,
-            publishYear: (doc['first_publish_year'] as num?)?.toInt(),
-            pageCount: (doc['number_of_pages_median'] as num?)?.toInt(),
-            subjects: _extractStringList(doc['subject']),
-            language: languages.isNotEmpty ? languages.first : null,
-          ),
+        final work = Book(
+          isbn: isbn,
+          openLibraryKey: openLibraryKey,
+          title: title,
+          authors: authors,
+          authorKeys: authorKeys,
+          coverUrl: coverUrl,
+          publisher: publishers.isNotEmpty ? publishers.first : null,
+          publishYear: (doc['first_publish_year'] as num?)?.toInt(),
+          pageCount: (doc['number_of_pages_median'] as num?)?.toInt(),
+          subjects: _extractStringList(doc['subject']),
+          language: languages.isNotEmpty ? languages.first : null,
         );
+        books.add(marc == null ? work : _withEdition(work, doc, marc));
       }
 
       return books;
     });
+  }
+
+  /// Applies to [work] the title, cover and ISBN of the first edition of
+  /// [doc] written in [marc]; the work key stays the book's identity.
+  static Book _withEdition(Book work, Map<String, dynamic> doc, String marc) {
+    final editions = jsonObjectList(jsonObject(doc['editions'])?['docs']);
+    for (final edition in editions) {
+      if (!_extractStringList(edition['language']).contains(marc)) continue;
+      final title = edition['title'];
+      final coverId = (edition['cover_i'] as num?)?.toInt();
+      final isbn = _pickPreferredIsbn(edition['isbn']);
+      return work.copyWith(
+        title: title is String && title.trim().isNotEmpty ? title : null,
+        coverUrl: coverId != null && coverId > 0
+            ? coverUrlFromId(coverId)
+            : null,
+        isbn: isbn,
+        language: marc,
+      );
+    }
+    return work;
   }
 
   Future<Book?> _fetchFromEditionsApi(String isbn) async {

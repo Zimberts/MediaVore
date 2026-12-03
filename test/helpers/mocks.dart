@@ -11,6 +11,8 @@ import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/features/achievements/domain/repositories/achievement_repository.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
 import 'package:mediavore/features/search/data/datasources/media_remote_data_source.dart';
@@ -358,6 +360,10 @@ class FakeMediaItem extends Fake implements MediaItem {}
 class FakeQuickAddItem extends Fake implements QuickAddItem {}
 
 class MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+
+class MockBookRepository extends Mock implements BookRepository {}
+
+class MockBookLibraryRepository extends Mock implements BookLibraryRepository {}
 
 /// In-memory stand-in for [TmdbCredentialStore].
 class FakeTmdbCredentialStore extends Fake implements TmdbCredentialStore {

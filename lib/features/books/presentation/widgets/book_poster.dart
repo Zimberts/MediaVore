@@ -1,0 +1,32 @@
+import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/widgets/media_kind.dart';
+import 'package:mediavore/core/widgets/media_poster_card.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+
+/// « year · n p. » caption of a book cover; parts that are unknown are left
+/// out.
+String bookCaption(AppLocalizations l10n, {int? year, int? pageCount}) => [
+  if (year != null) '$year',
+  if (pageCount != null && pageCount > 0) l10n.bookPagesShort(pageCount),
+].join(' · ');
+
+/// Seen state of a book cover for its library [status].
+MediaSeenState bookSeenState(BookStatus? status) => switch (status) {
+  BookStatus.read => MediaSeenState.seen,
+  BookStatus.reading => MediaSeenState.inProgress,
+  BookStatus.toRead || null => MediaSeenState.none,
+};
+
+/// Display model of a remote [book] for a [MediaPosterCard].
+MediaPosterData bookPosterData(
+  AppLocalizations l10n,
+  Book book, {
+  BookStatus? status,
+}) => MediaPosterData(
+  title: book.title,
+  kind: MediaKind.book,
+  imageUrl: book.coverUrl,
+  caption: bookCaption(l10n, year: book.publishYear, pageCount: book.pageCount),
+  seen: bookSeenState(status),
+);

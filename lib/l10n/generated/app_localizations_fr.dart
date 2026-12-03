@@ -1561,9 +1561,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get discoverModeSwipe => 'Swiper';
 
   @override
-  String get discoverSearchHint => 'Films, séries';
-
-  @override
   String get discoverSearchHintWithBooks => 'Films, séries, livres';
 
   @override
@@ -3211,6 +3208,36 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bookReadDateUpdated => 'Date modifiée';
+
+  @override
+  String bookPagesShort(int count) {
+    return '$count p.';
+  }
+
+  @override
+  String get discoverBooksHint => 'Cherchez un titre, un auteur ou un ISBN.';
+
+  @override
+  String get discoverBooksUnavailable => 'Livres indisponibles pour le moment.';
+
+  @override
+  String get discoverBooksFiltersExcluded =>
+      'Les filtres de note, de durée et de genre ne s\'appliquent pas aux livres.';
+
+  @override
+  String get manualBookAddTitle => 'Ajouter un livre';
+
+  @override
+  String get manualBookAuthorsLabel => 'Auteurs (séparés par des virgules)';
+
+  @override
+  String get manualBookPagesLabel => 'Nombre de pages';
+
+  @override
+  String get manualBookIsbnLabel => 'ISBN';
+
+  @override
+  String get manualBookIsbnInvalid => 'ISBN invalide';
 
   @override
   String get settingsCheckForUpdates => 'Rechercher une mise à jour';
