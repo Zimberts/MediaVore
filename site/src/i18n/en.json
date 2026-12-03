@@ -135,6 +135,7 @@
   "footer": {
     "sourceCode": "Source code on GitHub",
     "license": "MIT License",
+    "tracking": "Project tracking",
     "privacy": "Privacy: all library data is stored locally on your device.",
     "tmdbAttribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     "tmdbAlt": "The Movie Database (TMDB) logo"
