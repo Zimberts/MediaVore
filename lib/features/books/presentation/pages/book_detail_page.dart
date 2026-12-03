@@ -19,6 +19,7 @@ import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
@@ -38,6 +39,7 @@ class BookDetailPage extends StatefulWidget {
     this.remote,
     this.initial,
     this.repository,
+    this.focusPage = false,
   });
 
   /// Key of the book (see `BookSources`).
@@ -50,19 +52,29 @@ class BookDetailPage extends StatefulWidget {
   /// Library entry known by the caller, shown until the first emission.
   final LibraryBook? initial;
 
-  /// Defaults to the registered [BookLibraryRepository].
+  /// Defaults to the repository of the [BookLibraryProvider] in scope, else
+  /// the registered [BookLibraryRepository].
   final BookLibraryRepository? repository;
+
+  /// Puts the focus in the current page field on opening (« mettre à jour
+  /// la page » from Home).
+  final bool focusPage;
 
   static const String routeName = '/book_details';
 
   /// Opens the page of a book of the library.
-  static Future<void> showLibraryBook(BuildContext context, LibraryBook book) {
+  static Future<void> showLibraryBook(
+    BuildContext context,
+    LibraryBook book, {
+    bool focusPage = false,
+  }) {
     return _push(
       context,
       BookDetailPage(
         source: book.source,
         sourceId: book.sourceId,
         initial: book,
+        focusPage: focusPage,
       ),
     );
   }
@@ -114,10 +126,18 @@ class _BookDetailPageState extends State<BookDetailPage> {
   @override
   void initState() {
     super.initState();
-    _repository = widget.repository ?? locator<BookLibraryRepository>();
+    _repository =
+        widget.repository ??
+        Provider.of<BookLibraryProvider?>(context, listen: false)?.repository ??
+        locator<BookLibraryRepository>();
     _book = widget.initial;
     _loaded = widget.initial != null;
     _syncPageField();
+    if (widget.focusPage) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pageFocus.requestFocus();
+      });
+    }
     _subscription = _repository
         .watchBook(widget.source, widget.sourceId)
         .listen(

@@ -1,11 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/home/presentation/in_progress_sort.dart';
+import 'package:mediavore/features/home/presentation/progress_entry.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 
 final _now = DateTime(2026, 11, 14);
 
-InProgressItem _item(
+ProgressEntry _item(
+  int id,
+  String? title, {
+  double? progress,
+  int daysAgo = 1,
+}) => SeriesProgress(_series(id, title, progress: progress, daysAgo: daysAgo));
+
+InProgressItem _series(
   int id,
   String? title, {
   double? progress,
@@ -26,9 +36,22 @@ InProgressItem _item(
   paused: daysAgo > 30,
 );
 
-List<int> _ids(List<InProgressItem> items) => [
-  for (final item in items) item.tmdbId,
+List<int> _ids(List<ProgressEntry> items) => [
+  for (final item in items) item.id,
 ];
+
+LibraryBook _book(int id, String title, {int page = 0, int daysAgo = 1}) =>
+    LibraryBook(
+      id: id,
+      source: 'openlibrary',
+      sourceId: 'OL${id}W',
+      title: title,
+      pageCount: 100,
+      status: BookStatus.reading,
+      currentPage: page,
+      addedAt: _now,
+      updatedAt: _now.subtract(Duration(days: daysAgo)),
+    );
 
 void main() {
   group('sortInProgress', () {
@@ -72,6 +95,16 @@ void main() {
         7,
         9,
       ]);
+    });
+
+    test('should sort books with series by progress and title', () {
+      final mixed = [
+        _item(1, 'severance', progress: 0.2, daysAgo: 3),
+        BookProgress.at(_book(5, 'Dune', page: 50, daysAgo: 4), _now),
+      ];
+      expect(_ids(sortInProgress(mixed, InProgressSort.almostDone)), [5, 1]);
+      expect(_ids(sortInProgress(mixed, InProgressSort.alphabetical)), [5, 1]);
+      expect(_ids(sortInProgress(mixed, InProgressSort.recent)), [1, 5]);
     });
 
     test('should leave the given list untouched', () {

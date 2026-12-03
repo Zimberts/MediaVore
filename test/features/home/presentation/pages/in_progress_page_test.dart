@@ -6,6 +6,9 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/app_tap_target.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/home/presentation/in_progress_sort.dart';
 import 'package:mediavore/features/home/presentation/pages/in_progress_page.dart';
 import 'package:mediavore/features/home/presentation/providers/home_session_provider.dart';
@@ -245,11 +248,14 @@ void main() {
     bool debug = false,
     double textScale = 1,
     Size size = const Size(390, 844),
+    List<LibraryBook> books = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    final bookRepository = MockBookLibraryRepository();
+    when(bookRepository.watchBooks).thenAnswer((_) => Stream.value(books));
     when(() => prefs.getBool('notificationCenterDebug')).thenReturn(debug);
     searchProvider = SearchProvider(repository);
     final settings = SettingsProvider(prefs, FakeTmdbCredentialStore('key'));
@@ -260,6 +266,9 @@ void main() {
           ChangeNotifierProvider<SearchProvider>.value(value: searchProvider),
           ChangeNotifierProvider<SettingsProvider>.value(value: settings),
           ChangeNotifierProvider<HomeSessionProvider>.value(value: session),
+          ChangeNotifierProvider<BookLibraryProvider>(
+            create: (_) => BookLibraryProvider(bookRepository),
+          ),
         ],
         child: MaterialApp(
           theme: palette.toThemeData(),
@@ -771,6 +780,43 @@ void main() {
       }
       expect(find.bySemanticsLabel(RegExp('^Restore Another')), findsOneWidget);
       handle.dispose();
+    });
+  });
+
+  group('InProgressPage books', () {
+    LibraryBook book(int id, String title, int daysAgo) => LibraryBook(
+      id: id,
+      source: 'openlibrary',
+      sourceId: 'OL${id}W',
+      title: title,
+      pageCount: 200,
+      status: BookStatus.reading,
+      currentPage: 50,
+      addedAt: _now,
+      updatedAt: _now.subtract(Duration(days: daysAgo)),
+    );
+
+    testWidgets('should list books with series and filter the paused ones', (
+      tester,
+    ) async {
+      addFour();
+      await pumpPage(
+        tester,
+        books: [book(7, 'Dune', 1), book(8, 'Ulysses', 45)],
+      );
+
+      expect(find.text('Dune'), findsOneWidget);
+      expect(find.text('Ulysses'), findsOneWidget);
+      expect(find.textContaining('p. 50 of 200'), findsNWidgets(2));
+
+      // Type chips (All, Series, Books) come first: scroll to « Paused ».
+      await tester.ensureVisible(find.text('Paused · 3'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paused · 3'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dune'), findsNothing);
+      expect(find.text('Ulysses'), findsOneWidget);
+      expect(rowIds(tester), [4, 2]);
     });
   });
 }

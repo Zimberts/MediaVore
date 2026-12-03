@@ -2280,6 +2280,44 @@
   "manualBookPagesLabel": "Number of pages",
   "manualBookIsbnLabel": "ISBN",
   "manualBookIsbnInvalid": "Invalid ISBN",
+  "homeUpdateBookPage": "Update the page of {title}",
+  "@homeUpdateBookPage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookListRead": "Read",
+  "bookListSortAuthor": "Author",
+  "libraryBookListRowLabel": "{name}, {count, plural, =0{no book} =1{1 book} other{{count} books}}",
+  "@libraryBookListRowLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyBookFinished": "Book finished",
+  "historyTimesRead": "{count, plural, =1{Read once} other{Read {count} times}}",
+  "@historyTimesRead": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyLastFinishedOn": "last finished on {date}",
+  "@historyLastFinishedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsCheckForUpdates": "Check for updates",
   "settingsCurrentVersion": "Current version: v{version}",
   "@settingsCurrentVersion": {

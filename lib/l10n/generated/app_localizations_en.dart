@@ -3219,6 +3219,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualBookIsbnInvalid => 'Invalid ISBN';
 
   @override
+  String homeUpdateBookPage(String title) {
+    return 'Update the page of $title';
+  }
+
+  @override
+  String get bookListRead => 'Read';
+
+  @override
+  String get bookListSortAuthor => 'Author';
+
+  @override
+  String libraryBookListRowLabel(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count books',
+      one: '1 book',
+      zero: 'no book',
+    );
+    return '$name, $_temp0';
+  }
+
+  @override
+  String get historyBookFinished => 'Book finished';
+
+  @override
+  String historyTimesRead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Read $count times',
+      one: 'Read once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String historyLastFinishedOn(String date) {
+    return 'last finished on $date';
+  }
+
+  @override
   String get settingsCheckForUpdates => 'Check for updates';
 
   @override

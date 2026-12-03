@@ -31,10 +31,19 @@ class ListsOverview extends StatefulWidget {
     required this.onOpenList,
     this.type,
     this.scannerBuilder,
+    this.showMediaLists = true,
+    this.books,
   });
 
   /// `null` shows every type.
   final MediaType? type;
+
+  /// Shows the film and series lists, « Nouvelle liste » and « Importer »
+  /// (off under the « Livres » filter).
+  final bool showMediaLists;
+
+  /// Block of the fixed book lists, under the other lists.
+  final Widget? books;
 
   final ValueChanged<String> onOpenList;
 
@@ -114,59 +123,74 @@ class _ListsOverviewState extends State<ListsOverview> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: [
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (var i = 0; i < names.length; i++) ...[
-                if (i > 0)
-                  Divider(height: 1, thickness: 1, color: colors.border),
-                _ListRow(
-                  key: ValueKey('library_list_${names[i]}'),
-                  name: listDisplayName(l10n, names[i]),
-                  entries: provider.getListEntriesOfType(names[i], widget.type),
-                  previews: _previews(provider, names[i]),
-                  onTap: () => widget.onOpenList(names[i]),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const Key('library_new_list'),
-                onPressed: () => showCreateListDialog(context),
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(
-                  l10n.listsNewList,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: OutlinedButton.icon(
-                key: const Key('library_import_list'),
-                onPressed: () => showImportListMenu(
-                  context,
-                  scannerBuilder: widget.scannerBuilder,
-                ),
-                icon: const Icon(Icons.download, size: 18),
-                label: Text(
-                  l10n.commonImport,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-          ],
-        ),
+        if (widget.showMediaLists)
+          ..._buildMediaLists(l10n, colors, provider, names),
+        if (widget.books != null) ...[
+          if (widget.showMediaLists) const SizedBox(height: 20),
+          widget.books!,
+        ],
       ],
     );
+  }
+
+  List<Widget> _buildMediaLists(
+    AppLocalizations l10n,
+    AppThemeExtension colors,
+    ListPreviewSource provider,
+    List<String> names,
+  ) {
+    return [
+      AppCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var i = 0; i < names.length; i++) ...[
+              if (i > 0) Divider(height: 1, thickness: 1, color: colors.border),
+              _ListRow(
+                key: ValueKey('library_list_${names[i]}'),
+                name: listDisplayName(l10n, names[i]),
+                entries: provider.getListEntriesOfType(names[i], widget.type),
+                previews: _previews(provider, names[i]),
+                onTap: () => widget.onOpenList(names[i]),
+              ),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const Key('library_new_list'),
+              onPressed: () => showCreateListDialog(context),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(
+                l10n.listsNewList,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: OutlinedButton.icon(
+              key: const Key('library_import_list'),
+              onPressed: () => showImportListMenu(
+                context,
+                scannerBuilder: widget.scannerBuilder,
+              ),
+              icon: const Icon(Icons.download, size: 18),
+              label: Text(
+                l10n.commonImport,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ];
   }
 }
 
