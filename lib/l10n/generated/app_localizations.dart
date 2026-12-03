@@ -4401,6 +4401,480 @@ abstract class AppLocalizations {
   /// **'This product uses the TMDB API but is not endorsed or certified by TMDB.'**
   String get settingsAboutTmdb;
 
+  /// No description provided for @listsMoveOrCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or copy to another list'**
+  String get listsMoveOrCopy;
+
+  /// No description provided for @listsMoveOrCopyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move or copy to…'**
+  String get listsMoveOrCopyTitle;
+
+  /// No description provided for @listsActionMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get listsActionMove;
+
+  /// No description provided for @listsActionCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get listsActionCopy;
+
+  /// No description provided for @listsMovedNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item moved to {list}} other{{count} items moved to {list}}}'**
+  String listsMovedNotification(int count, String list);
+
+  /// No description provided for @listsCopiedNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item copied to {list}} other{{count} items copied to {list}}}'**
+  String listsCopiedNotification(int count, String list);
+
+  /// No description provided for @manualMediaAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add manually'**
+  String get manualMediaAddTitle;
+
+  /// No description provided for @manualMediaEditTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit media'**
+  String get manualMediaEditTitle;
+
+  /// No description provided for @manualMediaNotFoundAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found? Add it'**
+  String get manualMediaNotFoundAdd;
+
+  /// No description provided for @manualMediaBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Added manually'**
+  String get manualMediaBadge;
+
+  /// No description provided for @manualMediaOpenLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get manualMediaOpenLink;
+
+  /// No description provided for @manualMediaEditAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get manualMediaEditAction;
+
+  /// No description provided for @manualMediaDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get manualMediaDeleteAction;
+
+  /// No description provided for @manualMediaDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete manual media?'**
+  String get manualMediaDeleteTitle;
+
+  /// No description provided for @manualMediaDeleteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{title}\" and all its history, lists, and likes? This cannot be undone.'**
+  String manualMediaDeleteMessage(String title);
+
+  /// No description provided for @manualMediaKindLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get manualMediaKindLabel;
+
+  /// No description provided for @manualMediaKindMovie.
+  ///
+  /// In en, this message translates to:
+  /// **'Film'**
+  String get manualMediaKindMovie;
+
+  /// No description provided for @manualMediaKindTv.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get manualMediaKindTv;
+
+  /// No description provided for @manualMediaKindVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get manualMediaKindVideo;
+
+  /// No description provided for @manualMediaKindVideoSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Video series'**
+  String get manualMediaKindVideoSeries;
+
+  /// No description provided for @manualMediaFillFromTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from…'**
+  String get manualMediaFillFromTitle;
+
+  /// No description provided for @manualMediaTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title *'**
+  String get manualMediaTitleLabel;
+
+  /// No description provided for @manualMediaTitleRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Title is required'**
+  String get manualMediaTitleRequired;
+
+  /// No description provided for @manualMediaOriginalTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Original title'**
+  String get manualMediaOriginalTitleLabel;
+
+  /// No description provided for @manualMediaOverviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get manualMediaOverviewLabel;
+
+  /// No description provided for @manualMediaReleaseDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Release date (YYYY or YYYY-MM-DD)'**
+  String get manualMediaReleaseDateLabel;
+
+  /// No description provided for @manualMediaRuntimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime (minutes)'**
+  String get manualMediaRuntimeLabel;
+
+  /// No description provided for @manualMediaEpisodeRuntimeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode runtime (minutes)'**
+  String get manualMediaEpisodeRuntimeLabel;
+
+  /// No description provided for @manualMediaInvalidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive number'**
+  String get manualMediaInvalidNumber;
+
+  /// No description provided for @manualMediaSeasonsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Seasons & episodes'**
+  String get manualMediaSeasonsSection;
+
+  /// No description provided for @manualMediaSeasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Season {number}'**
+  String manualMediaSeasonLabel(int number);
+
+  /// No description provided for @manualMediaEpisodesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes'**
+  String get manualMediaEpisodesLabel;
+
+  /// No description provided for @manualMediaAddSeason.
+  ///
+  /// In en, this message translates to:
+  /// **'Add season'**
+  String get manualMediaAddSeason;
+
+  /// No description provided for @manualMediaRemoveSeason.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove season'**
+  String get manualMediaRemoveSeason;
+
+  /// No description provided for @manualMediaPosterSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get manualMediaPosterSection;
+
+  /// No description provided for @manualMediaPickImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get manualMediaPickImage;
+
+  /// No description provided for @manualMediaPosterUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Image URL'**
+  String get manualMediaPosterUrlLabel;
+
+  /// No description provided for @manualMediaClearImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get manualMediaClearImage;
+
+  /// No description provided for @manualMediaGenresLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres (comma-separated)'**
+  String get manualMediaGenresLabel;
+
+  /// No description provided for @manualMediaCountriesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Origin countries (comma-separated, e.g. FR, US)'**
+  String get manualMediaCountriesLabel;
+
+  /// No description provided for @manualMediaSourceUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Source link (URL)'**
+  String get manualMediaSourceUrlLabel;
+
+  /// No description provided for @manualMediaSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get manualMediaSave;
+
+  /// No description provided for @manualMediaSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save this media. Try again.'**
+  String get manualMediaSaveError;
+
+  /// No description provided for @bookStatusToRead.
+  ///
+  /// In en, this message translates to:
+  /// **'To read'**
+  String get bookStatusToRead;
+
+  /// No description provided for @bookStatusReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get bookStatusReading;
+
+  /// No description provided for @bookStatusRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get bookStatusRead;
+
+  /// No description provided for @bookPageOf.
+  ///
+  /// In en, this message translates to:
+  /// **'p. {page} of {total}'**
+  String bookPageOf(int page, int total);
+
+  /// No description provided for @bookPageOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'p. {page}'**
+  String bookPageOnly(int page);
+
+  /// No description provided for @bookPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String bookPercent(int percent);
+
+  /// No description provided for @bookPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String bookPageCount(int count);
+
+  /// No description provided for @bookPageCountUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of pages unknown'**
+  String get bookPageCountUnknown;
+
+  /// No description provided for @bookCurrentPageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page'**
+  String get bookCurrentPageLabel;
+
+  /// No description provided for @bookPagesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {count} pages'**
+  String bookPagesBack(int count);
+
+  /// No description provided for @bookPagesForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward {count} pages'**
+  String bookPagesForward(int count);
+
+  /// No description provided for @bookReadOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Read · finished on {date}'**
+  String bookReadOnce(String date);
+
+  /// No description provided for @bookReadTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {count} times · last finished on {date}'**
+  String bookReadTimes(int count, String date);
+
+  /// No description provided for @bookReadAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Read again'**
+  String get bookReadAgain;
+
+  /// No description provided for @bookReadAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Read added'**
+  String get bookReadAdded;
+
+  /// No description provided for @bookFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Book finished'**
+  String get bookFinished;
+
+  /// No description provided for @bookPageUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {page}'**
+  String bookPageUpdated(int page);
+
+  /// No description provided for @bookStatusChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to « {status} »'**
+  String bookStatusChanged(String status);
+
+  /// No description provided for @bookAddToRead.
+  ///
+  /// In en, this message translates to:
+  /// **'To read'**
+  String get bookAddToRead;
+
+  /// No description provided for @bookAddOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More add options'**
+  String get bookAddOptions;
+
+  /// No description provided for @bookAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to « {status} »'**
+  String bookAdded(String status);
+
+  /// No description provided for @bookMoreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get bookMoreActions;
+
+  /// No description provided for @bookEditPageCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit number of pages'**
+  String get bookEditPageCount;
+
+  /// No description provided for @bookPageCountUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of pages updated'**
+  String get bookPageCountUpdated;
+
+  /// No description provided for @bookPageCountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number of pages above 0'**
+  String get bookPageCountInvalid;
+
+  /// No description provided for @bookDeleteLastRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the last read'**
+  String get bookDeleteLastRead;
+
+  /// No description provided for @bookDeleteReadMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The read finished on {date} will be deleted.'**
+  String bookDeleteReadMessage(String date);
+
+  /// No description provided for @bookReadDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Read deleted'**
+  String get bookReadDeleted;
+
+  /// No description provided for @bookRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from my books'**
+  String get bookRemove;
+
+  /// No description provided for @bookRemoveMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'« {title} », its progress and its reads will be deleted.'**
+  String bookRemoveMessage(String title);
+
+  /// No description provided for @bookRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'« {title} » removed'**
+  String bookRemoved(String title);
+
+  /// No description provided for @bookFinishedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished on'**
+  String get bookFinishedOn;
+
+  /// No description provided for @bookReadsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads'**
+  String get bookReadsSectionTitle;
+
+  /// No description provided for @bookReadOrdinal.
+  ///
+  /// In en, this message translates to:
+  /// **'{ordinal, select, 1{1st} 2{2nd} 3{3rd} other{{ordinal}th}} read'**
+  String bookReadOrdinal(String ordinal);
+
+  /// No description provided for @bookDeleteRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this read'**
+  String get bookDeleteRead;
+
+  /// No description provided for @bookReadDateUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Date updated'**
+  String get bookReadDateUpdated;
+
   /// No description provided for @settingsCheckForUpdates.
   ///
   /// In en, this message translates to:
@@ -4664,264 +5138,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replay the welcome and app tour'**
   String get settingsReviewOnboardingSubtitle;
-
-  /// No description provided for @listsMoveOrCopy.
-  ///
-  /// In en, this message translates to:
-  /// **'Move or copy to another list'**
-  String get listsMoveOrCopy;
-
-  /// No description provided for @listsMoveOrCopyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Move or copy to…'**
-  String get listsMoveOrCopyTitle;
-
-  /// No description provided for @listsActionMove.
-  ///
-  /// In en, this message translates to:
-  /// **'Move'**
-  String get listsActionMove;
-
-  /// No description provided for @listsActionCopy.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy'**
-  String get listsActionCopy;
-
-  /// No description provided for @listsMovedNotification.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 item moved to {list}} other{{count} items moved to {list}}}'**
-  String listsMovedNotification(int count, String list);
-
-  /// No description provided for @listsCopiedNotification.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 item copied to {list}} other{{count} items copied to {list}}}'**
-  String listsCopiedNotification(int count, String list);
-
-  /// No description provided for @manualMediaAddTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add manually'**
-  String get manualMediaAddTitle;
-
-  /// No description provided for @manualMediaEditTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit media'**
-  String get manualMediaEditTitle;
-
-  /// No description provided for @manualMediaNotFoundAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Not found? Add it'**
-  String get manualMediaNotFoundAdd;
-
-  /// No description provided for @manualMediaBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Added manually'**
-  String get manualMediaBadge;
-
-  /// No description provided for @manualMediaOpenLink.
-  ///
-  /// In en, this message translates to:
-  /// **'Open link'**
-  String get manualMediaOpenLink;
-
-  /// No description provided for @manualMediaEditAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get manualMediaEditAction;
-
-  /// No description provided for @manualMediaDeleteAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get manualMediaDeleteAction;
-
-  /// No description provided for @manualMediaDeleteTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete manual media?'**
-  String get manualMediaDeleteTitle;
-
-  /// No description provided for @manualMediaDeleteMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete \"{title}\" and all its history, lists, and likes? This cannot be undone.'**
-  String manualMediaDeleteMessage(String title);
-
-  /// No description provided for @manualMediaKindLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Type'**
-  String get manualMediaKindLabel;
-
-  /// No description provided for @manualMediaKindMovie.
-  ///
-  /// In en, this message translates to:
-  /// **'Film'**
-  String get manualMediaKindMovie;
-
-  /// No description provided for @manualMediaKindTv.
-  ///
-  /// In en, this message translates to:
-  /// **'Series'**
-  String get manualMediaKindTv;
-
-  /// No description provided for @manualMediaKindVideo.
-  ///
-  /// In en, this message translates to:
-  /// **'Video'**
-  String get manualMediaKindVideo;
-
-  /// No description provided for @manualMediaKindVideoSeries.
-  ///
-  /// In en, this message translates to:
-  /// **'Video series'**
-  String get manualMediaKindVideoSeries;
-
-  /// No description provided for @manualMediaFillFromTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Fill from…'**
-  String get manualMediaFillFromTitle;
-
-  /// No description provided for @manualMediaTitleLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Title *'**
-  String get manualMediaTitleLabel;
-
-  /// No description provided for @manualMediaTitleRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Title is required'**
-  String get manualMediaTitleRequired;
-
-  /// No description provided for @manualMediaOriginalTitleLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Original title'**
-  String get manualMediaOriginalTitleLabel;
-
-  /// No description provided for @manualMediaOverviewLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Overview'**
-  String get manualMediaOverviewLabel;
-
-  /// No description provided for @manualMediaReleaseDateLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Release date (YYYY or YYYY-MM-DD)'**
-  String get manualMediaReleaseDateLabel;
-
-  /// No description provided for @manualMediaRuntimeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Runtime (minutes)'**
-  String get manualMediaRuntimeLabel;
-
-  /// No description provided for @manualMediaEpisodeRuntimeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Episode runtime (minutes)'**
-  String get manualMediaEpisodeRuntimeLabel;
-
-  /// No description provided for @manualMediaInvalidNumber.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a positive number'**
-  String get manualMediaInvalidNumber;
-
-  /// No description provided for @manualMediaSeasonsSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Seasons & episodes'**
-  String get manualMediaSeasonsSection;
-
-  /// No description provided for @manualMediaSeasonLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Season {number}'**
-  String manualMediaSeasonLabel(int number);
-
-  /// No description provided for @manualMediaEpisodesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Episodes'**
-  String get manualMediaEpisodesLabel;
-
-  /// No description provided for @manualMediaAddSeason.
-  ///
-  /// In en, this message translates to:
-  /// **'Add season'**
-  String get manualMediaAddSeason;
-
-  /// No description provided for @manualMediaRemoveSeason.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove season'**
-  String get manualMediaRemoveSeason;
-
-  /// No description provided for @manualMediaPosterSection.
-  ///
-  /// In en, this message translates to:
-  /// **'Image'**
-  String get manualMediaPosterSection;
-
-  /// No description provided for @manualMediaPickImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose from gallery'**
-  String get manualMediaPickImage;
-
-  /// No description provided for @manualMediaPosterUrlLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Image URL'**
-  String get manualMediaPosterUrlLabel;
-
-  /// No description provided for @manualMediaClearImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove image'**
-  String get manualMediaClearImage;
-
-  /// No description provided for @manualMediaGenresLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Genres (comma-separated)'**
-  String get manualMediaGenresLabel;
-
-  /// No description provided for @manualMediaCountriesLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Origin countries (comma-separated, e.g. FR, US)'**
-  String get manualMediaCountriesLabel;
-
-  /// No description provided for @manualMediaSourceUrlLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Source link (URL)'**
-  String get manualMediaSourceUrlLabel;
-
-  /// No description provided for @manualMediaSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save'**
-  String get manualMediaSave;
-
-  /// No description provided for @manualMediaSaveError.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not save this media. Try again.'**
-  String get manualMediaSaveError;
 
   /// No description provided for @filtersExcludeGenres.
   ///

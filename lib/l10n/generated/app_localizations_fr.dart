@@ -2912,6 +2912,307 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce produit utilise l\'API TMDB mais n\'est ni approuvé ni certifié par TMDB.';
 
   @override
+  String get listsMoveOrCopy => 'Déplacer ou copier vers une autre liste';
+
+  @override
+  String get listsMoveOrCopyTitle => 'Déplacer ou copier vers…';
+
+  @override
+  String get listsActionMove => 'Déplacer';
+
+  @override
+  String get listsActionCopy => 'Copier';
+
+  @override
+  String listsMovedNotification(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count éléments déplacés vers $list',
+      one: '1 élément déplacé vers $list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String listsCopiedNotification(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count éléments copiés vers $list',
+      one: '1 élément copié vers $list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get manualMediaAddTitle => 'Ajouter à la main';
+
+  @override
+  String get manualMediaEditTitle => 'Modifier le média';
+
+  @override
+  String get manualMediaNotFoundAdd => 'Introuvable ? Ajoutez-le';
+
+  @override
+  String get manualMediaBadge => 'Ajouté à la main';
+
+  @override
+  String get manualMediaOpenLink => 'Ouvrir le lien';
+
+  @override
+  String get manualMediaEditAction => 'Modifier';
+
+  @override
+  String get manualMediaDeleteAction => 'Supprimer';
+
+  @override
+  String get manualMediaDeleteTitle => 'Supprimer ce média ?';
+
+  @override
+  String manualMediaDeleteMessage(String title) {
+    return 'Supprimer « $title » ainsi que tout son historique, ses listes et ses favoris ? Cette action est irréversible.';
+  }
+
+  @override
+  String get manualMediaKindLabel => 'Type';
+
+  @override
+  String get manualMediaKindMovie => 'Film';
+
+  @override
+  String get manualMediaKindTv => 'Série';
+
+  @override
+  String get manualMediaKindVideo => 'Vidéo';
+
+  @override
+  String get manualMediaKindVideoSeries => 'Série de vidéos';
+
+  @override
+  String get manualMediaFillFromTitle => 'Remplir depuis…';
+
+  @override
+  String get manualMediaTitleLabel => 'Titre *';
+
+  @override
+  String get manualMediaTitleRequired => 'Le titre est obligatoire';
+
+  @override
+  String get manualMediaOriginalTitleLabel => 'Titre original';
+
+  @override
+  String get manualMediaOverviewLabel => 'Synopsis';
+
+  @override
+  String get manualMediaReleaseDateLabel =>
+      'Date de sortie (AAAA ou AAAA-MM-JJ)';
+
+  @override
+  String get manualMediaRuntimeLabel => 'Durée (minutes)';
+
+  @override
+  String get manualMediaEpisodeRuntimeLabel => 'Durée par épisode (minutes)';
+
+  @override
+  String get manualMediaInvalidNumber => 'Saisissez un nombre positif';
+
+  @override
+  String get manualMediaSeasonsSection => 'Saisons et épisodes';
+
+  @override
+  String manualMediaSeasonLabel(int number) {
+    return 'Saison $number';
+  }
+
+  @override
+  String get manualMediaEpisodesLabel => 'Épisodes';
+
+  @override
+  String get manualMediaAddSeason => 'Ajouter une saison';
+
+  @override
+  String get manualMediaRemoveSeason => 'Supprimer la saison';
+
+  @override
+  String get manualMediaPosterSection => 'Image';
+
+  @override
+  String get manualMediaPickImage => 'Choisir dans la galerie';
+
+  @override
+  String get manualMediaPosterUrlLabel => 'URL de l\'image';
+
+  @override
+  String get manualMediaClearImage => 'Retirer l\'image';
+
+  @override
+  String get manualMediaGenresLabel => 'Genres (séparés par des virgules)';
+
+  @override
+  String get manualMediaCountriesLabel =>
+      'Pays d\'origine (séparés par des virgules, ex. FR, US)';
+
+  @override
+  String get manualMediaSourceUrlLabel => 'Lien d\'origine (URL)';
+
+  @override
+  String get manualMediaSave => 'Enregistrer';
+
+  @override
+  String get manualMediaSaveError =>
+      'Impossible d\'enregistrer ce média. Réessayez.';
+
+  @override
+  String get bookStatusToRead => 'À lire';
+
+  @override
+  String get bookStatusReading => 'En cours';
+
+  @override
+  String get bookStatusRead => 'Lu';
+
+  @override
+  String bookPageOf(int page, int total) {
+    return 'p. $page sur $total';
+  }
+
+  @override
+  String bookPageOnly(int page) {
+    return 'p. $page';
+  }
+
+  @override
+  String bookPercent(int percent) {
+    return '$percent %';
+  }
+
+  @override
+  String bookPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bookPageCountUnknown => 'Nombre de pages inconnu';
+
+  @override
+  String get bookCurrentPageLabel => 'Page actuelle';
+
+  @override
+  String bookPagesBack(int count) {
+    return 'Reculer de $count pages';
+  }
+
+  @override
+  String bookPagesForward(int count) {
+    return 'Avancer de $count pages';
+  }
+
+  @override
+  String bookReadOnce(String date) {
+    return 'Lu · terminé le $date';
+  }
+
+  @override
+  String bookReadTimes(int count, String date) {
+    return 'Lu $count fois · terminé le $date';
+  }
+
+  @override
+  String get bookReadAgain => 'Relu';
+
+  @override
+  String get bookReadAdded => 'Lecture ajoutée';
+
+  @override
+  String get bookFinished => 'Livre terminé';
+
+  @override
+  String bookPageUpdated(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String bookStatusChanged(String status) {
+    return 'Passé en « $status »';
+  }
+
+  @override
+  String get bookAddToRead => 'À lire';
+
+  @override
+  String get bookAddOptions => 'Autres choix d\'ajout';
+
+  @override
+  String bookAdded(String status) {
+    return 'Ajouté à « $status »';
+  }
+
+  @override
+  String get bookMoreActions => 'Plus d\'actions';
+
+  @override
+  String get bookEditPageCount => 'Modifier le nombre de pages';
+
+  @override
+  String get bookPageCountUpdated => 'Nombre de pages modifié';
+
+  @override
+  String get bookPageCountInvalid =>
+      'Saisissez un nombre de pages supérieur à 0';
+
+  @override
+  String get bookDeleteLastRead => 'Supprimer la dernière lecture';
+
+  @override
+  String bookDeleteReadMessage(String date) {
+    return 'La lecture terminée le $date sera supprimée.';
+  }
+
+  @override
+  String get bookReadDeleted => 'Lecture supprimée';
+
+  @override
+  String get bookRemove => 'Retirer de mes livres';
+
+  @override
+  String bookRemoveMessage(String title) {
+    return '« $title », sa progression et ses lectures seront supprimées.';
+  }
+
+  @override
+  String bookRemoved(String title) {
+    return '« $title » retiré';
+  }
+
+  @override
+  String get bookFinishedOn => 'Terminé le';
+
+  @override
+  String get bookReadsSectionTitle => 'Lectures';
+
+  @override
+  String bookReadOrdinal(String ordinal) {
+    String _temp0 = intl.Intl.selectLogic(ordinal, {
+      '1': '1re',
+      'other': '${ordinal}e',
+    });
+    return '$_temp0 lecture';
+  }
+
+  @override
+  String get bookDeleteRead => 'Supprimer cette lecture';
+
+  @override
+  String get bookReadDateUpdated => 'Date modifiée';
+
+  @override
   String get settingsCheckForUpdates => 'Rechercher une mise à jour';
 
   @override
@@ -3066,158 +3367,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsReviewOnboardingSubtitle =>
       'Revoir l\'écran de bienvenue et la visite guidée';
-
-  @override
-  String get listsMoveOrCopy => 'Déplacer ou copier vers une autre liste';
-
-  @override
-  String get listsMoveOrCopyTitle => 'Déplacer ou copier vers…';
-
-  @override
-  String get listsActionMove => 'Déplacer';
-
-  @override
-  String get listsActionCopy => 'Copier';
-
-  @override
-  String listsMovedNotification(int count, String list) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count éléments déplacés vers $list',
-      one: '1 élément déplacé vers $list',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String listsCopiedNotification(int count, String list) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count éléments copiés vers $list',
-      one: '1 élément copié vers $list',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get manualMediaAddTitle => 'Ajouter à la main';
-
-  @override
-  String get manualMediaEditTitle => 'Modifier le média';
-
-  @override
-  String get manualMediaNotFoundAdd => 'Introuvable ? Ajoutez-le';
-
-  @override
-  String get manualMediaBadge => 'Ajouté à la main';
-
-  @override
-  String get manualMediaOpenLink => 'Ouvrir le lien';
-
-  @override
-  String get manualMediaEditAction => 'Modifier';
-
-  @override
-  String get manualMediaDeleteAction => 'Supprimer';
-
-  @override
-  String get manualMediaDeleteTitle => 'Supprimer ce média ?';
-
-  @override
-  String manualMediaDeleteMessage(String title) {
-    return 'Supprimer « $title » ainsi que tout son historique, ses listes et ses favoris ? Cette action est irréversible.';
-  }
-
-  @override
-  String get manualMediaKindLabel => 'Type';
-
-  @override
-  String get manualMediaKindMovie => 'Film';
-
-  @override
-  String get manualMediaKindTv => 'Série';
-
-  @override
-  String get manualMediaKindVideo => 'Vidéo';
-
-  @override
-  String get manualMediaKindVideoSeries => 'Série de vidéos';
-
-  @override
-  String get manualMediaFillFromTitle => 'Remplir depuis…';
-
-  @override
-  String get manualMediaTitleLabel => 'Titre *';
-
-  @override
-  String get manualMediaTitleRequired => 'Le titre est obligatoire';
-
-  @override
-  String get manualMediaOriginalTitleLabel => 'Titre original';
-
-  @override
-  String get manualMediaOverviewLabel => 'Synopsis';
-
-  @override
-  String get manualMediaReleaseDateLabel =>
-      'Date de sortie (AAAA ou AAAA-MM-JJ)';
-
-  @override
-  String get manualMediaRuntimeLabel => 'Durée (minutes)';
-
-  @override
-  String get manualMediaEpisodeRuntimeLabel => 'Durée par épisode (minutes)';
-
-  @override
-  String get manualMediaInvalidNumber => 'Saisissez un nombre positif';
-
-  @override
-  String get manualMediaSeasonsSection => 'Saisons et épisodes';
-
-  @override
-  String manualMediaSeasonLabel(int number) {
-    return 'Saison $number';
-  }
-
-  @override
-  String get manualMediaEpisodesLabel => 'Épisodes';
-
-  @override
-  String get manualMediaAddSeason => 'Ajouter une saison';
-
-  @override
-  String get manualMediaRemoveSeason => 'Supprimer la saison';
-
-  @override
-  String get manualMediaPosterSection => 'Image';
-
-  @override
-  String get manualMediaPickImage => 'Choisir dans la galerie';
-
-  @override
-  String get manualMediaPosterUrlLabel => 'URL de l\'image';
-
-  @override
-  String get manualMediaClearImage => 'Retirer l\'image';
-
-  @override
-  String get manualMediaGenresLabel => 'Genres (séparés par des virgules)';
-
-  @override
-  String get manualMediaCountriesLabel =>
-      'Pays d\'origine (séparés par des virgules, ex. FR, US)';
-
-  @override
-  String get manualMediaSourceUrlLabel => 'Lien d\'origine (URL)';
-
-  @override
-  String get manualMediaSave => 'Enregistrer';
-
-  @override
-  String get manualMediaSaveError =>
-      'Impossible d\'enregistrer ce média. Réessayez.';
 
   @override
   String get filtersExcludeGenres => 'Exclure des genres';

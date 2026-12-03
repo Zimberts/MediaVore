@@ -108,8 +108,12 @@
   "dataCachingTitles": "Caching titles: {done} / {total}",
   "@dataCachingTitles": {
     "placeholders": {
-      "done": { "type": "int" },
-      "total": { "type": "int" }
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "dataWipeCache": "Wipe All Cache",
@@ -1728,14 +1732,41 @@
   "seenRewatchAction": "Rewatch",
   "seenRewatchActionWithDots": "Rewatch…",
   "seenSummaryOnce": "Seen once · on {date}",
-  "@seenSummaryOnce": {"placeholders": {"date": {"type": "String"}}},
+  "@seenSummaryOnce": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "seenSummaryMultiple": "Seen {count} times · last on {date}",
-  "@seenSummaryMultiple": {"placeholders": {"count": {"type": "int"}, "date": {"type": "String"}}},
+  "@seenSummaryMultiple": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "seenAddedMessage": "Marked as seen · {title}",
-  "@seenAddedMessage": {"placeholders": {"title": {"type": "String"}}},
+  "@seenAddedMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "seenFutureDateError": "Viewing date cannot be in the future",
   "seenOrdinal": "{ordinal, select, 1{1st} 2{2nd} 3{3rd} other{{ordinal}th}} viewing",
-  "@seenOrdinal": {"placeholders": {"ordinal": {"type": "String"}}},
+  "@seenOrdinal": {
+    "placeholders": {
+      "ordinal": {
+        "type": "String"
+      }
+    }
+  },
   "seenEditViewing": "Edit date",
   "seenVisionnagesSectionTitle": "Viewings",
   "settingsPreviousEpisodes": "Unseen previous episodes",
@@ -2009,6 +2040,230 @@
   "swiperResetConfirmMessage": "Titles you previously discarded will be able to appear again in swipe mode. Your earned achievements remain unlocked.",
   "swiperResetSuccessToast": "Swipe choices reset",
   "settingsAboutTmdb": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "listsMoveOrCopy": "Move or copy to another list",
+  "listsMoveOrCopyTitle": "Move or copy to…",
+  "listsActionMove": "Move",
+  "listsActionCopy": "Copy",
+  "listsMovedNotification": "{count, plural, =1{1 item moved to {list}} other{{count} items moved to {list}}}",
+  "@listsMovedNotification": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "listsCopiedNotification": "{count, plural, =1{1 item copied to {list}} other{{count} items copied to {list}}}",
+  "@listsCopiedNotification": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaAddTitle": "Add manually",
+  "manualMediaEditTitle": "Edit media",
+  "manualMediaNotFoundAdd": "Not found? Add it",
+  "manualMediaBadge": "Added manually",
+  "manualMediaOpenLink": "Open link",
+  "manualMediaEditAction": "Edit",
+  "manualMediaDeleteAction": "Delete",
+  "manualMediaDeleteTitle": "Delete manual media?",
+  "manualMediaDeleteMessage": "Delete \"{title}\" and all its history, lists, and likes? This cannot be undone.",
+  "@manualMediaDeleteMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaKindLabel": "Type",
+  "manualMediaKindMovie": "Film",
+  "manualMediaKindTv": "Series",
+  "manualMediaKindVideo": "Video",
+  "manualMediaKindVideoSeries": "Video series",
+  "manualMediaFillFromTitle": "Fill from…",
+  "manualMediaTitleLabel": "Title *",
+  "manualMediaTitleRequired": "Title is required",
+  "manualMediaOriginalTitleLabel": "Original title",
+  "manualMediaOverviewLabel": "Overview",
+  "manualMediaReleaseDateLabel": "Release date (YYYY or YYYY-MM-DD)",
+  "manualMediaRuntimeLabel": "Runtime (minutes)",
+  "manualMediaEpisodeRuntimeLabel": "Episode runtime (minutes)",
+  "manualMediaInvalidNumber": "Enter a positive number",
+  "manualMediaSeasonsSection": "Seasons & episodes",
+  "manualMediaSeasonLabel": "Season {number}",
+  "@manualMediaSeasonLabel": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodesLabel": "Episodes",
+  "manualMediaAddSeason": "Add season",
+  "manualMediaRemoveSeason": "Remove season",
+  "manualMediaPosterSection": "Image",
+  "manualMediaPickImage": "Choose from gallery",
+  "manualMediaPosterUrlLabel": "Image URL",
+  "manualMediaClearImage": "Remove image",
+  "manualMediaGenresLabel": "Genres (comma-separated)",
+  "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
+  "manualMediaSourceUrlLabel": "Source link (URL)",
+  "manualMediaSave": "Save",
+  "manualMediaSaveError": "Could not save this media. Try again.",
+  "bookStatusToRead": "To read",
+  "bookStatusReading": "Reading",
+  "bookStatusRead": "Read",
+  "bookPageOf": "p. {page} of {total}",
+  "@bookPageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPageOnly": "p. {page}",
+  "@bookPageOnly": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPercent": "{percent}%",
+  "@bookPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@bookPageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPageCountUnknown": "Number of pages unknown",
+  "bookCurrentPageLabel": "Current page",
+  "bookPagesBack": "Back {count} pages",
+  "@bookPagesBack": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPagesForward": "Forward {count} pages",
+  "@bookPagesForward": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookReadOnce": "Read · finished on {date}",
+  "@bookReadOnce": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadTimes": "Read {count} times · last finished on {date}",
+  "@bookReadTimes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadAgain": "Read again",
+  "bookReadAdded": "Read added",
+  "bookFinished": "Book finished",
+  "bookPageUpdated": "Page {page}",
+  "@bookPageUpdated": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookStatusChanged": "Moved to « {status} »",
+  "@bookStatusChanged": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "bookAddToRead": "To read",
+  "bookAddOptions": "More add options",
+  "bookAdded": "Added to « {status} »",
+  "@bookAdded": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "bookMoreActions": "More actions",
+  "bookEditPageCount": "Edit number of pages",
+  "bookPageCountUpdated": "Number of pages updated",
+  "bookPageCountInvalid": "Enter a number of pages above 0",
+  "bookDeleteLastRead": "Delete the last read",
+  "bookDeleteReadMessage": "The read finished on {date} will be deleted.",
+  "@bookDeleteReadMessage": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadDeleted": "Read deleted",
+  "bookRemove": "Remove from my books",
+  "bookRemoveMessage": "« {title} », its progress and its reads will be deleted.",
+  "@bookRemoveMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookRemoved": "« {title} » removed",
+  "@bookRemoved": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookFinishedOn": "Finished on",
+  "bookReadsSectionTitle": "Reads",
+  "bookReadOrdinal": "{ordinal, select, 1{1st} 2{2nd} 3{3rd} other{{ordinal}th}} read",
+  "@bookReadOrdinal": {
+    "placeholders": {
+      "ordinal": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDeleteRead": "Delete this read",
+  "bookReadDateUpdated": "Date updated",
   "settingsCheckForUpdates": "Check for updates",
   "settingsCurrentVersion": "Current version: v{version}",
   "@settingsCurrentVersion": {
@@ -2088,83 +2343,6 @@
   "onboardingImportSkip": "No thanks",
   "settingsReviewOnboarding": "Review introduction",
   "settingsReviewOnboardingSubtitle": "Replay the welcome and app tour",
-  "listsMoveOrCopy": "Move or copy to another list",
-  "listsMoveOrCopyTitle": "Move or copy to…",
-  "listsActionMove": "Move",
-  "listsActionCopy": "Copy",
-  "listsMovedNotification": "{count, plural, =1{1 item moved to {list}} other{{count} items moved to {list}}}",
-  "@listsMovedNotification": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "listsCopiedNotification": "{count, plural, =1{1 item copied to {list}} other{{count} items copied to {list}}}",
-  "@listsCopiedNotification": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "list": {
-        "type": "String"
-      }
-    }
-  },
-  "manualMediaAddTitle": "Add manually",
-  "manualMediaEditTitle": "Edit media",
-  "manualMediaNotFoundAdd": "Not found? Add it",
-  "manualMediaBadge": "Added manually",
-  "manualMediaOpenLink": "Open link",
-  "manualMediaEditAction": "Edit",
-  "manualMediaDeleteAction": "Delete",
-  "manualMediaDeleteTitle": "Delete manual media?",
-  "manualMediaDeleteMessage": "Delete \"{title}\" and all its history, lists, and likes? This cannot be undone.",
-  "@manualMediaDeleteMessage": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "manualMediaKindLabel": "Type",
-  "manualMediaKindMovie": "Film",
-  "manualMediaKindTv": "Series",
-  "manualMediaKindVideo": "Video",
-  "manualMediaKindVideoSeries": "Video series",
-  "manualMediaFillFromTitle": "Fill from…",
-  "manualMediaTitleLabel": "Title *",
-  "manualMediaTitleRequired": "Title is required",
-  "manualMediaOriginalTitleLabel": "Original title",
-  "manualMediaOverviewLabel": "Overview",
-  "manualMediaReleaseDateLabel": "Release date (YYYY or YYYY-MM-DD)",
-  "manualMediaRuntimeLabel": "Runtime (minutes)",
-  "manualMediaEpisodeRuntimeLabel": "Episode runtime (minutes)",
-  "manualMediaInvalidNumber": "Enter a positive number",
-  "manualMediaSeasonsSection": "Seasons & episodes",
-  "manualMediaSeasonLabel": "Season {number}",
-  "@manualMediaSeasonLabel": {
-    "placeholders": {
-      "number": {
-        "type": "int"
-      }
-    }
-  },
-  "manualMediaEpisodesLabel": "Episodes",
-  "manualMediaAddSeason": "Add season",
-  "manualMediaRemoveSeason": "Remove season",
-  "manualMediaPosterSection": "Image",
-  "manualMediaPickImage": "Choose from gallery",
-  "manualMediaPosterUrlLabel": "Image URL",
-  "manualMediaClearImage": "Remove image",
-  "manualMediaGenresLabel": "Genres (comma-separated)",
-  "manualMediaCountriesLabel": "Origin countries (comma-separated, e.g. FR, US)",
-  "manualMediaSourceUrlLabel": "Source link (URL)",
-  "manualMediaSave": "Save",
-  "manualMediaSaveError": "Could not save this media. Try again.",
   "filtersExcludeGenres": "Exclude genres",
   "filtersLanguageTitle": "Original language",
   "filtersLanguageAll": "All languages",

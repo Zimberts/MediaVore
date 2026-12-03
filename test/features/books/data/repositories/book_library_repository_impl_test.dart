@@ -305,8 +305,40 @@ void main() {
       expect(read.every((b) => b.readCount == 1), isTrue);
     });
 
+    test('should restore progress exactly without touching reads', () async {
+      final book = await repository.addBook(dune, status: BookStatus.read);
+      final at = DateTime(2020);
+
+      final restored = await repository.restoreProgress(
+        book.id,
+        status: BookStatus.reading,
+        currentPage: 9999,
+        updatedAt: at,
+      );
+
+      expect(restored.status, BookStatus.reading);
+      expect(restored.currentPage, 600);
+      expect(restored.updatedAt, at);
+      expect(restored.readCount, 1);
+    });
+
     // Isar change notifications arrive from a native thread: wait for the
     // expected emission instead of counting event-loop turns.
+    test('should watch one book by key, null while absent', () async {
+      final stream = repository
+          .watchBook(BookSources.openLibrary, 'OL893415W')
+          .asBroadcastStream();
+      expect(await stream.first, isNull);
+
+      final added = stream.firstWhere((b) => b != null);
+      final book = await repository.addBook(dune);
+      expect((await added.timeout(const Duration(seconds: 5)))!.title, 'Dune');
+
+      final removed = stream.firstWhere((b) => b == null);
+      await repository.removeBook(book.id);
+      expect(await removed.timeout(const Duration(seconds: 5)), isNull);
+    });
+
     test('should emit on book and read changes', () async {
       final stream = repository.watchBooks().asBroadcastStream();
       expect(await stream.first, isEmpty);

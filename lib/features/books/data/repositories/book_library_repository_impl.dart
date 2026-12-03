@@ -31,7 +31,7 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     BookStatus status = BookStatus.toRead,
   }) async {
     final isbn13 = Isbn.toIsbn13(book.isbn);
-    final (key, id) = _identify(book, isbn13, source, sourceId);
+    final (key, id) = _identify(book, source, sourceId);
     final bookId = await _isar.writeTxn(() async {
       final existing = await _isar.bookModels.getBySourceSourceId(key, id);
       if (existing != null) return existing.id;
@@ -78,7 +78,6 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
   /// Resolves the `(source, sourceId)` key of a book to add.
   static (String, String) _identify(
     Book book,
-    String? isbn13,
     String? source,
     String? sourceId,
   ) {
@@ -88,9 +87,8 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
     if (source != null && source != BookSources.openLibrary) {
       throw ArgumentError('A sourceId is required for source "$source".');
     }
-    final olKey = BookSources.normalizeOpenLibraryKey(book.openLibraryKey);
-    if (olKey != null) return (BookSources.openLibrary, olKey);
-    if (source == null && isbn13 != null) return (BookSources.isbn, isbn13);
+    final key = BookSources.keyOf(book);
+    if (key != null && (source == null || key.$1 == source)) return key;
     throw ArgumentError(
       'A book needs a sourceId, an Open Library key or an ISBN.',
     );
@@ -182,6 +180,36 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
   }
 
   @override
+  Stream<LibraryBook?> watchBook(String source, String sourceId) {
+    return watchBooks().map(
+      (books) => books
+          .where((b) => b.source == source && b.sourceId == sourceId)
+          .firstOrNull,
+    );
+  }
+
+  @override
+  Future<LibraryBook> restoreProgress(
+    int bookId, {
+    required BookStatus status,
+    required int currentPage,
+    required DateTime updatedAt,
+  }) async {
+    await _isar.writeTxn(() async {
+      final model = await _requireBook(bookId);
+      model
+        ..status = status
+        ..currentPage = BookProgressRules.clampPage(
+          currentPage,
+          model.pageCount,
+        )
+        ..updatedAt = updatedAt;
+      await _isar.bookModels.put(model);
+    });
+    return (await getBook(bookId))!;
+  }
+
+  @override
   Future<LibraryBook> setStatus(
     int bookId,
     BookStatus status, {
@@ -199,14 +227,18 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
   }
 
   @override
-  Future<LibraryBook> setCurrentPage(int bookId, int page) {
+  Future<LibraryBook> setCurrentPage(
+    int bookId,
+    int page, {
+    DateTime? finishedAt,
+  }) {
     return _mutate(bookId, (model) {
       final change = BookProgressRules.applyPage(
         status: model.status,
         pageCount: model.pageCount,
         requestedPage: page,
       );
-      return (change, null);
+      return (change, finishedAt);
     });
   }
 
