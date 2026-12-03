@@ -88,6 +88,7 @@ Future<bool> importBackupWithPreview(
           envelope.likes.length,
           envelope.notifications.length,
           envelope.lists.length,
+          envelope.books.length,
           warningsText,
         ),
       ),

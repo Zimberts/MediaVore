@@ -1,6 +1,9 @@
 import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
+import 'package:mediavore/features/books/data/models/book_model.dart';
+import 'package:mediavore/features/books/data/models/book_read_record.dart';
 import 'package:mediavore/features/media_details/data/models/liked_item.dart';
 import 'package:mediavore/features/media_details/data/models/manual_media_model.dart';
 import 'package:mediavore/features/media_details/data/models/media_list_item.dart';
@@ -949,6 +952,8 @@ class MediaListLocalDataSource {
     Map<String, List<MediaListItem>> lists = const {},
     List<QuickAddOptOutModel> optOuts = const [],
     List<ManualMediaModel> manualMedia = const [],
+    List<BookModel> books = const [],
+    List<BookReadRecord> bookReads = const [],
   }) async {
     await _isar.writeTxn(() async {
       if (manualMedia.isNotEmpty) {
@@ -975,6 +980,12 @@ class MediaListLocalDataSource {
       if (quickAdd.isNotEmpty || optOuts.isNotEmpty) {
         await _dropOptedOutQuickAddInTxn();
       }
+      await BookLocalDataSource.importInTxn(
+        _isar,
+        mode: mode,
+        books: books,
+        reads: bookReads,
+      );
     });
   }
 

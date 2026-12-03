@@ -839,12 +839,13 @@ abstract class AppLocalizations {
   /// No description provided for @dataImportPreviewMessage.
   ///
   /// In en, this message translates to:
-  /// **'This file contains:\nSeen: {seen}\nLikes: {likes}\nNotifications: {notifications}\nLists: {lists}\n{warnings}\nChoose how to apply the data to your current profile.'**
+  /// **'This file contains:\nSeen: {seen}\nLikes: {likes}\nNotifications: {notifications}\nLists: {lists}\nBooks: {books}\n{warnings}\nChoose how to apply the data to your current profile.'**
   String dataImportPreviewMessage(
     int seen,
     int likes,
     int notifications,
     int lists,
+    int books,
     String warnings,
   );
 

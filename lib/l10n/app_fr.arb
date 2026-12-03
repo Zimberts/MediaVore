@@ -124,7 +124,7 @@
   "dataInvalidFile": "Sélectionnez un fichier d'export .mdv ou .zip valide.",
   "dataImportPreviewTitle": "Aperçu de l'import",
   "dataImportSkippedRows": "{count} ligne(s) invalide(s) seront ignorée(s) :",
-  "dataImportPreviewMessage": "Ce fichier contient :\nVus : {seen}\nFavoris : {likes}\nNotifications : {notifications}\nListes : {lists}\n{warnings}\nChoisissez comment appliquer ces données à votre profil.",
+  "dataImportPreviewMessage": "Ce fichier contient :\nVus : {seen}\nFavoris : {likes}\nNotifications : {notifications}\nListes : {lists}\nLivres : {books}\n{warnings}\nChoisissez comment appliquer ces données à votre profil.",
   "dataImportedAppended": "Importé (ajouté)",
   "dataAppend": "Ajouter",
   "dataImportedMerged": "Importé (fusionné)",

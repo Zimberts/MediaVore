@@ -13,6 +13,7 @@ import 'package:mediavore/core/domain/entities/person_summary.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
+import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/manual_media_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
@@ -42,6 +43,7 @@ class MediaRepositoryImpl implements MediaRepository {
   final MediaListLocalDataSource localDataSource;
   final MediaCache cache;
   final ManualMediaLocalDataSource? manualMediaDataSource;
+  final BookLocalDataSource? bookDataSource;
 
   /// Gates the automatic warm-up started on creation. `null` = always run.
   final CacheWarmupPolicy? warmupPolicy;
@@ -74,6 +76,7 @@ class MediaRepositoryImpl implements MediaRepository {
     required this.localDataSource,
     required this.cache,
     this.manualMediaDataSource,
+    this.bookDataSource,
     this.warmupPolicy,
     this.localeService,
     this.credentialStore,
@@ -126,6 +129,7 @@ class MediaRepositoryImpl implements MediaRepository {
       localDataSource: localDataSource,
       details: _details,
       manualMediaDataSource: manualMediaDataSource,
+      bookDataSource: bookDataSource,
       localeService: localeService,
     );
     _lifecycle = RepositoryLifecycle(
