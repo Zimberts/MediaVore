@@ -1,0 +1,323 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:isar_community/isar.dart';
+import 'package:mediavore/features/books/data/models/book_model.dart';
+import 'package:mediavore/features/books/data/models/book_read_model.dart';
+import 'package:mediavore/features/books/data/repositories/book_library_repository_impl.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+
+void main() {
+  const dirPath = 'test/tmp_book_library_repository';
+  late Isar isar;
+  late BookLibraryRepositoryImpl repository;
+  late DateTime now;
+
+  const dune = Book(
+    openLibraryKey: '/works/OL893415W',
+    isbn: '9780441172719',
+    title: 'Dune',
+    authors: ['Frank Herbert'],
+    authorKeys: ['/authors/OL79034A'],
+    publishYear: 1965,
+    pageCount: 600,
+    subjects: ['Science fiction'],
+  );
+
+  setUpAll(() async {
+    await Isar.initializeIsarCore(download: true);
+  });
+
+  setUp(() async {
+    final dir = Directory(dirPath);
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    dir.createSync(recursive: true);
+    isar = await Isar.open([
+      BookModelSchema,
+      BookReadModelSchema,
+    ], directory: dirPath);
+    now = DateTime(2026, 12, 1, 20);
+    repository = BookLibraryRepositoryImpl(isar, clock: () => now);
+  });
+
+  tearDown(() async {
+    await isar.close(deleteFromDisk: true);
+    final dir = Directory(dirPath);
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  });
+
+  group('BookLibraryRepositoryImpl.addBook', () {
+    test(
+      'should store a remote book as to-read with normalized keys',
+      () async {
+        final book = await repository.addBook(dune);
+
+        expect(book.source, BookSources.openLibrary);
+        expect(book.sourceId, 'OL893415W');
+        expect(book.authorIds, ['OL79034A']);
+        expect(book.status, BookStatus.toRead);
+        expect(book.currentPage, 0);
+        expect(book.pageCount, 600);
+        expect(book.pageCountIsManual, isFalse);
+        expect(book.addedAt, now);
+        expect(book.reads, isEmpty);
+      },
+    );
+
+    test(
+      'should return the existing entry when the same work is added',
+      () async {
+        final first = await repository.addBook(dune);
+        await repository.setCurrentPage(first.id, 50);
+
+        final second = await repository.addBook(
+          dune.copyWith(title: 'Dune (édition FR)'),
+          status: BookStatus.read,
+        );
+
+        expect(second.id, first.id);
+        expect(second.title, 'Dune');
+        expect(second.currentPage, 50);
+        expect(await isar.bookModels.count(), 1);
+      },
+    );
+
+    test('should record a read when added directly as read', () async {
+      final book = await repository.addBook(dune, status: BookStatus.read);
+
+      expect(book.status, BookStatus.read);
+      expect(book.currentPage, 600);
+      expect(book.reads.single.finishedAt, now);
+    });
+
+    test('should key a book without work key by its ISBN-13', () async {
+      final book = await repository.addBook(
+        const Book(title: 'Dune', isbn: '0441172717'),
+      );
+      expect(book.source, BookSources.isbn);
+      expect(book.sourceId, '9780441172719');
+      expect(book.isbn13, '9780441172719');
+    });
+
+    test('should drop an invalid ISBN instead of storing it', () async {
+      final book = await repository.addBook(
+        dune.copyWith(isbn: '9780441172710'),
+      );
+      expect(book.isbn13, isNull);
+    });
+
+    test('should require a sourceId for a non Open Library source', () async {
+      expect(
+        () => repository.addBook(dune, source: BookSources.manual),
+        throwsArgumentError,
+      );
+    });
+
+    test('should throw when no source identifier is available', () async {
+      expect(
+        () => repository.addBook(const Book(title: 'No key')),
+        throwsArgumentError,
+      );
+    });
+
+    test('should accept an explicit manual source', () async {
+      final book = await repository.addBook(
+        const Book(title: 'Zine'),
+        source: BookSources.manual,
+        sourceId: 'local-1',
+      );
+      expect(book.source, BookSources.manual);
+      expect(book.pageCount, isNull);
+    });
+  });
+
+  group('BookLibraryRepositoryImpl transitions', () {
+    late LibraryBook book;
+
+    setUp(() async {
+      book = await repository.addBook(dune);
+    });
+
+    test('should move to reading when a page above 0 is set', () async {
+      now = now.add(const Duration(hours: 1));
+      final updated = await repository.setCurrentPage(book.id, 120);
+
+      expect(updated.status, BookStatus.reading);
+      expect(updated.currentPage, 120);
+      expect(updated.updatedAt, now);
+    });
+
+    test('should finish and record a read at the last page', () async {
+      final updated = await repository.setCurrentPage(book.id, 9999);
+
+      expect(updated.status, BookStatus.read);
+      expect(updated.currentPage, 600);
+      expect(updated.reads, hasLength(1));
+    });
+
+    test('should keep past reads when going back to to-read', () async {
+      await repository.setStatus(book.id, BookStatus.read);
+      final updated = await repository.setStatus(book.id, BookStatus.toRead);
+
+      expect(updated.status, BookStatus.toRead);
+      expect(updated.currentPage, 0);
+      expect(updated.reads, hasLength(1));
+    });
+
+    test(
+      'should open a re-read and keep reads when read goes to reading',
+      () async {
+        await repository.setStatus(book.id, BookStatus.read);
+        final reread = await repository.setStatus(book.id, BookStatus.reading);
+        expect(reread.status, BookStatus.reading);
+        expect(reread.currentPage, 0);
+        expect(reread.reads, hasLength(1));
+
+        final finished = await repository.setCurrentPage(book.id, 600);
+        expect(finished.readCount, 2);
+      },
+    );
+
+    test('should use the given finish date when marked read', () async {
+      final date = DateTime(2025, 3, 4);
+      final updated = await repository.setStatus(
+        book.id,
+        BookStatus.read,
+        finishedAt: date,
+      );
+      expect(updated.lastFinishedAt, date);
+    });
+
+    test('should not touch updatedAt when nothing changes', () async {
+      now = now.add(const Duration(days: 3));
+      final updated = await repository.setCurrentPage(book.id, 0);
+      expect(updated.updatedAt, book.updatedAt);
+    });
+
+    test('should add a read for each re-read', () async {
+      await repository.addRead(book.id, finishedAt: DateTime(2020));
+      final updated = await repository.addRead(book.id);
+
+      expect(updated.status, BookStatus.read);
+      expect(updated.readCount, 2);
+      expect(updated.reads.first.finishedAt, DateTime(2020));
+      expect(updated.lastFinishedAt, now);
+    });
+
+    test(
+      'should clamp the current page when the page count is lowered',
+      () async {
+        await repository.setCurrentPage(book.id, 500);
+        final updated = await repository.setPageCount(book.id, 412);
+
+        expect(updated.pageCount, 412);
+        expect(updated.pageCountIsManual, isTrue);
+        expect(updated.currentPage, 412);
+        expect(updated.status, BookStatus.reading);
+      },
+    );
+
+    test('should reject a non-positive page count', () async {
+      expect(() => repository.setPageCount(book.id, 0), throwsArgumentError);
+    });
+
+    test('should throw when the book does not exist', () async {
+      expect(() => repository.setCurrentPage(999, 1), throwsStateError);
+    });
+  });
+
+  group('BookLibraryRepositoryImpl reads', () {
+    test('should update the finish date of a read', () async {
+      final book = await repository.addBook(dune, status: BookStatus.read);
+      final date = DateTime(2024, 6, 2);
+
+      final updated = await repository.updateRead(book.reads.single.id, date);
+
+      expect(updated.reads.single.finishedAt, date);
+    });
+
+    test('should go back to reading when the last read is deleted', () async {
+      final book = await repository.addBook(dune, status: BookStatus.read);
+
+      final updated = await repository.deleteRead(book.reads.single.id);
+
+      expect(updated.reads, isEmpty);
+      expect(updated.status, BookStatus.reading);
+    });
+
+    test('should stay read when other reads remain', () async {
+      await repository.addBook(dune, status: BookStatus.read);
+      final book = await repository.addRead(
+        (await repository.findBySource(
+          BookSources.openLibrary,
+          'OL893415W',
+        ))!.id,
+      );
+
+      final updated = await repository.deleteRead(book.reads.last.id);
+
+      expect(updated.readCount, 1);
+      expect(updated.status, BookStatus.read);
+    });
+
+    test('should delete the reads of a removed book', () async {
+      final book = await repository.addBook(dune, status: BookStatus.read);
+      await repository.removeBook(book.id);
+
+      expect(await repository.getBook(book.id), isNull);
+      expect(await isar.bookReadModels.count(), 0);
+    });
+  });
+
+  group('BookLibraryRepositoryImpl queries', () {
+    test('should filter by status, most recently updated first', () async {
+      final a = await repository.addBook(dune);
+      now = now.add(const Duration(minutes: 1));
+      final b = await repository.addBook(
+        const Book(openLibraryKey: '/works/OL1W', title: 'Other'),
+      );
+      now = now.add(const Duration(minutes: 1));
+      await repository.setCurrentPage(a.id, 10);
+
+      final toRead = await repository.getBooks(status: BookStatus.toRead);
+      final all = await repository.getBooks();
+
+      expect(toRead.map((e) => e.id), [b.id]);
+      expect(all.map((e) => e.id), [a.id, b.id]);
+    });
+
+    test('should attach reads to books filtered by status', () async {
+      await repository.addBook(dune, status: BookStatus.read);
+      await repository.addBook(
+        const Book(openLibraryKey: '/works/OL1W', title: 'Other'),
+        status: BookStatus.read,
+      );
+      await repository.addBook(
+        const Book(openLibraryKey: '/works/OL2W', title: 'Unread'),
+      );
+
+      final read = await repository.getBooks(status: BookStatus.read);
+
+      expect(read, hasLength(2));
+      expect(read.every((b) => b.readCount == 1), isTrue);
+    });
+
+    // Isar change notifications arrive from a native thread: wait for the
+    // expected emission instead of counting event-loop turns.
+    test('should emit on book and read changes', () async {
+      final stream = repository.watchBooks().asBroadcastStream();
+      expect(await stream.first, isEmpty);
+
+      final withRead = stream.firstWhere(
+        (books) => books.length == 1 && books.single.readCount == 1,
+      );
+      final book = await repository.addBook(dune);
+      await repository.addRead(book.id);
+
+      await withRead.timeout(const Duration(seconds: 5));
+    });
+  });
+}
