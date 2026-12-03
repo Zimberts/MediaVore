@@ -233,6 +233,7 @@ void main() {
 
         // A new session (back to Explore then Swipe) reloads the deck from
         // the decision journal: no decided title is proposed again.
+        await waitForAchievementBanners(tester);
         await tester.tap(
           find.descendant(of: _modeSwitch, matching: find.byIcon(Icons.search)),
         );

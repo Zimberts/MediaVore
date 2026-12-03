@@ -448,6 +448,21 @@ Future<void> pumpUntilSettled(
   }
 }
 
+/// Waits until no achievement banner covers the top of the screen: a
+/// banner stays 4 s, and unlocks are evaluated on real I/O, so it can show
+/// up after [pumpUntilSettled] returned.
+Future<void> waitForAchievementBanners(WidgetTester tester) async {
+  final banner = find.byWidgetPredicate(
+    (w) =>
+        w.key is ValueKey<String> &&
+        (w.key! as ValueKey<String>).value.startsWith('achievement_banner'),
+  );
+  for (var i = 0; i < 10 && banner.evaluate().isNotEmpty; i++) {
+    await tester.pump(const Duration(seconds: 1));
+    await pumpUntilSettled(tester);
+  }
+}
+
 /// Selects [tab] in the tab bar.
 Future<void> goToTab(WidgetTester tester, AppTab tab) async {
   await tester.tap(find.byKey(ValueKey(tab)));

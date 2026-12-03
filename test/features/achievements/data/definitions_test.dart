@@ -122,7 +122,7 @@ void main() {
             );
           }
         }
-        expect(seen.length, 57);
+        expect(seen.length, 59);
       },
     );
 
@@ -181,6 +181,8 @@ void main() {
         'distinct_languages',
         'swipe_decisions',
         'together_choices',
+        'books_read',
+        'pages_read',
       };
       for (final def in defs) {
         final params = Map<String, dynamic>.from(def['params'] as Map);

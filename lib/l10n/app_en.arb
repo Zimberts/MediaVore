@@ -2318,6 +2318,33 @@
       }
     }
   },
+  "readingBooksRead": "Books read",
+  "readingPages": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@readingPages": {
+    "description": "Pages read: subtitle of the « Moi » books tile and average in Statistics › Reading.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "statsReading": "Reading",
+  "statsReadingReads": "Books read, re-reads included",
+  "statsReadingFinished": "Titles finished",
+  "statsReadingFinishedValue": "{read} of {total}",
+  "@statsReadingFinishedValue": {
+    "placeholders": {
+      "read": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "statsReadingPages": "Pages read",
+  "statsReadingAverage": "Average per book read",
   "settingsCheckForUpdates": "Check for updates",
   "settingsCurrentVersion": "Current version: v{version}",
   "@settingsCurrentVersion": {

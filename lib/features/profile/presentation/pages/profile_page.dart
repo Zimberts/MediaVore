@@ -6,6 +6,8 @@ import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/domain/services/reading_stats.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_stats_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/settings/presentation/pages/data_cache_settings_page.dart';
@@ -88,6 +90,9 @@ class ProfilePage extends StatelessWidget {
       (sum, item) => sum + (item.runtime ?? 0),
     );
     final totalHours = totalMinutes ~/ 60;
+    final reading = ReadingStats.of(
+      context.watch<BookLibraryProvider?>()?.books ?? const [],
+    );
 
     // Achievements preview
     final allAchievements = achievementProvider.achievements;
@@ -107,7 +112,7 @@ class ProfilePage extends StatelessWidget {
           _ProfileHeader(activeDaysText: l10n.profileActiveDays(activeDays)),
           const SizedBox(height: 20),
 
-          // En chiffres: Two colored tiles (Books hidden until #298)
+          // En chiffres: colored tiles, Books only when the library has some.
           Row(
             children: [
               Expanded(
@@ -130,6 +135,19 @@ class ProfilePage extends StatelessWidget {
                   subtitle: l10n.profileScreenTime(totalHours),
                 ),
               ),
+              if (!reading.isEmpty) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _MetricTile(
+                    key: const Key('profile_metric_books'),
+                    icon: Icons.menu_book_outlined,
+                    color: colors.book,
+                    value: '${reading.reads}',
+                    label: l10n.readingBooksRead,
+                    subtitle: l10n.readingPages(reading.pagesRead),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12),

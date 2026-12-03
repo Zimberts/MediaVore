@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_stats_page.dart';
 import 'package:mediavore/features/profile/presentation/pages/profile_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -17,6 +19,7 @@ import 'package:mediavore/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../helpers/library_books.dart';
 import '../../../../helpers/mocks.dart';
 
 void main() {
@@ -325,9 +328,12 @@ void main() {
     Widget createWidgetUnderTest({
       required SettingsProvider settingsProvider,
       Locale locale = const Locale('fr'),
+      BookLibraryProvider? books,
     }) {
       return MultiProvider(
         providers: [
+          if (books != null)
+            ChangeNotifierProvider<BookLibraryProvider>.value(value: books),
           ChangeNotifierProvider<SearchProvider>.value(value: searchProvider),
           ChangeNotifierProvider<SettingsProvider>.value(
             value: settingsProvider,
@@ -365,6 +371,67 @@ void main() {
       expect(find.text('Films vus'), findsOneWidget);
       expect(find.text('Épisodes et écran'), findsOneWidget);
       expect(find.text('5 h d\'écran'), findsOneWidget);
+    });
+
+    group('books tile', () {
+      testWidgets('should show reads, re-reads included, and pages', (
+        tester,
+      ) async {
+        final settings = SettingsProvider(
+          mockSharedPreferences,
+          FakeTmdbCredentialStore('abc12345'),
+        );
+        final books = bookLibraryProviderOf([
+          testLibraryBook(1, pages: 1200, reads: 2),
+          testLibraryBook(2, pages: 300, reads: 1),
+          testLibraryBook(3),
+        ]);
+
+        await tester.pumpWidget(
+          createWidgetUnderTest(settingsProvider: settings, books: books),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        final tile = find.byKey(const Key('profile_metric_books'));
+        expect(tile, findsOneWidget);
+        expect(
+          find.descendant(of: tile, matching: find.text('3')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: tile, matching: find.text('Livres lus')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: tile,
+            matching: find.text(
+              '${NumberFormat.decimalPattern('fr').format(2700)} pages',
+            ),
+          ),
+          findsOneWidget,
+        );
+        books.dispose();
+      });
+
+      testWidgets('should be hidden when the library has no book', (
+        tester,
+      ) async {
+        final settings = SettingsProvider(
+          mockSharedPreferences,
+          FakeTmdbCredentialStore('abc12345'),
+        );
+        final books = bookLibraryProviderOf(const []);
+
+        await tester.pumpWidget(
+          createWidgetUnderTest(settingsProvider: settings, books: books),
+        );
+        await tester.pump();
+
+        expect(find.byKey(const Key('profile_metric_books')), findsNothing);
+        books.dispose();
+      });
     });
 
     testWidgets('displays active days in subtitle', (tester) async {

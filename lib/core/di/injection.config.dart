@@ -86,16 +86,6 @@ Future<_i174.GetIt> init(
   gh.lazySingleton<_i216.DefinitionsLoader>(
     () => _i719.AssetDefinitionsLoader(),
   );
-  gh.lazySingleton<_i282.AchievementRepository>(
-    () => _i445.AchievementRepositoryImpl(
-      gh<_i214.Isar>(),
-      gh<_i801.MediaListLocalDataSource>(),
-      definitionsLoader: gh<_i216.DefinitionsLoader>(),
-      mediaSource: gh<_i248.AchievementMediaSource>(),
-      exportLog: gh<_i1038.ExportLog>(),
-      prefs: gh<_i460.SharedPreferences>(),
-    ),
-  );
   await gh.singletonAsync<_i1033.TmdbCredentialStore>(
     () => registerModule.tmdbCredentialStore(
       gh<_i558.FlutterSecureStorage>(),
@@ -118,9 +108,6 @@ Future<_i174.GetIt> init(
   );
   gh.lazySingleton<_i109.BookLibraryRepository>(
     () => _i748.BookLibraryRepositoryImpl(gh<_i214.Isar>()),
-  );
-  gh.lazySingleton<_i393.AchievementProvider>(
-    () => _i393.AchievementProvider(gh<_i282.AchievementRepository>()),
   );
   gh.lazySingleton<_i674.BookRepository>(
     () => _i661.BookRepositoryImpl(
@@ -145,12 +132,26 @@ Future<_i174.GetIt> init(
       gh<_i460.SharedPreferences>(),
     ),
   );
+  gh.lazySingleton<_i282.AchievementRepository>(
+    () => _i445.AchievementRepositoryImpl(
+      gh<_i214.Isar>(),
+      gh<_i801.MediaListLocalDataSource>(),
+      definitionsLoader: gh<_i216.DefinitionsLoader>(),
+      mediaSource: gh<_i248.AchievementMediaSource>(),
+      exportLog: gh<_i1038.ExportLog>(),
+      prefs: gh<_i460.SharedPreferences>(),
+      bookSource: gh<_i120.BookLocalDataSource>(),
+    ),
+  );
   gh.lazySingleton<_i763.MediaRemoteDataSource>(
     () => _i763.MediaRemoteDataSource(
       dio: gh<_i361.Dio>(),
       credentials: gh<_i1033.TmdbCredentialStore>(),
       locale: gh<_i903.LocaleService>(),
     ),
+  );
+  gh.lazySingleton<_i393.AchievementProvider>(
+    () => _i393.AchievementProvider(gh<_i282.AchievementRepository>()),
   );
   gh.lazySingleton<_i386.MediaRepository>(
     () => _i922.MediaRepositoryImpl(

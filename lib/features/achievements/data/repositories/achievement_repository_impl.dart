@@ -13,6 +13,8 @@ import 'package:mediavore/features/achievements/data/datasources/export_log.dart
 import 'package:mediavore/features/achievements/data/models/achievement_model.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/domain/repositories/achievement_repository.dart';
+import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
+import 'package:mediavore/features/books/domain/services/reading_stats.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/models/media_list_item.dart';
 import 'package:mediavore/features/media_details/data/models/seen_item_model.dart';
@@ -35,6 +37,10 @@ class AchievementRepositoryImpl implements AchievementRepository {
   /// SharedPreferences store for usage counters like `together_choices`.
   final SharedPreferences? prefs;
 
+  /// Finished reads for `books_read` and `pages_read`; without it they stay
+  /// at 0.
+  final BookLocalDataSource? bookSource;
+
   AchievementRepositoryImpl(
     this._isar,
     this._localDataSource, {
@@ -42,6 +48,7 @@ class AchievementRepositoryImpl implements AchievementRepository {
     this.mediaSource,
     this.exportLog,
     this.prefs,
+    this.bookSource,
   });
 
   /// Types that depend on cached TMDB data or on the current watchlist rather
@@ -174,6 +181,7 @@ class AchievementRepositoryImpl implements AchievementRepository {
       _isar.seenItemModels.watchLazy(),
       _isar.mediaListItems.watchLazy(), // watchlist_clear
       _isar.swipeDecisionModels.watchLazy(), // swipe_decisions
+      ?bookSource?.watchChanges(), // books_read, pages_read
     ]).asyncMap((_) => getAchievements());
   }
 
@@ -357,6 +365,17 @@ class AchievementRepositoryImpl implements AchievementRepository {
         ], target);
       case 'backup_export':
         return _datesMilestone(usage.exportDays, target);
+      case 'books_read':
+        return _datesMilestone([
+          for (final r in usage.finishedReads) r.finishedAt,
+        ], target);
+      case 'pages_read':
+        final pages = totalPages(usage.finishedReads);
+        return _ProgressData(
+          (pages / target).clamp(0.0, 1.0),
+          '$pages/$target',
+          milestoneReachedAt: pagesMilestoneDate(usage.finishedReads, target),
+        );
       case 'list_items':
         final count = usage.listTitles;
         if (count == null) break;
@@ -890,11 +909,20 @@ class AchievementRepositoryImpl implements AchievementRepository {
         debugPrint('Achievements: together choices unavailable: $e');
       }
     }
+    var finishedReads = const <FinishedRead>[];
+    if (types.contains('books_read') || types.contains('pages_read')) {
+      try {
+        finishedReads = await bookSource?.getFinishedReads() ?? const [];
+      } catch (e) {
+        debugPrint('Achievements: book reads unavailable: $e');
+      }
+    }
     return _UsageData(
       exportDays,
       listTitles,
       swipeDates: swipeDates,
       togetherChoices: togetherChoices,
+      finishedReads: finishedReads,
     );
   }
 
@@ -1065,11 +1093,15 @@ class _UsageData {
   /// Total together choices counter; null when unread.
   final int? togetherChoices;
 
+  /// Finished book reads, re-reads included.
+  final List<FinishedRead> finishedReads;
+
   const _UsageData(
     this.exportDays,
     this.listTitles, {
     this.swipeDates,
     this.togetherChoices,
+    this.finishedReads = const [],
   });
 }
 

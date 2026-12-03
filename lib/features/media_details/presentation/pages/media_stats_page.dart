@@ -3,6 +3,9 @@ import 'package:intl/intl.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/utils/genres.dart';
+import 'package:mediavore/features/books/domain/services/reading_stats.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
+import 'package:mediavore/features/books/presentation/widgets/reading_stats_section.dart';
 import 'package:mediavore/features/media_details/domain/services/stats_calculator.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_activity_chart.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_card.dart';
@@ -105,11 +108,26 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<SearchProvider>();
     final allSeenItems = provider.seenItems;
+    final reading = ReadingStats.of(
+      context.watch<BookLibraryProvider?>()?.books ?? const [],
+    );
+    final readingCard = reading.isEmpty
+        ? null
+        : StatCard(
+            key: const Key('stats_reading'),
+            title: context.l10n.statsReading,
+            child: ReadingStatsSection(stats: reading),
+          );
 
     if (allSeenItems.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(context.l10n.statsTitle)),
-        body: Center(child: Text(context.l10n.statsEmpty)),
+        body: readingCard == null
+            ? Center(child: Text(context.l10n.statsEmpty))
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [readingCard],
+              ),
       );
     }
 
@@ -419,6 +437,8 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
               child: SeriesProgressionSection(series: seriesProgression),
             ),
           ],
+
+          if (readingCard != null) ...[const SizedBox(height: 12), readingCard],
 
           const SizedBox(height: 12),
 

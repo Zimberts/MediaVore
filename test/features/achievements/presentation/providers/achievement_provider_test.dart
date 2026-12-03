@@ -63,6 +63,23 @@ void main() {
       verify(() => mockRepository.getAchievements()).called(greaterThan(0));
     });
 
+    test('should ignore an evaluation that ends after dispose', () async {
+      final pending = Completer<List<Achievement>>();
+      when(
+        () => mockRepository.getAchievements(),
+      ).thenAnswer((_) => pending.future);
+      final disposed = AchievementProvider(
+        mockRepository,
+        batchWindow: batchWindow,
+      )..dispose();
+
+      pending.complete([unlocked('a1')]);
+      await pumpEventQueue();
+
+      expect(disposed.achievements, isEmpty);
+      verifyNever(() => mockRepository.unlockAchievement(any(), any()));
+    });
+
     test(
       'should auto-unlock achievements that meet criteria but are not persisted',
       () async {

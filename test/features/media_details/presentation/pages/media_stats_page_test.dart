@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_stats_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_activity_chart.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_decade_section.dart';
@@ -15,6 +16,7 @@ import 'package:mediavore/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../helpers/library_books.dart';
 import '../../../../helpers/mocks.dart';
 
 void main() {
@@ -82,9 +84,16 @@ void main() {
       });
     });
 
-    Widget createWidgetUnderTest({Locale locale = const Locale('fr')}) {
-      return ChangeNotifierProvider<SearchProvider>.value(
-        value: searchProvider,
+    Widget createWidgetUnderTest({
+      Locale locale = const Locale('fr'),
+      BookLibraryProvider? books,
+    }) {
+      return MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SearchProvider>.value(value: searchProvider),
+          if (books != null)
+            ChangeNotifierProvider<BookLibraryProvider>.value(value: books),
+        ],
         child: MaterialApp(
           locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -110,6 +119,82 @@ void main() {
         find.text('Pas encore de données. À vos écrans !'),
         findsOneWidget,
       );
+    });
+
+    group('reading section', () {
+      testWidgets('should replace the empty message when books exist', (
+        tester,
+      ) async {
+        when(() => mockRepository.getSeenItems()).thenAnswer((_) async => []);
+        searchProvider = SearchProvider(mockRepository);
+        await searchProvider.loadAllSeenStatus();
+        final books = bookLibraryProviderOf([
+          testLibraryBook(1, pages: 300, reads: 1),
+        ]);
+
+        await tester.pumpWidget(createWidgetUnderTest(books: books));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('stats_reading')), findsOneWidget);
+        expect(find.text('Lecture'), findsOneWidget);
+        expect(
+          find.text('Pas encore de données. À vos écrans !'),
+          findsNothing,
+        );
+        books.dispose();
+      });
+
+      testWidgets('should follow the media sections when titles were seen', (
+        tester,
+      ) async {
+        when(() => mockRepository.getSeenItems()).thenAnswer(
+          (_) async => [
+            SeenItem(
+              tmdbId: 101,
+              type: MediaType.movie,
+              title: 'Inception',
+              runtime: 148,
+              seenDate: DateTime.now(),
+            ),
+          ],
+        );
+        searchProvider = SearchProvider(mockRepository);
+        await searchProvider.loadAllSeenStatus();
+        final books = bookLibraryProviderOf([
+          testLibraryBook(1, pages: 300, reads: 1),
+        ]);
+
+        await tester.pumpWidget(createWidgetUnderTest(books: books));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('stats_reading')),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        expect(find.byKey(const Key('stats_reading')), findsOneWidget);
+        books.dispose();
+      });
+
+      testWidgets('should be hidden when the library has no book', (
+        tester,
+      ) async {
+        when(() => mockRepository.getSeenItems()).thenAnswer((_) async => []);
+        searchProvider = SearchProvider(mockRepository);
+        await searchProvider.loadAllSeenStatus();
+        final books = bookLibraryProviderOf(const []);
+
+        await tester.pumpWidget(createWidgetUnderTest(books: books));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('stats_reading')), findsNothing);
+        expect(
+          find.text('Pas encore de données. À vos écrans !'),
+          findsOneWidget,
+        );
+        books.dispose();
+      });
     });
 
     testWidgets(
