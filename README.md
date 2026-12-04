@@ -114,7 +114,6 @@ On first launch, the onboarding screen guides you to [TMDB API Settings](https:/
 
 ```sh
 flutter doctor
-touch .env                                              # required asset, not committed
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter test
