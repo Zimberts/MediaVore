@@ -166,6 +166,25 @@ Future<void> _pumpUntil(WidgetTester tester, bool Function() condition) async {
   }
 }
 
+/// Same as [_pumpUntil] for a condition only the database can answer: a write
+/// just happened and the page has nothing left to show until it lands. Reading
+/// once right after a settled app raced the Isar write on CI.
+Future<List<SeenItem>> _pumpUntilPersisted(
+  WidgetTester tester,
+  TestApp app,
+  bool Function(List<SeenItem> viewings) condition,
+) async {
+  var viewings = await _persisted(tester, app);
+  for (var i = 0; i < 300 && !condition(viewings); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    viewings = await _persisted(tester, app);
+  }
+  return viewings;
+}
+
 /// Gives [steps] slices of real time to pending Isar work, pumping between
 /// them, when nothing on screen tells that it is over.
 Future<void> _drainIo(WidgetTester tester, {int steps = 20}) async {
@@ -328,7 +347,11 @@ void registerMovieSeenJourney() {
           expect(_unlocked(tester, 'rewatch_movie_2'), isFalse);
           await pumpUntilSettled(tester);
 
-          var persisted = await _persisted(tester, app);
+          var persisted = await _pumpUntilPersisted(
+            tester,
+            app,
+            (viewings) => viewings.length == 1,
+          );
           expect(persisted, hasLength(1));
           final date = persisted.single.seenDate;
           expect((date.year, date.month, date.day), (2025, 3, 4));
@@ -349,7 +372,11 @@ void registerMovieSeenJourney() {
           await tester.tap(find.byType(ElevatedButton));
           await pumpUntilSettled(tester);
 
-          persisted = await _persisted(tester, app);
+          persisted = await _pumpUntilPersisted(
+            tester,
+            app,
+            (viewings) => viewings.length == 2,
+          );
           expect(persisted, hasLength(2));
           expect(
             find.descendant(of: section, matching: find.byType(ListTile)),
