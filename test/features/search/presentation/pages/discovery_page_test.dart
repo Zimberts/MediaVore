@@ -246,7 +246,7 @@ void main() {
 
         // The field is there from the start: no icon to tap, no other page.
         expect(find.byType(TextField), findsOneWidget);
-        expect(find.text('Films, series'), findsOneWidget);
+        expect(find.text('Films, series, books'), findsOneWidget);
 
         await tester.enterText(find.byType(TextField), 'dune');
         await tester.pump(const Duration(milliseconds: 300));
@@ -436,7 +436,7 @@ void main() {
       expect(find.text('Découvrir'), findsOneWidget);
       expect(find.text('Explorer'), findsOneWidget);
       expect(find.text('Swiper'), findsOneWidget);
-      expect(find.text('Films, séries'), findsOneWidget);
+      expect(find.text('Films, séries, livres'), findsOneWidget);
       expect(find.text('Tout'), findsOneWidget);
       expect(find.text('Séries'), findsOneWidget);
       expect(find.text('Tendances de la semaine'), findsOneWidget);

@@ -13,6 +13,14 @@ import 'package:mediavore/core/widgets/filter_chip_row.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
 import 'package:mediavore/core/widgets/section_header.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/domain/services/book_search_rules.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/pages/manual_book_form_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_search_provider.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_poster.dart';
 import 'package:mediavore/features/discovery/presentation/pages/swiper_page.dart';
 import 'package:mediavore/features/discovery/presentation/providers/discovery_provider.dart';
 import 'package:mediavore/features/discovery/presentation/widgets/because_you_row.dart';
@@ -147,12 +155,29 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     if (mounted) _refreshDiscovery();
   }
 
-  void _refreshDiscovery([String? query]) {
+  /// Book search, when the app provides it (absent in some widget tests).
+  BookSearchProvider? _bookSearch({bool listen = false}) =>
+      Provider.of<BookSearchProvider?>(context, listen: listen);
+
+  /// The « Livres » chip is selected (a Films or Series type wins over it).
+  bool _isBooksOnly(SearchProvider provider) =>
+      context.read<DiscoveryProvider>().booksOnly &&
+      provider.filterType == null;
+
+  void _refreshDiscovery([String? query, bool force = false]) {
     final provider = context.read<SearchProvider>();
     final q = query ?? _controller.text;
-    provider.searchMedia(q);
-    if (q.isEmpty) {
-      provider.loadBecauseYouRecommendations(forceRefresh: true);
+    final booksOnly = _isBooksOnly(provider);
+    if (!booksOnly) {
+      provider.searchMedia(q);
+      if (q.isEmpty) {
+        provider.loadBecauseYouRecommendations(forceRefresh: true);
+      }
+    }
+    final books = _bookSearch();
+    if (books != null &&
+        (booksOnly || BookSearchRules.allowsBooks(provider.filters))) {
+      unawaited(books.search(q, force: force));
     }
   }
 
@@ -165,10 +190,15 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
 
   void _openFilterDialog() async {
     final provider = context.read<SearchProvider>();
+    final discovery = context.read<DiscoveryProvider>();
     await SearchFilterSheet.show(
       context,
       initialFilters: provider.filters,
       onApply: (newFilters) {
+        // A Films or Series type picked in the sheet ends « Livres ».
+        if (newFilters.type != null) {
+          discovery.setBooksOnly(false);
+        }
         provider.setFilters(filters: newFilters);
         _refreshDiscovery();
       },
@@ -177,8 +207,21 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
 
   void _selectType(MediaType? type) {
     final provider = context.read<SearchProvider>();
-    if (provider.filterType == type) return;
+    final discovery = context.read<DiscoveryProvider>();
+    if (provider.filterType == type && !discovery.booksOnly) return;
+    discovery.setBooksOnly(false);
     provider.setFilters(filters: provider.filters.copyWith(type: () => type));
+    _refreshDiscovery();
+  }
+
+  void _selectBooks() {
+    final provider = context.read<SearchProvider>();
+    final discovery = context.read<DiscoveryProvider>();
+    if (_isBooksOnly(provider)) return;
+    discovery.setBooksOnly(true);
+    if (provider.filterType != null) {
+      provider.setFilters(filters: provider.filters.copyWith(type: () => null));
+    }
     _refreshDiscovery();
   }
 
@@ -189,6 +232,9 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   }
 
   Future<void> _openManualAdd([String? initialTitle]) async {
+    if (_isBooksOnly(context.read<SearchProvider>())) {
+      return _openManualBookAdd(initialTitle);
+    }
     final created = await Navigator.of(context).push<ManualMedia>(
       MaterialPageRoute<ManualMedia>(
         builder: (context) => ManualMediaFormPage(initialTitle: initialTitle),
@@ -196,6 +242,17 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     );
     if (created != null && mounted) {
       await MediaDetailPage.show(context, created.toMediaItem());
+    }
+  }
+
+  Future<void> _openManualBookAdd([String? initialTitle]) async {
+    final created = await Navigator.of(context).push<LibraryBook>(
+      MaterialPageRoute<LibraryBook>(
+        builder: (context) => ManualBookFormPage(initialTitle: initialTitle),
+      ),
+    );
+    if (created != null && mounted) {
+      await BookDetailPage.showLibraryBook(context, created);
     }
   }
 
@@ -287,9 +344,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                 _refreshDiscovery(value);
               },
               decoration: InputDecoration(
-                hintText: kDiscoverShowBooks
-                    ? l10n.discoverSearchHintWithBooks
-                    : l10n.discoverSearchHint,
+                hintText: l10n.discoverSearchHintWithBooks,
                 prefixIcon: const Icon(Icons.search, size: 20),
                 suffixIcon: ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _controller,
@@ -364,12 +419,17 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     );
   }
 
-  Widget _buildTypeChips(AppLocalizations l10n, MediaType? selected) {
+  Widget _buildTypeChips(
+    AppLocalizations l10n,
+    MediaType? selected, {
+    required bool booksOnly,
+    required bool booksAvailable,
+  }) {
     return FilterChipRow(
       chips: [
         AppFilterChip(
           label: l10n.discoverTypeAll,
-          selected: selected == null,
+          selected: selected == null && !booksOnly,
           onTap: () => _selectType(null),
         ),
         AppFilterChip(
@@ -382,23 +442,218 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
           selected: selected == MediaType.tv,
           onTap: () => _selectType(MediaType.tv),
         ),
-        // Books: hidden until their search exists (kDiscoverShowBooks).
-        if (kDiscoverShowBooks)
-          AppFilterChip(label: l10n.discoverTypeBooks, onTap: null),
+        if (booksAvailable)
+          AppFilterChip(
+            label: l10n.discoverTypeBooks,
+            selected: booksOnly,
+            onTap: _selectBooks,
+          ),
       ],
     );
   }
 
-  String _resultsTitle(AppLocalizations l10n, SearchProvider provider) {
+  String _resultsTitle(
+    AppLocalizations l10n,
+    SearchProvider provider,
+    int bookCount,
+  ) {
     if (provider.isTrending) return l10n.discoverTrendingWeek;
     // The total is only known once the last page is loaded.
     return provider.hasMore && provider.items.isNotEmpty
         ? l10n.discoverResults
-        : l10n.discoverResultsCount(provider.items.length);
+        : l10n.discoverResultsCount(provider.items.length + bookCount);
   }
 
-  List<Widget> _buildResults(AppLocalizations l10n, SearchProvider provider) {
+  /// Books to mix into the « Tout » results: none for trends or while the
+  /// book search answers another query than TMDB's.
+  List<Book> _mixedBooks(SearchProvider provider, BookSearchProvider? books) {
+    final query = provider.currentQuery.trim();
+    if (books == null ||
+        provider.isTrending ||
+        query.isEmpty ||
+        books.query != query) {
+      return const [];
+    }
+    return books.visible(provider.filters);
+  }
+
+  Widget _buildBookCard(
+    AppLocalizations l10n,
+    Book book,
+    BookSearchProvider books,
+  ) {
+    final key = BookSources.keyOf(book);
+    return MediaPosterCard(
+      key: ValueKey('discovery_book_${key?.$1}:${key?.$2}'),
+      data: bookPosterData(l10n, book, status: books.statusOf(book)),
+      onTap: () => BookDetailPage.showRemoteBook(context, book),
+    );
+  }
+
+  Widget _buildGrid({
+    required int childCount,
+    required NullableIndexedWidgetBuilder builder,
+  }) {
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 24),
+      sliver: SliverLayoutBuilder(
+        builder: (context, constraints) => SliverGrid(
+          gridDelegate: MediaPosterCard.gridDelegate(
+            context: context,
+            width: constraints.crossAxisExtent,
+            crossAxisCount: DiscoveryPage.columns,
+          ),
+          delegate: SliverChildBuilderDelegate(builder, childCount: childCount),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(String title) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(_gutter, 8, _gutter, 0),
+    sliver: SliverToBoxAdapter(
+      child: SectionHeader(
+        key: const Key('discovery_results_title'),
+        title: title,
+      ),
+    ),
+  );
+
+  /// Discreet line telling that the book source could not be reached.
+  Widget _buildBooksUnavailable(AppLocalizations l10n) => SliverPadding(
+    padding: const EdgeInsets.fromLTRB(_gutter, 0, _gutter, 4),
+    sliver: SliverToBoxAdapter(
+      child: Text(
+        l10n.discoverBooksUnavailable,
+        key: const Key('discovery_books_unavailable'),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: context.appColors.text2),
+      ),
+    ),
+  );
+
+  /// Message with optional actions, in place of the grid.
+  Widget _buildNotice(String text, {List<Widget> actions = const []}) {
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: _gutter),
+      sliver: SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              text,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: context.appColors.text2),
+            ),
+            for (final action in actions) ...[
+              const SizedBox(height: 12),
+              action,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _manualAddButton(AppLocalizations l10n, String query) =>
+      FilledButton.tonalIcon(
+        key: const Key('discovery_empty_add_manual'),
+        icon: const Icon(Icons.add),
+        label: Text(l10n.manualMediaNotFoundAdd),
+        onPressed: () => _openManualAdd(query.isNotEmpty ? query : null),
+      );
+
+  Widget _clearFiltersButton(AppLocalizations l10n, SearchProvider provider) =>
+      OutlinedButton(
+        key: const Key('discovery_clear_filters'),
+        onPressed: () {
+          provider.clearFilters();
+          _refreshDiscovery();
+        },
+        child: Text(l10n.discoveryClearFilters),
+      );
+
+  /// Results of the « Livres » chip.
+  List<Widget> _buildBookResults(
+    AppLocalizations l10n,
+    SearchProvider provider,
+    BookSearchProvider books,
+  ) {
+    final query = books.query;
+    if (query.isEmpty) {
+      return [
+        _buildHeader(l10n.discoverTypeBooks),
+        _buildNotice(
+          l10n.discoverBooksHint,
+          actions: [_manualAddButton(l10n, '')],
+        ),
+      ];
+    }
+    if (books.isLoading) {
+      return const [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+    if (books.failed) {
+      return [
+        _buildHeader(l10n.discoverTypeBooks),
+        _buildNotice(
+          l10n.discoverBooksUnavailable,
+          actions: [
+            FilledButton.icon(
+              key: const Key('discovery_books_retry'),
+              icon: const Icon(Icons.refresh),
+              label: Text(l10n.commonRetry),
+              onPressed: () => unawaited(books.search(query, force: true)),
+            ),
+          ],
+        ),
+      ];
+    }
+    if (!BookSearchRules.allowsBooks(provider.filters)) {
+      return [
+        _buildHeader(l10n.discoverTypeBooks),
+        _buildNotice(
+          l10n.discoverBooksFiltersExcluded,
+          actions: [_clearFiltersButton(l10n, provider)],
+        ),
+      ];
+    }
+    final visible = books.visible(provider.filters);
+    if (visible.isEmpty) {
+      return [
+        _buildHeader(l10n.discoverResultsCount(0)),
+        _buildNotice(
+          l10n.discoverNoResultsFor(query),
+          actions: [
+            if (provider.hasActiveFilters) _clearFiltersButton(l10n, provider),
+            _manualAddButton(l10n, query),
+          ],
+        ),
+      ];
+    }
+    return [
+      _buildHeader(l10n.discoverResultsCount(visible.length)),
+      _buildGrid(
+        childCount: visible.length,
+        builder: (context, index) =>
+            _buildBookCard(l10n, visible[index], books),
+      ),
+    ];
+  }
+
+  List<Widget> _buildResults(
+    AppLocalizations l10n,
+    SearchProvider provider,
+    BookSearchProvider? bookSearch,
+  ) {
     final items = provider.items;
+    final books = _mixedBooks(provider, bookSearch);
 
     if (provider.isLoading && items.isEmpty) {
       return const [
@@ -409,6 +664,8 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
       ];
     }
 
+    // A TMDB failure (missing key, offline…) keeps its own state; only the
+    // book source failing is shown as a discreet line.
     if (items.isEmpty && provider.errorType != null) {
       return [
         SliverFillRemaining(
@@ -440,101 +697,68 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
           )
         : null;
 
-    final header = SliverPadding(
-      padding: const EdgeInsets.fromLTRB(_gutter, 8, _gutter, 0),
-      sliver: SliverToBoxAdapter(
-        child: SectionHeader(
-          key: const Key('discovery_results_title'),
-          title: _resultsTitle(l10n, provider),
-        ),
-      ),
-    );
+    final header = _buildHeader(_resultsTitle(l10n, provider, books.length));
+    final query = provider.currentQuery.trim();
+    final booksUnavailable =
+        bookSearch != null &&
+        bookSearch.failed &&
+        !provider.isTrending &&
+        query.isNotEmpty &&
+        bookSearch.query == query &&
+        BookSearchRules.allowsBooks(provider.filters);
 
-    if (items.isEmpty) {
-      final query = provider.currentQuery;
+    if (items.isEmpty && books.isEmpty) {
       return [
         if (peopleSliver != null) peopleSliver,
         if (becauseYouSliver != null) becauseYouSliver,
         header,
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: _gutter),
-          sliver: SliverToBoxAdapter(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  query.isEmpty
-                      ? l10n.discoverNoResults
-                      : l10n.discoverNoResultsFor(query),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: context.appColors.text2,
-                  ),
-                ),
-                if (provider.hasActiveFilters) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    key: const Key('discovery_clear_filters'),
-                    onPressed: () {
-                      provider.clearFilters();
-                      _refreshDiscovery();
-                    },
-                    child: Text(l10n.discoveryClearFilters),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                FilledButton.tonalIcon(
-                  key: const Key('discovery_empty_add_manual'),
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.manualMediaNotFoundAdd),
-                  onPressed: () =>
-                      _openManualAdd(query.isNotEmpty ? query : null),
-                ),
-              ],
-            ),
-          ),
+        if (booksUnavailable) _buildBooksUnavailable(l10n),
+        _buildNotice(
+          query.isEmpty
+              ? l10n.discoverNoResults
+              : l10n.discoverNoResultsFor(query),
+          actions: [
+            if (provider.hasActiveFilters) _clearFiltersButton(l10n, provider),
+            _manualAddButton(l10n, query),
+          ],
         ),
       ];
     }
 
-    final hasFooter = provider.isLoading || provider.errorType != null;
+    // Relevance scores of TMDB and the book source are not comparable: the
+    // two lists alternate.
+    final entries = BookSearchRules.interleave<Object>(items, books);
+    final hasFooter =
+        items.isNotEmpty && (provider.isLoading || provider.errorType != null);
 
     return [
       if (peopleSliver != null) peopleSliver,
       if (becauseYouSliver != null) becauseYouSliver,
       header,
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(_gutter, 4, _gutter, 24),
-        sliver: SliverLayoutBuilder(
-          builder: (context, constraints) => SliverGrid(
-            gridDelegate: MediaPosterCard.gridDelegate(
-              context: context,
-              width: constraints.crossAxisExtent,
-              crossAxisCount: DiscoveryPage.columns,
-            ),
-            delegate: SliverChildBuilderDelegate(
-              childCount: items.length + (hasFooter ? 1 : 0),
-              (context, index) {
-                if (index == items.length) return _buildListFooter(provider);
+      if (booksUnavailable) _buildBooksUnavailable(l10n),
+      _buildGrid(
+        childCount: entries.length + (hasFooter ? 1 : 0),
+        builder: (context, index) {
+          if (index == entries.length) return _buildListFooter(provider);
 
-                final item = items[index];
-                return MediaPosterCard(
-                  data: mediaItemPosterData(
-                    context,
-                    item,
-                    seenCount: provider.getSeenCount(item),
-                    liked: provider.isLiked(item),
-                  ),
-                  onTap: () => MediaDetailPage.show(context, item),
-                  action: WatchlistIconButton(
-                    item: item,
-                    iconSize: 18,
-                    onImage: true,
-                  ),
-                );
-              },
+          final entry = entries[index];
+          if (entry is Book) return _buildBookCard(l10n, entry, bookSearch!);
+          final item = entry as MediaItem;
+          return MediaPosterCard(
+            data: mediaItemPosterData(
+              context,
+              item,
+              seenCount: provider.getSeenCount(item),
+              liked: provider.isLiked(item),
             ),
-          ),
-        ),
+            onTap: () => MediaDetailPage.show(context, item),
+            action: WatchlistIconButton(
+              item: item,
+              iconSize: 18,
+              onImage: true,
+            ),
+          );
+        },
       ),
     ];
   }
@@ -595,6 +819,11 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
     }
 
     final provider = context.watch<SearchProvider>();
+    final bookSearch = _bookSearch(listen: true);
+    final booksOnly =
+        bookSearch != null &&
+        context.watch<DiscoveryProvider>().booksOnly &&
+        provider.filterType == null;
 
     return PrimaryScrollController(
       controller: _scrollController,
@@ -605,7 +834,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
           child: Stack(
             children: [
               RefreshIndicator(
-                onRefresh: () async => _refreshDiscovery(),
+                onRefresh: () async => _refreshDiscovery(null, true),
                 child: CustomScrollView(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -634,7 +863,12 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                           const SizedBox(height: 8),
                           _buildSearchRow(l10n),
                           const SizedBox(height: 4),
-                          _buildTypeChips(l10n, provider.filterType),
+                          _buildTypeChips(
+                            l10n,
+                            provider.filterType,
+                            booksOnly: booksOnly,
+                            booksAvailable: bookSearch != null,
+                          ),
                           if (provider.filters.hasActiveFilters) ...[
                             const SizedBox(height: 8),
                             ActiveFilterChips(
@@ -653,7 +887,9 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                         ],
                       ),
                     ),
-                    ..._buildResults(l10n, provider),
+                    ...(booksOnly
+                        ? _buildBookResults(l10n, provider, bookSearch)
+                        : _buildResults(l10n, provider, bookSearch)),
                   ],
                 ),
               ),

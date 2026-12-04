@@ -2607,12 +2607,6 @@ abstract class AppLocalizations {
   /// **'Swipe'**
   String get discoverModeSwipe;
 
-  /// No description provided for @discoverSearchHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Films, series'**
-  String get discoverSearchHint;
-
   /// No description provided for @discoverSearchHintWithBooks.
   ///
   /// In en, this message translates to:
@@ -4874,6 +4868,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Date updated'**
   String get bookReadDateUpdated;
+
+  /// Page count in the caption of a book cover: « 1965 · 600 p. ».
+  ///
+  /// In en, this message translates to:
+  /// **'{count} p.'**
+  String bookPagesShort(int count);
+
+  /// No description provided for @discoverBooksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search a title, an author or an ISBN.'**
+  String get discoverBooksHint;
+
+  /// No description provided for @discoverBooksUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Books unavailable for now.'**
+  String get discoverBooksUnavailable;
+
+  /// No description provided for @discoverBooksFiltersExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating, duration and genre filters do not apply to books.'**
+  String get discoverBooksFiltersExcluded;
+
+  /// No description provided for @manualBookAddTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a book'**
+  String get manualBookAddTitle;
+
+  /// No description provided for @manualBookAuthorsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Authors (comma separated)'**
+  String get manualBookAuthorsLabel;
+
+  /// No description provided for @manualBookPagesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of pages'**
+  String get manualBookPagesLabel;
+
+  /// No description provided for @manualBookIsbnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'ISBN'**
+  String get manualBookIsbnLabel;
+
+  /// No description provided for @manualBookIsbnInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid ISBN'**
+  String get manualBookIsbnInvalid;
 
   /// No description provided for @settingsCheckForUpdates.
   ///

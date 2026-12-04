@@ -1035,7 +1035,6 @@
   "homeConnectTmdbAction": "Connect to TMDB",
   "discoverModeExplore": "Explore",
   "discoverModeSwipe": "Swipe",
-  "discoverSearchHint": "Films, series",
   "discoverSearchHintWithBooks": "Films, series, books",
   "discoverSearchLabel": "Search",
   "discoverSearchClear": "Clear the search",
@@ -2264,6 +2263,23 @@
   },
   "bookDeleteRead": "Delete this read",
   "bookReadDateUpdated": "Date updated",
+  "bookPagesShort": "{count} p.",
+  "@bookPagesShort": {
+    "description": "Page count in the caption of a book cover: « 1965 · 600 p. ».",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "discoverBooksHint": "Search a title, an author or an ISBN.",
+  "discoverBooksUnavailable": "Books unavailable for now.",
+  "discoverBooksFiltersExcluded": "Rating, duration and genre filters do not apply to books.",
+  "manualBookAddTitle": "Add a book",
+  "manualBookAuthorsLabel": "Authors (comma separated)",
+  "manualBookPagesLabel": "Number of pages",
+  "manualBookIsbnLabel": "ISBN",
+  "manualBookIsbnInvalid": "Invalid ISBN",
   "settingsCheckForUpdates": "Check for updates",
   "settingsCurrentVersion": "Current version: v{version}",
   "@settingsCurrentVersion": {

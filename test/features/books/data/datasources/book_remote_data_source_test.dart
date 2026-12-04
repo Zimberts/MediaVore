@@ -425,6 +425,109 @@ void main() {
       },
     );
 
+    test('should ask for the edition in the app language and use its title, '
+        'cover and ISBN while keeping the work key', () async {
+      when(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/search.json',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async => okResponse({
+          'docs': [
+            {
+              'key': '/works/OL1W',
+              'title': 'The Stranger',
+              'cover_i': 1,
+              'editions': {
+                'numFound': 2,
+                'docs': [
+                  {
+                    'key': '/books/OL2M',
+                    'title': "L'Étranger",
+                    'language': ['fre'],
+                    'cover_i': 2,
+                    'isbn': ['9782070360024'],
+                  },
+                ],
+              },
+            },
+            {
+              // Edition in another language: the work is kept as is.
+              'key': '/works/OL3W',
+              'title': 'Dune',
+              'cover_i': 3,
+              'editions': {
+                'docs': [
+                  {
+                    'title': 'Dune (ed. en)',
+                    'language': ['eng'],
+                  },
+                ],
+              },
+            },
+            {
+              // Malformed editions are ignored.
+              'key': '/works/OL4W',
+              'title': 'Malformed',
+              'editions': 'oops',
+            },
+          ],
+        }),
+      );
+
+      final results = await dataSource.searchBooks('etranger', language: 'fr');
+
+      final captured =
+          verify(
+                () => mockDio.get<dynamic>(
+                  'https://openlibrary.org/search.json',
+                  queryParameters: captureAny(named: 'queryParameters'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(captured['lang'], 'fr');
+      expect(captured['fields'] as String, contains('editions.language'));
+
+      expect(results, hasLength(3));
+      expect(results[0].title, "L'Étranger");
+      expect(results[0].openLibraryKey, '/works/OL1W');
+      expect(
+        results[0].coverUrl,
+        'https://covers.openlibrary.org/b/id/2-L.jpg',
+      );
+      expect(results[0].isbn, '9782070360024');
+      expect(results[0].language, 'fre');
+      expect(results[1].title, 'Dune');
+      expect(
+        results[1].coverUrl,
+        'https://covers.openlibrary.org/b/id/3-L.jpg',
+      );
+      expect(results[2].title, 'Malformed');
+    });
+
+    test('should not send lang for an unknown app language', () async {
+      when(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/search.json',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer((_) async => okResponse({'docs': <Object>[]}));
+
+      await dataSource.searchBooks('Dune', language: 'xx');
+
+      final captured =
+          verify(
+                () => mockDio.get<dynamic>(
+                  'https://openlibrary.org/search.json',
+                  queryParameters: captureAny(named: 'queryParameters'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(captured.containsKey('lang'), isFalse);
+      expect(BookRemoteDataSource.marcLanguage('FR'), 'fre');
+    });
+
     test('should throw NetworkException when search fails offline', () async {
       when(
         () => mockDio.get<dynamic>(

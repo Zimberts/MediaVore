@@ -4,6 +4,104 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 const Map<String, String> embeddedTextFixtures = {
+  'openlibrary/search_dune_fr.json': r'''{
+  "numFound": 4,
+  "start": 0,
+  "numFoundExact": true,
+  "q": "dune",
+  "docs": [
+    {
+      "key": "/works/OL893415W",
+      "title": "Dune",
+      "author_name": ["Frank Herbert"],
+      "author_key": ["OL79034A"],
+      "isbn": ["0441172717", "9780441172719"],
+      "cover_i": 11481354,
+      "first_publish_year": 1965,
+      "subject": ["Science fiction"],
+      "language": ["eng", "fre"],
+      "editions": {
+        "numFound": 120,
+        "start": 0,
+        "numFoundExact": true,
+        "docs": [
+          {
+            "key": "/books/OL32000001M",
+            "title": "Dune",
+            "language": ["fre"],
+            "cover_i": 12645114,
+            "isbn": ["9782266320481"]
+          }
+        ]
+      }
+    },
+    {
+      "key": "/works/OL15000001W",
+      "title": "Dune",
+      "author_name": ["FRANK HERBERT"],
+      "author_key": ["OL79034A"],
+      "first_publish_year": 1964,
+      "number_of_pages_median": 832,
+      "language": ["fre"],
+      "editions": {
+        "numFound": 1,
+        "start": 0,
+        "numFoundExact": true,
+        "docs": [
+          {
+            "key": "/books/OL32000002M",
+            "title": "Dune",
+            "language": ["fre"],
+            "isbn": ["9782221101537"]
+          }
+        ]
+      }
+    },
+    {
+      "key": "/works/OL893512W",
+      "title": "Dune Messiah",
+      "author_name": ["Frank Herbert"],
+      "author_key": ["OL79034A"],
+      "cover_i": 2421405,
+      "first_publish_year": 1969,
+      "number_of_pages_median": 256,
+      "language": ["eng", "fre"],
+      "editions": {
+        "numFound": 40,
+        "start": 0,
+        "numFoundExact": true,
+        "docs": [
+          {
+            "key": "/books/OL32000003M",
+            "title": "Le Messie de Dune",
+            "language": ["fre"],
+            "cover_i": 12645200
+          }
+        ]
+      }
+    },
+    {
+      "key": "/works/OL20000001W",
+      "title": "Dune",
+      "author_name": ["Someone Else"],
+      "first_publish_year": 2001,
+      "language": ["eng"],
+      "editions": {
+        "numFound": 1,
+        "start": 0,
+        "numFoundExact": true,
+        "docs": [
+          {
+            "key": "/books/OL32000004M",
+            "title": "Dune",
+            "language": ["eng"]
+          }
+        ]
+      }
+    }
+  ]
+}
+''',
   'tmdb/authentication.json':
       r'''{ "success": true, "status_code": 1, "status_message": "Success." }
 ''',

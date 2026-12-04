@@ -17,6 +17,12 @@ abstract class BookRepository {
 
   /// Searches books remotely by title, author, ISBN, or free-text query.
   ///
+  /// [language] (ISO 639-1) selects the edition used for title and cover.
   /// Throws an [AppException] on network, server, or parsing failures.
-  Future<List<Book>> searchBooks(String query, {int page = 1, int limit = 20});
+  Future<List<Book>> searchBooks(
+    String query, {
+    int page = 1,
+    int limit = 20,
+    String? language,
+  });
 }

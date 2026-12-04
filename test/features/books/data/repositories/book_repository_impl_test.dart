@@ -51,14 +51,29 @@ void main() {
 
     test('should delegate searchBooks to remote data source', () async {
       when(
-        () => mockRemoteDataSource.searchBooks('Dune', page: 2, limit: 15),
+        () => mockRemoteDataSource.searchBooks(
+          'Dune',
+          page: 2,
+          limit: 15,
+          language: 'fr',
+        ),
       ).thenAnswer((_) async => [tBook]);
 
-      final result = await repository.searchBooks('Dune', page: 2, limit: 15);
+      final result = await repository.searchBooks(
+        'Dune',
+        page: 2,
+        limit: 15,
+        language: 'fr',
+      );
 
       expect(result, [tBook]);
       verify(
-        () => mockRemoteDataSource.searchBooks('Dune', page: 2, limit: 15),
+        () => mockRemoteDataSource.searchBooks(
+          'Dune',
+          page: 2,
+          limit: 15,
+          language: 'fr',
+        ),
       ).called(1);
     });
   });
