@@ -52,7 +52,10 @@ void _expectTrendingShown(WidgetTester tester) {
   expect(find.byKey(_connect), findsNothing);
 }
 
-void main() {
+void main() => registerFirstLaunchJourney();
+
+/// Registers the #463 first launch and TMDB key journey.
+void registerFirstLaunchJourney() {
   group('first launch journey', () {
     testApp('should save a TMDB key only once TMDB accepts it, keep it across '
         'a relaunch and invite again once removed', (tester, app) async {
@@ -114,6 +117,7 @@ void main() {
             )
             .first,
       );
+      await centreForTap(tester, keyEntry);
       await tester.tap(keyEntry);
       await pumpUntilSettled(tester);
       await tester.tap(find.byKey(const Key('tmdb_credential_remove')));

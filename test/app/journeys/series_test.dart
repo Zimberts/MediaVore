@@ -169,7 +169,10 @@ Future<void> _closeDetail(WidgetTester tester) async {
   await pumpUntilSettled(tester);
 }
 
-void main() {
+void main() => registerSeriesJourney();
+
+/// Registers the #466 series journey.
+void registerSeriesJourney() {
   group('series journey', () {
     testApp(
       'should follow a series from its first episode to its last, show the '

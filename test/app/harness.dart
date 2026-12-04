@@ -28,6 +28,7 @@ import 'package:workmanager/workmanager.dart';
 import 'package:workmanager_android/workmanager_android.dart';
 
 import '../helpers/fake_image_cache.dart';
+import '../helpers/fake_image_http.dart';
 import '../helpers/fake_tmdb.dart';
 
 /// App booted by the running test.
@@ -72,7 +73,7 @@ class AppSeed {
 
 /// The app booted by [bootTestApp].
 class TestApp {
-  TestApp._(this.tmdb, this.images, this._workmanager, this._links, this._dir);
+  TestApp._(this.tmdb, this.images, this.workmanager, this._links, this._dir);
 
   /// Fake TMDB server answering every API request.
   final FakeTmdb tmdb;
@@ -80,14 +81,10 @@ class TestApp {
   /// Records the images the app loaded (always a transparent PNG).
   final FakeImageService images;
 
-  final FakeWorkmanager? _workmanager;
+  /// Records the background sync registrations.
+  final FakeWorkmanager workmanager;
 
-  /// Records the background sync registrations (host harness only).
-  FakeWorkmanager get workmanager =>
-      _workmanager ??
-      (throw StateError('workmanager is not mocked on a live device'));
-
-  final StreamController<String>? _links;
+  final StreamController<String> _links;
   final Directory _dir;
 
   /// Real repository, for assertions on persisted state.
@@ -95,11 +92,7 @@ class TestApp {
 
   /// Delivers [uri] as an incoming deep link (`app_links`).
   Future<void> openLink(WidgetTester tester, Uri uri) async {
-    final links = _links;
-    if (links == null) {
-      throw StateError('openLink is only available with mocked app_links');
-    }
-    links.add(uri.toString());
+    _links.add(uri.toString());
     await pumpUntilSettled(tester);
   }
 }
@@ -122,10 +115,15 @@ Future<TestApp> bootTestApp(
   final server = tmdb ?? FakeTmdb();
   final live = _isLiveBinding;
   final Directory dir;
-  FakeWorkmanager? workmanager;
-  StreamController<String>? links;
 
   if (live) {
+    await _deleteLeftoverDatabase();
+    // A reinstall within the test boots again with the platform still faked.
+    final realWorkmanager = WorkmanagerPlatform.instance;
+    if (realWorkmanager is! FakeWorkmanager) {
+      await _cancelBackgroundTasks();
+      addTearDown(() => WorkmanagerPlatform.instance = realWorkmanager);
+    }
     final tmp = await getTemporaryDirectory();
     dir = Directory(
       '${tmp.path}/mediavore_test_${DateTime.now().microsecondsSinceEpoch}',
@@ -143,6 +141,9 @@ Future<TestApp> bootTestApp(
         value: seed.tmdbCredential!,
       );
     }
+    _simulateKeyboard(tester);
+    _fakeImageHttp();
+    _hostScreen(tester);
   } else {
     dir = Directory(
       '${Directory.current.path}/test/tmp_app_'
@@ -159,10 +160,13 @@ Future<TestApp> bootTestApp(
       if (seed.tmdbCredential != null)
         TmdbCredentialStore.secureStorageKey: seed.tmdbCredential!,
     });
-    workmanager = FakeWorkmanager();
-    WorkmanagerPlatform.instance = workmanager;
-    links = _mockAppLinks(tester);
   }
+  // On a device too: a real periodic sync (no initial delay) can run its
+  // background isolate mid-test, against the real TMDB and the same Isar.
+  final workmanager = FakeWorkmanager();
+  WorkmanagerPlatform.instance = workmanager;
+  // Incoming deep links are pushed by the test, on a device too.
+  final links = _mockAppLinks(tester);
 
   final images = imageService ?? FakeImageService();
   CachedNetworkImageProvider.defaultCacheManager = fakeImageCacheManager(
@@ -196,6 +200,73 @@ Future<TestApp> bootTestApp(
     rethrow;
   }
   return app;
+}
+
+/// Simulated keyboard, as under `flutter test`: the integration_test binding
+/// leaves text input to the platform, whose editing state can send back a
+/// previous text after [WidgetTester.enterText].
+void _simulateKeyboard(WidgetTester tester) {
+  final input = tester.testTextInput;
+  if (input.isRegistered) return;
+  input.register();
+  addTearDown(input.unregister);
+}
+
+/// The screen of `flutter test` (800x600 logical pixels, no insets, text
+/// scale 1, en_US), which the journeys are written against: on a taller device
+/// screen, Discover's two-title fixture page no longer scrolls, so its next
+/// page never loads.
+void _hostScreen(WidgetTester tester) {
+  tester.view
+    ..physicalSize = const Size(2400, 1800)
+    ..devicePixelRatio = 3
+    // No status bar, navigation bar or keyboard insets: a device's real ones
+    // pushed the date picker's buttons below the 600 px screen.
+    ..padding = FakeViewPadding.zero
+    ..viewPadding = FakeViewPadding.zero
+    ..viewInsets = FakeViewPadding.zero
+    ..systemGestureInsets = FakeViewPadding.zero;
+  tester.platformDispatcher
+    ..textScaleFactorTestValue = 1
+    ..localesTestValue = const [Locale('en', 'US')];
+  addTearDown(() {
+    tester.view.reset();
+    tester.platformDispatcher.clearAllTestValues();
+  });
+}
+
+/// No network, as under `flutter test`: the widgets that skip their image
+/// only when `FLUTTER_TEST` is set load `NetworkImage`s on a device.
+void _fakeImageHttp() {
+  final previous = HttpOverrides.current;
+  HttpOverrides.global = FakeImageHttpOverrides();
+  addTearDown(() => HttpOverrides.global = previous);
+}
+
+/// The real database lives in the app documents directory on a device: a
+/// run killed before [disposeTestApp] leaves it behind for the next one.
+Future<void> _deleteLeftoverDatabase() async {
+  final dir = await getApplicationDocumentsDirectory();
+  for (final file in dir.listSync().whereType<File>()) {
+    final name = file.uri.pathSegments.last;
+    if (name.startsWith('${Isar.defaultName}.isar')) file.deleteSync();
+  }
+}
+
+/// Cancels the background tasks a previous run (or a manual launch) left in
+/// the device's real WorkManager, before it is faked.
+///
+/// The integration_test entry point does not run the Dart plugin registrant,
+/// so the Android implementation is registered here: without it the call
+/// reaches the placeholder and cancels nothing.
+Future<void> _cancelBackgroundTasks() async {
+  if (!Platform.isAndroid) return;
+  WorkmanagerAndroid.registerWith();
+  try {
+    await Workmanager().cancelAll();
+  } catch (e) {
+    debugPrint('[bootTestApp] could not cancel background tasks: $e');
+  }
 }
 
 Future<void> _writePref(SharedPreferences prefs, String key, Object value) =>
@@ -291,7 +362,7 @@ Future<void> disposeTestApp(
     await prefs.clear();
     await const FlutterSecureStorage().deleteAll();
   }
-  await app._links?.close();
+  await app._links.close();
   if (app._dir.existsSync()) app._dir.deleteSync(recursive: true);
   if (!verifyTmdb) return;
   expect(
@@ -412,6 +483,16 @@ Future<void> _applySeed(AppSeed seed) async {
   if (seed.seen.isNotEmpty) await repository.markManyAsSeen(seed.seen);
 }
 
+/// Scrolls [finder] to the middle of its scrollable and waits for the
+/// scroll to settle, before a tap: on a device a plain scroll (as
+/// `scrollUntilVisible`) can stop with the target under a bar (tab bar,
+/// sheet buttons) or keep moving on real time past the screen edge, and the
+/// tap misses.
+Future<void> centreForTap(WidgetTester tester, Finder finder) async {
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await pumpUntilSettled(tester);
+}
+
 /// Pumps frames and lets real I/O (Isar) complete until the app is idle:
 /// no scheduled frame and no TMDB request in flight for [quietSteps]
 /// consecutive steps.
@@ -419,6 +500,10 @@ Future<void> _applySeed(AppSeed seed) async {
 /// Each step gives real time to native I/O ([realGap]) then advances fake
 /// time by [step]. Bounded by [timeout] of fake time: an infinite animation
 /// (spinner, shimmer) does not block, the pump just stops at the bound.
+///
+/// On a device, it also waits for the achievement banners to go away: they
+/// stay up 4 s of real time over the top of the page (where the Library
+/// lists and the Discover mode switch are) and swallow the next tap.
 Future<void> pumpUntilSettled(
   WidgetTester tester, {
   Duration? step,
@@ -426,8 +511,39 @@ Future<void> pumpUntilSettled(
   Duration? realGap,
   int quietSteps = 10,
 }) async {
+  // Bounded: a queue of banners shows one at a time, 300 ms apart.
+  for (var round = 0; round < 10; round++) {
+    await _settle(
+      tester,
+      step: step,
+      timeout: timeout,
+      realGap: realGap,
+      quietSteps: quietSteps,
+    );
+    if (!_isLiveBinding || _achievementBanner.evaluate().isEmpty) return;
+    for (var i = 0; i < 60 && _achievementBanner.evaluate().isNotEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+}
+
+/// The banner `MainPage` shows when an achievement unlocks.
+final Finder _achievementBanner = find.byWidgetPredicate((widget) {
+  final key = widget.key;
+  return key is ValueKey<String> && key.value.startsWith('achievement_banner_');
+});
+
+Future<void> _settle(
+  WidgetTester tester, {
+  required Duration? step,
+  required Duration timeout,
+  required Duration? realGap,
+  required int quietSteps,
+}) async {
   final live = _isLiveBinding;
-  final effectiveStep = step ?? Duration(milliseconds: live ? 20 : 50);
+  // On a device the clock is real: [quietSteps] steps of 60 ms outlast the
+  // app's 500 ms debounces (search field), which schedule no frame.
+  final effectiveStep = step ?? Duration(milliseconds: live ? 60 : 50);
   final effectiveGap = realGap ?? Duration(milliseconds: live ? 0 : 5);
   final adapter = _current?.tmdb;
   var quiet = 0;

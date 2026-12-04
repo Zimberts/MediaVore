@@ -42,7 +42,10 @@ List<SharedMediaEntry> _entries(Iterable<int> ids) => [
 List<String> _friendQr(Iterable<int> ids) =>
     ListShareCodec.createTogetherUrls(entries: _entries(ids));
 
-void main() {
+void main() => registerTogetherJourney();
+
+/// Registers the #470 Together journey.
+void registerTogetherJourney() {
   group('Together journey', () {
     late FakeMobileScanner scanner;
 

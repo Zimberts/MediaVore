@@ -58,7 +58,7 @@ Future<void> _revealCell(
         )
         .first,
   );
-  await pumpUntilSettled(tester);
+  await centreForTap(tester, _discoverCell(id, type: type));
 }
 
 /// Poster of the Discover cell of [id] (opens the detail page).
@@ -293,8 +293,9 @@ void registerDiscoverAddJourney() {
               )
               .first,
         );
+        await centreForTap(tester, hideSeen);
         await tester.tap(hideSeen);
-        await tester.pump();
+        await pumpUntilSettled(tester);
         await tester.tap(
           find.descendant(
             of: find.byType(SearchFilterSheet),

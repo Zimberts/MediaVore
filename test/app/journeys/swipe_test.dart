@@ -64,6 +64,7 @@ Future<void> _toggleSwipeMode(WidgetTester tester) async {
     200,
     scrollable: find.byType(Scrollable).hitTestable().first,
   );
+  await centreForTap(tester, find.byKey(const Key('profile_settings')));
   await tester.tap(find.byKey(const Key('profile_settings')));
   await pumpUntilSettled(tester);
   final toggle = find.byKey(const Key('settings_swipe_mode_switch'));
@@ -72,6 +73,7 @@ Future<void> _toggleSwipeMode(WidgetTester tester) async {
     200,
     scrollable: find.byType(Scrollable).hitTestable().first,
   );
+  await centreForTap(tester, toggle);
   await tester.tap(toggle);
   await pumpUntilSettled(tester);
   await tester.pageBack();
@@ -120,7 +122,10 @@ Future<void> _press(WidgetTester tester, Key button, {required int top}) async {
   );
 }
 
-void main() {
+void main() => registerSwipeJourney();
+
+/// Registers the #467 swipe journey.
+void registerSwipeJourney() {
   group('swipe journey', () {
     testApp(
       'should hide and show the swipe mode from the settings, add the liked '

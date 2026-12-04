@@ -132,12 +132,14 @@ Future<bool> _watchlistShowsMovie(WidgetTester tester) async {
   await goToTab(tester, AppTab.library);
   _search(tester).setLibrarySection(LibrarySection.lists);
   await pumpUntilSettled(tester);
-  await tester.tap(find.byKey(const ValueKey('library_list_watchlist')));
+  final watchlist = find.byKey(const ValueKey('library_list_watchlist'));
+  await centreForTap(tester, watchlist);
+  await tester.tap(watchlist);
+  // The list is read from the database (real I/O on a device).
+  final movie = find.byKey(const ValueKey('${_movieId}_movie'));
+  await _pumpUntil(tester, () => movie.evaluate().isNotEmpty);
   await pumpUntilSettled(tester);
-  final shown = find
-      .byKey(const ValueKey('${_movieId}_movie'))
-      .evaluate()
-      .isNotEmpty;
+  final shown = movie.evaluate().isNotEmpty;
   await _back(tester);
   return shown;
 }

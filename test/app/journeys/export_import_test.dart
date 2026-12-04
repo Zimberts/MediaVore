@@ -278,6 +278,7 @@ Future<void> _openStorage(WidgetTester tester) async {
   await goToTab(tester, AppTab.me);
   final storage = find.byKey(const Key('profile_storage'));
   await tester.scrollUntilVisible(storage, 200, scrollable: _meScrollable());
+  await centreForTap(tester, storage);
   await tester.tap(storage);
   await pumpUntilSettled(tester);
   expect(find.byType(DataCacheSettingsPage), findsOneWidget);
@@ -296,6 +297,7 @@ Future<void> _tapStorageTile(WidgetTester tester, Key key) async {
         )
         .first,
   );
+  await centreForTap(tester, find.byKey(key));
   await tester.tap(find.byKey(key));
 }
 
@@ -456,8 +458,11 @@ void registerExportImportJourney() {
         'tv:100 S1E2 2024-07-02T17:00:00.000Z Show 100 /p100.jpg 45 [Drama]',
       ]);
       expect(snapshot['likes'], ['movie:550 Movie 550']);
+      // The post-import refresh takes the next episode's TMDB air date
+      // ("2020-01-01", date only), read as local midnight like every TMDB
+      // date: not UTC midnight outside UTC.
       expect(snapshot['alerts'], [
-        'tv:200 S1E1 Show 200 2020-01-01 00:00:00.000Z false',
+        'tv:200 S1E1 Show 200 ${DateTime(2020).toUtc()} false',
       ]);
       expect(snapshot['quickAdd'], [
         'tv:100 S1E3 Show 100 2020-01-01 00:00:00.000Z',
