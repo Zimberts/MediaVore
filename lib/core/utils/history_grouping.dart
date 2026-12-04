@@ -43,8 +43,8 @@ String formatHistoryDayTitle(
   }
 }
 
-/// A day group in chronological history containing items seen on that day.
-class HistoryDayGroup {
+/// A day group in chronological history containing the entries of that day.
+class HistoryDayGroup<T> {
   const HistoryDayGroup({
     required this.date,
     required this.items,
@@ -55,36 +55,42 @@ class HistoryDayGroup {
   /// The normalized calendar day (midnight).
   final DateTime date;
 
-  /// The items watched on this day.
-  final List<SeenItem> items;
+  /// The entries of this day.
+  final List<T> items;
 
-  /// Number of items watched on this day.
+  /// Number of entries of this day.
   int get itemCount => items.length;
 
-  /// Total duration in minutes (sum of items where runtime > 0).
+  /// Total duration in minutes (sum of entries where runtime > 0).
   final int totalRuntimeMinutes;
 
-  /// True if at least one item on this day had a known runtime > 0.
+  /// True if at least one entry of this day had a known runtime > 0.
   final bool hasAnyKnownRuntime;
 }
 
-/// Groups sorted [items] into [HistoryDayGroup]s by calendar day.
+/// Groups sorted [items] into [HistoryDayGroup]s by the calendar day of
+/// [dateOf]; [runtimeOf] (minutes, `null` when none, e.g. a book) adds to
+/// the day's duration.
 ///
 /// Preserves the order of items within each day.
 /// Properly handles midnight boundaries, year transitions, and null/zero runtimes.
-List<HistoryDayGroup> groupSeenItemsByDay(List<SeenItem> items) {
+List<HistoryDayGroup<T>> groupHistoryByDay<T>(
+  List<T> items, {
+  required DateTime Function(T item) dateOf,
+  required int? Function(T item) runtimeOf,
+}) {
   if (items.isEmpty) return const [];
 
-  final List<HistoryDayGroup> groups = [];
+  final groups = <HistoryDayGroup<T>>[];
   DateTime? currentDay;
-  final List<SeenItem> currentItems = [];
-  int currentRuntime = 0;
-  bool currentHasRuntime = false;
+  final currentItems = <T>[];
+  var currentRuntime = 0;
+  var currentHasRuntime = false;
 
   void flush() {
     if (currentDay != null && currentItems.isNotEmpty) {
       groups.add(
-        HistoryDayGroup(
+        HistoryDayGroup<T>(
           date: currentDay,
           items: List.unmodifiable(currentItems),
           totalRuntimeMinutes: currentRuntime,
@@ -98,11 +104,8 @@ List<HistoryDayGroup> groupSeenItemsByDay(List<SeenItem> items) {
   }
 
   for (final item in items) {
-    final itemDay = DateTime(
-      item.seenDate.year,
-      item.seenDate.month,
-      item.seenDate.day,
-    );
+    final date = dateOf(item);
+    final itemDay = DateTime(date.year, date.month, date.day);
 
     if (currentDay == null || itemDay != currentDay) {
       flush();
@@ -110,8 +113,9 @@ List<HistoryDayGroup> groupSeenItemsByDay(List<SeenItem> items) {
     }
 
     currentItems.add(item);
-    if (item.runtime != null && item.runtime! > 0) {
-      currentRuntime += item.runtime!;
+    final runtime = runtimeOf(item);
+    if (runtime != null && runtime > 0) {
+      currentRuntime += runtime;
       currentHasRuntime = true;
     }
   }
@@ -119,6 +123,14 @@ List<HistoryDayGroup> groupSeenItemsByDay(List<SeenItem> items) {
 
   return groups;
 }
+
+/// Groups sorted seen [items] by calendar day (see [groupHistoryByDay]).
+List<HistoryDayGroup<SeenItem>> groupSeenItemsByDay(List<SeenItem> items) =>
+    groupHistoryByDay(
+      items,
+      dateOf: (item) => item.seenDate,
+      runtimeOf: (item) => item.runtime,
+    );
 
 /// Aggregated library view entry for a unique media title.
 class HistoryLibraryEntry {

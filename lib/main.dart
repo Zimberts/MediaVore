@@ -20,6 +20,7 @@ import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/books/presentation/providers/book_search_provider.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
 import 'package:mediavore/features/home/presentation/providers/home_session_provider.dart';
@@ -324,6 +325,10 @@ class _MediaVoreAppState extends State<MediaVoreApp>
         ),
         ChangeNotifierProvider(
           create: (context) => locator<AchievementProvider>(),
+        ),
+        ChangeNotifierProvider(
+          create: (context) =>
+              BookLibraryProvider(locator<BookLibraryRepository>()),
         ),
         ChangeNotifierProvider(
           create: (context) => BookSearchProvider(

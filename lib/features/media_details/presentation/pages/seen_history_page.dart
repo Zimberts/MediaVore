@@ -7,12 +7,20 @@ import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/core/utils/history_grouping.dart';
 import 'package:mediavore/core/utils/tmdb_image_utils.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
+import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/app_segmented.dart';
 import 'package:mediavore/core/widgets/empty_state.dart';
+import 'package:mediavore/core/widgets/media_kind.dart';
+import 'package:mediavore/core/widgets/media_poster_card.dart';
 import 'package:mediavore/core/widgets/scrollable_fill.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
+import 'package:mediavore/features/media_details/presentation/history_entry.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:provider/provider.dart';
@@ -24,15 +32,15 @@ enum SeenViewMode { history, library }
 class SeenHistoryPage extends StatefulWidget {
   const SeenHistoryPage({
     super.key,
-    this.typeFilter,
+    this.kindFilter,
     this.externalTypeFilter = false,
   });
 
-  /// Media type imposed by the host (the Library tab); `null` shows all.
+  /// Kind imposed by the host (the Library tab); `null` shows all.
   /// Only read when [externalTypeFilter] is set.
-  final MediaType? typeFilter;
+  final MediaKind? kindFilter;
 
-  /// The host owns the type filter: the page follows [typeFilter] and hides
+  /// The host owns the type filter: the page follows [kindFilter] and hides
   /// its own type selector.
   final bool externalTypeFilter;
 
@@ -46,10 +54,8 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
   String _searchQuery = '';
   SeenSort _currentSort = SeenSort.dateDesc;
   SeenViewMode _viewMode = SeenViewMode.history;
-  MediaType? _ownFilterType;
-
-  MediaType? get _filterType =>
-      widget.externalTypeFilter ? widget.typeFilter : _ownFilterType;
+  MediaKind? get _filterKind =>
+      widget.externalTypeFilter ? widget.kindFilter : null;
 
   @override
   void initState() {
@@ -79,74 +85,60 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
     }
   }
 
-  List<SeenItem> _filterAndSortHistory(List<SeenItem> items) {
-    final filtered = items.where((item) {
-      final matchesQuery =
-          _searchQuery.isEmpty ||
-          item.title.toLowerCase().contains(_searchQuery);
-      final matchesType = _filterType == null || item.type == _filterType;
-      return matchesQuery && matchesType;
-    }).toList();
+  bool _matches(String title, MediaKind kind) =>
+      (_searchQuery.isEmpty || title.toLowerCase().contains(_searchQuery)) &&
+      (_filterKind == null || kind == _filterKind);
 
+  /// Sorts [items] in place by [dateOf] or [titleOf], per [_currentSort].
+  void _sort<T>(
+    List<T> items, {
+    required DateTime Function(T item) dateOf,
+    required String Function(T item) titleOf,
+  }) {
     switch (_currentSort) {
       case SeenSort.dateDesc:
-        filtered.sort((a, b) => b.seenDate.compareTo(a.seenDate));
-        break;
+        items.sort((a, b) => dateOf(b).compareTo(dateOf(a)));
       case SeenSort.dateAsc:
-        filtered.sort((a, b) => a.seenDate.compareTo(b.seenDate));
-        break;
+        items.sort((a, b) => dateOf(a).compareTo(dateOf(b)));
       case SeenSort.nameAsc:
-        filtered.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        items.sort(
+          (a, b) =>
+              titleOf(a).toLowerCase().compareTo(titleOf(b).toLowerCase()),
         );
-        break;
       case SeenSort.nameDesc:
-        filtered.sort(
-          (a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()),
+        items.sort(
+          (a, b) =>
+              titleOf(b).toLowerCase().compareTo(titleOf(a).toLowerCase()),
         );
-        break;
     }
+  }
+
+  List<HistoryEntry> _filterAndSortHistory(List<HistoryEntry> entries) {
+    final filtered = [
+      for (final entry in entries)
+        if (_matches(entry.title, entry.kind)) entry,
+    ];
+    _sort(filtered, dateOf: (e) => e.date, titleOf: (e) => e.title);
     return filtered;
   }
 
-  List<HistoryLibraryEntry> _filterAndSortLibrary(List<SeenItem> items) {
-    final aggregated = aggregateHistoryLibraryEntries(items);
-    final filtered = aggregated.where((entry) {
-      final matchesQuery =
-          _searchQuery.isEmpty ||
-          entry.latestItem.title.toLowerCase().contains(_searchQuery);
-      final matchesType =
-          _filterType == null || entry.latestItem.type == _filterType;
-      return matchesQuery && matchesType;
-    }).toList();
-
-    switch (_currentSort) {
-      case SeenSort.dateDesc:
-        filtered.sort(
-          (a, b) => b.latestItem.seenDate.compareTo(a.latestItem.seenDate),
-        );
-        break;
-      case SeenSort.dateAsc:
-        filtered.sort(
-          (a, b) => a.latestItem.seenDate.compareTo(b.latestItem.seenDate),
-        );
-        break;
-      case SeenSort.nameAsc:
-        filtered.sort(
-          (a, b) => a.latestItem.title.toLowerCase().compareTo(
-            b.latestItem.title.toLowerCase(),
-          ),
-        );
-        break;
-      case SeenSort.nameDesc:
-        filtered.sort(
-          (a, b) => b.latestItem.title.toLowerCase().compareTo(
-            a.latestItem.title.toLowerCase(),
-          ),
-        );
-        break;
-    }
-    return filtered;
+  List<_LibraryRow> _filterAndSortLibrary(
+    List<SeenItem> items,
+    List<LibraryBook> books,
+  ) {
+    final rows = <_LibraryRow>[
+      for (final entry in aggregateHistoryLibraryEntries(items))
+        if (_matches(
+          entry.latestItem.title,
+          MediaKind.fromMediaType(entry.latestItem.type),
+        ))
+          _MediaLibraryRow(entry),
+      for (final book in books)
+        if (book.reads.isNotEmpty && _matches(book.title, MediaKind.book))
+          _BookLibraryRow(book),
+    ];
+    _sort(rows, dateOf: (r) => r.date, titleOf: (r) => r.title);
+    return rows;
   }
 
   Future<void> _confirmAndDelete(BuildContext context, SeenItem item) async {
@@ -215,6 +207,157 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
           size: 24,
         ),
       ),
+    );
+  }
+
+  Widget _buildHistoryEntryRow(
+    BuildContext context,
+    HistoryEntry entry,
+    SearchProvider provider,
+    AppThemeExtension colors,
+  ) => switch (entry) {
+    SeenHistoryEntry(:final item) => _buildHistoryItemRow(
+      context,
+      item,
+      provider,
+      colors,
+    ),
+    BookReadHistoryEntry() => _buildBookReadRow(context, entry, colors),
+  };
+
+  String _formatDate(DateTime date) => Formatters.formatSeenDate(
+    date,
+    Localizations.localeOf(context).toLanguageTag(),
+  );
+
+  Widget _bookLeading(LibraryBook book) => SizedBox(
+    width: 44,
+    child: MediaPosterCard(
+      compact: true,
+      showType: false,
+      data: MediaPosterData(
+        title: book.title,
+        kind: MediaKind.book,
+        imageUrl: book.coverUrl,
+      ),
+    ),
+  );
+
+  Widget _bookTitle(LibraryBook book) => Text(
+    book.title,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    style: const TextStyle(fontWeight: FontWeight.w600),
+  );
+
+  Future<void> _confirmAndDeleteRead(BookReadHistoryEntry entry) async {
+    final l10n = context.l10n;
+    final confirmed = await showAppDialog<bool>(
+      context: context,
+      title: l10n.bookDeleteRead,
+      message: l10n.bookDeleteReadMessage(_formatDate(entry.read.finishedAt)),
+      actions: [
+        AppDialogAction(label: l10n.commonCancel, value: false),
+        AppDialogAction(label: l10n.commonRemove, value: true, danger: true),
+      ],
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await context.read<BookLibraryProvider>().deleteRead(entry.read.id);
+      if (mounted) showAppMessage(l10n.bookReadDeleted);
+    } catch (e) {
+      debugPrint('SeenHistoryPage: delete read failed: $e');
+    }
+  }
+
+  /// « Livre terminé · 512 pages · 2e lecture »: the ordinal only shows for
+  /// a book read more than once.
+  Widget _buildBookReadRow(
+    BuildContext context,
+    BookReadHistoryEntry entry,
+    AppThemeExtension colors,
+  ) {
+    final l10n = context.l10n;
+    final book = entry.book;
+    final pages = book.pageCount;
+    final parts = [
+      l10n.historyBookFinished,
+      if (pages != null && pages > 0) l10n.bookPageCount(pages),
+      if (book.readCount > 1) l10n.bookReadOrdinal('${entry.ordinal}'),
+      if (_currentSort == SeenSort.nameAsc || _currentSort == SeenSort.nameDesc)
+        DateFormat.yMd().format(entry.date),
+    ];
+    return ListTile(
+      key: ValueKey('history_book_read_${entry.read.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: _bookLeading(book),
+      title: _bookTitle(book),
+      subtitle: Text(
+        parts.join(' · '),
+        style: TextStyle(color: colors.text2, fontSize: 13),
+      ),
+      trailing: PopupMenuButton<String>(
+        key: Key('history_book_menu_${entry.read.id}'),
+        tooltip: l10n.listsMoreActions,
+        icon: const SizedBox(
+          width: 44,
+          height: 44,
+          child: Center(child: Icon(Icons.more_vert)),
+        ),
+        onSelected: (action) {
+          if (action == 'open') {
+            BookDetailPage.showLibraryBook(context, book);
+          } else if (action == 'delete') {
+            _confirmAndDeleteRead(entry);
+          }
+        },
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: 'open',
+            child: ListTile(
+              leading: const Icon(Icons.open_in_new),
+              title: Text(l10n.historyActionOpenDetail),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+          PopupMenuItem(
+            value: 'delete',
+            child: ListTile(
+              leading: Icon(Icons.delete, color: colors.danger),
+              title: Text(
+                l10n.bookDeleteRead,
+                style: TextStyle(color: colors.danger),
+              ),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ],
+      ),
+      onTap: () => BookDetailPage.showLibraryBook(context, book),
+    );
+  }
+
+  /// « Lu n fois · dernière fin le … ».
+  Widget _buildBookLibraryRow(
+    BuildContext context,
+    LibraryBook book,
+    AppThemeExtension colors,
+  ) {
+    final l10n = context.l10n;
+    final last = book.lastFinishedAt!;
+    return ListTile(
+      key: ValueKey('history_book_${book.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      leading: _bookLeading(book),
+      title: _bookTitle(book),
+      subtitle: Text(
+        [
+          l10n.historyTimesRead(book.readCount),
+          l10n.historyLastFinishedOn(_formatDate(last)),
+        ].join(' · '),
+        style: TextStyle(color: colors.text2, fontSize: 13),
+      ),
+      onTap: () => BookDetailPage.showLibraryBook(context, book),
     );
   }
 
@@ -439,7 +582,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
 
   Widget _buildDayHeader(
     BuildContext context,
-    HistoryDayGroup group,
+    HistoryDayGroup<HistoryEntry> group,
     AppThemeExtension colors,
   ) {
     final l10n = context.l10n;
@@ -601,6 +744,9 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<SearchProvider>();
     final allSeenItems = provider.seenItems;
+    final books =
+        context.watch<BookLibraryProvider?>()?.books ?? const <LibraryBook>[];
+    final allEntries = historyEntries(allSeenItems, books);
     final l10n = context.l10n;
     final colors = context.appColors;
 
@@ -609,18 +755,22 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
         _currentSort == SeenSort.dateDesc || _currentSort == SeenSort.dateAsc;
 
     final historyFiltered = isHistoryMode
-        ? _filterAndSortHistory(allSeenItems)
+        ? _filterAndSortHistory(allEntries)
         : null;
     final libraryFiltered = !isHistoryMode
-        ? _filterAndSortLibrary(allSeenItems)
+        ? _filterAndSortLibrary(allSeenItems, books)
         : null;
     final hasNoMatches = isHistoryMode
         ? historyFiltered!.isEmpty
         : libraryFiltered!.isEmpty;
 
-    final List<HistoryDayGroup> dayGroups =
+    final List<HistoryDayGroup<HistoryEntry>> dayGroups =
         (isHistoryMode && isDateSort && historyFiltered != null)
-        ? groupSeenItemsByDay(historyFiltered)
+        ? groupHistoryByDay(
+            historyFiltered,
+            dateOf: (entry) => entry.date,
+            runtimeOf: (entry) => entry.runtime,
+          )
         : const [];
 
     return Scaffold(
@@ -631,7 +781,7 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
           children: [
             _buildHeaderControls(context, colors, l10n),
             Expanded(
-              child: allSeenItems.isEmpty
+              child: allEntries.isEmpty
                   ? ScrollableFill(
                       child: EmptyState(
                         icon: Icons.history,
@@ -663,10 +813,10 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   _buildDayHeader(context, group, colors),
-                                  for (final item in group.items)
-                                    _buildHistoryItemRow(
+                                  for (final entry in group.items)
+                                    _buildHistoryEntryRow(
                                       context,
-                                      item,
+                                      entry,
                                       provider,
                                       colors,
                                     ),
@@ -679,10 +829,9 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
                             physics: const AlwaysScrollableScrollPhysics(),
                             itemCount: historyFiltered!.length,
                             itemBuilder: (context, index) {
-                              final item = historyFiltered[index];
-                              return _buildHistoryItemRow(
+                              return _buildHistoryEntryRow(
                                 context,
-                                item,
+                                historyFiltered[index],
                                 provider,
                                 colors,
                               );
@@ -693,13 +842,20 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       itemCount: libraryFiltered!.length,
                       itemBuilder: (context, index) {
-                        final entry = libraryFiltered[index];
-                        return _buildLibraryItemRow(
-                          context,
-                          entry,
-                          provider,
-                          colors,
-                        );
+                        return switch (libraryFiltered[index]) {
+                          _MediaLibraryRow(:final entry) =>
+                            _buildLibraryItemRow(
+                              context,
+                              entry,
+                              provider,
+                              colors,
+                            ),
+                          _BookLibraryRow(:final book) => _buildBookLibraryRow(
+                            context,
+                            book,
+                            colors,
+                          ),
+                        };
                       },
                     ),
             ),
@@ -708,4 +864,37 @@ class SeenHistoryPageState extends State<SeenHistoryPage> {
       ),
     );
   }
+}
+
+/// One row of the « Bibliothèque » mode: a TMDB title or a book read at
+/// least once.
+sealed class _LibraryRow {
+  const _LibraryRow();
+
+  DateTime get date;
+  String get title;
+}
+
+final class _MediaLibraryRow extends _LibraryRow {
+  const _MediaLibraryRow(this.entry);
+
+  final HistoryLibraryEntry entry;
+
+  @override
+  DateTime get date => entry.latestItem.seenDate;
+
+  @override
+  String get title => entry.latestItem.title;
+}
+
+final class _BookLibraryRow extends _LibraryRow {
+  const _BookLibraryRow(this.book);
+
+  final LibraryBook book;
+
+  @override
+  DateTime get date => book.lastFinishedAt!;
+
+  @override
+  String get title => book.title;
 }

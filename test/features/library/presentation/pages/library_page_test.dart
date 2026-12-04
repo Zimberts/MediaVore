@@ -7,7 +7,12 @@ import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/app_tap_target.dart';
+import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_list_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/library/presentation/pages/library_page.dart';
 import 'package:mediavore/features/library/presentation/widgets/list_dialogs.dart';
 import 'package:mediavore/features/media_details/presentation/pages/seen_history_page.dart';
@@ -139,11 +144,14 @@ void main() {
     AppPalette palette = AppPalette.paper,
     Locale locale = const Locale('en'),
     ListScannerBuilder? scannerBuilder,
+    BookLibraryProvider? books,
   }) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<SearchProvider>.value(value: searchProvider),
         ChangeNotifierProvider<SettingsProvider>.value(value: settingsProvider),
+        if (books != null)
+          ChangeNotifierProvider<BookLibraryProvider>.value(value: books),
       ],
       child: MaterialApp(
         theme: palette.toThemeData(),
@@ -163,10 +171,16 @@ void main() {
     AppPalette palette = AppPalette.paper,
     Locale locale = const Locale('en'),
     ListScannerBuilder? scannerBuilder,
+    BookLibraryProvider? books,
   }) async {
     searchProvider = SearchProvider(repository);
     await tester.pumpWidget(
-      app(palette: palette, locale: locale, scannerBuilder: scannerBuilder),
+      app(
+        palette: palette,
+        locale: locale,
+        scannerBuilder: scannerBuilder,
+        books: books,
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -388,7 +402,7 @@ void main() {
       final history = tester.widget<SeenHistoryPage>(
         find.byType(SeenHistoryPage),
       );
-      expect(history.typeFilter, MediaType.movie);
+      expect(history.kindFilter, MediaKind.movie);
       expect(history.externalTypeFilter, isTrue);
     });
   });
@@ -561,6 +575,140 @@ void main() {
     test('should return null when the link carries no list', () {
       expect(parseSharedListLink('https://mediavore.app/share'), isNull);
       expect(parseSharedListLink('not a link'), isNull);
+    });
+  });
+
+  group('books', () {
+    final now = DateTime.now();
+    final yesterday = now.subtract(const Duration(days: 1));
+
+    LibraryBook book(
+      int id,
+      String title,
+      BookStatus status, {
+      List<BookRead> reads = const [],
+    }) => LibraryBook(
+      id: id,
+      source: 'openlibrary',
+      sourceId: 'OL${id}W',
+      title: title,
+      authors: const ['Author'],
+      pageCount: 512,
+      status: status,
+      currentPage: status == BookStatus.read ? 512 : 0,
+      addedAt: now,
+      updatedAt: now.subtract(Duration(hours: id)),
+      reads: reads,
+    );
+
+    late MockBookLibraryRepository bookRepository;
+
+    BookLibraryProvider library(List<LibraryBook> books) {
+      bookRepository = MockBookLibraryRepository();
+      when(bookRepository.watchBooks).thenAnswer((_) => Stream.value(books));
+      return BookLibraryProvider(bookRepository);
+    }
+
+    final dune = book(
+      1,
+      'Dune',
+      BookStatus.read,
+      reads: [
+        BookRead(id: 10, bookId: 1, finishedAt: DateTime(2020)),
+        BookRead(id: 11, bookId: 1, finishedAt: yesterday),
+      ],
+    );
+    final shelf = [
+      dune,
+      book(2, 'Ulysses', BookStatus.reading),
+      book(3, 'Emma', BookStatus.toRead),
+    ];
+
+    testWidgets('should add no chip nor book lists without books', (
+      tester,
+    ) async {
+      await pumpLibrary(tester, books: library(const []));
+
+      expect(find.textContaining('Books ·'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('library_book_list_toRead')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('should show the three book lists and count books in All', (
+      tester,
+    ) async {
+      await pumpLibrary(tester, books: library(shelf));
+
+      expect(find.text('All · 11'), findsOneWidget);
+      expect(find.text('Books · 3'), findsOneWidget);
+      for (final status in BookStatus.values) {
+        expect(
+          find.byKey(ValueKey('library_book_list_${status.name}')),
+          findsOneWidget,
+        );
+      }
+      expect(
+        tester
+            .getSemantics(find.byKey(const ValueKey('library_book_list_read')))
+            .label,
+        'Read, 1 book',
+      );
+    });
+
+    testWidgets('should keep only book lists under the Books chip and open '
+        'a list', (tester) async {
+      await pumpLibrary(tester, books: library(shelf));
+
+      await tester.tap(find.text('Books · 3'));
+      await tester.pumpAndSettle();
+      expect(row('watchlist'), findsNothing);
+      expect(find.byKey(const Key('library_new_list')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('library_book_list_read')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookListPage), findsOneWidget);
+      expect(find.text('Read · 1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('book_list_1')), findsOneWidget);
+    });
+
+    testWidgets('should list finished books in the history without minutes', (
+      tester,
+    ) async {
+      await pumpLibrary(tester, books: library(shelf));
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yesterday · 1 item'), findsOneWidget);
+      expect(find.text('Book finished · 512 pages · 2nd read'), findsOneWidget);
+
+      await tester.tap(find.text('Library').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Read 2 times · last finished on'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should delete a read from the history menu after '
+        'confirmation', (tester) async {
+      await pumpLibrary(tester, books: library(shelf));
+      when(
+        () => bookRepository.deleteRead(any()),
+      ).thenAnswer((_) async => dune);
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('history_book_menu_11')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete this read').last);
+      await tester.pumpAndSettle();
+      verifyNever(() => bookRepository.deleteRead(any()));
+
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      verify(() => bookRepository.deleteRead(11)).called(1);
     });
   });
 }

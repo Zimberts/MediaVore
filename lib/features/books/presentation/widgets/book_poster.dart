@@ -3,6 +3,7 @@ import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
 
 /// « year · n p. » caption of a book cover; parts that are unknown are left
 /// out.
@@ -29,4 +30,20 @@ MediaPosterData bookPosterData(
   imageUrl: book.coverUrl,
   caption: bookCaption(l10n, year: book.publishYear, pageCount: book.pageCount),
   seen: bookSeenState(status),
+);
+
+/// Display model of a library [book] for a [MediaPosterCard].
+MediaPosterData libraryBookPosterData(
+  AppLocalizations l10n,
+  LibraryBook book,
+) => MediaPosterData(
+  title: book.title,
+  kind: MediaKind.book,
+  imageUrl: book.coverUrl,
+  caption: bookCaption(
+    l10n,
+    year: book.firstPublishYear,
+    pageCount: book.pageCount,
+  ),
+  seen: bookSeenState(book.status),
 );

@@ -13,10 +13,16 @@ import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
 import 'package:mediavore/core/widgets/section_header.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/home/presentation/home_formatters.dart';
 import 'package:mediavore/features/home/presentation/in_progress_actions.dart';
 import 'package:mediavore/features/home/presentation/pages/in_progress_page.dart';
 import 'package:mediavore/features/home/presentation/pages/upcoming_page.dart';
+import 'package:mediavore/features/home/presentation/progress_entry.dart';
+import 'package:mediavore/features/home/presentation/widgets/book_progress_widgets.dart';
 import 'package:mediavore/features/home/presentation/widgets/connect_tmdb_card.dart';
 import 'package:mediavore/features/home/presentation/widgets/home_link_row.dart';
 import 'package:mediavore/features/home/presentation/widgets/in_progress_card.dart';
@@ -74,8 +80,7 @@ class _HomePageState extends State<HomePage> {
   final Set<int> _marking = {};
   bool _isRefreshing = false;
 
-  // In progress only holds series until books land (#325).
-  MediaKind _kindOf(InProgressItem item) => MediaKind.series;
+  MediaKind _kindOf(ProgressEntry entry) => entry.kind;
 
   Future<void> _refresh() async {
     final provider = context.read<SearchProvider>();
@@ -125,6 +130,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _openSeries(InProgressItem item) =>
       openInProgressSeries(context, item);
 
+  Future<void> _openBook(LibraryBook book, {bool focusPage = false}) =>
+      BookDetailPage.showLibraryBook(context, book, focusPage: focusPage);
+
   void _openInProgress({bool pausedOnly = false}) =>
       InProgressPage.show(context, pausedOnly: pausedOnly);
 
@@ -149,7 +157,14 @@ class _HomePageState extends State<HomePage> {
     );
     final now = widget.clock();
 
-    final inProgress = provider.inProgressItems;
+    final readingBooks =
+        context.watch<BookLibraryProvider?>()?.ofStatus(BookStatus.reading) ??
+        const <LibraryBook>[];
+    final inProgress = mergeInProgress(
+      provider.inProgressItems,
+      readingBooks,
+      now,
+    );
     final active = [
       for (final item in inProgress)
         if (!item.paused) item,
@@ -252,21 +267,29 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildResume(AppLocalizations l10n, List<InProgressItem> resume) {
+  Widget _buildResume(AppLocalizations l10n, List<ProgressEntry> resume) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionHeader(title: l10n.homeResume),
         for (var i = 0; i < resume.length; i++) ...[
           if (i > 0) const SizedBox(height: 10),
-          InProgressCard(
-            key: ValueKey('home_resume_${resume[i].tmdbId}'),
-            item: resume[i],
-            onOpen: () => _openSeries(resume[i]),
-            onMarkSeen: _marking.contains(resume[i].tmdbId)
-                ? null
-                : () => _markSeen(resume[i]),
-          ),
+          switch (resume[i]) {
+            SeriesProgress(:final item) => InProgressCard(
+              key: ValueKey('home_resume_${item.tmdbId}'),
+              item: item,
+              onOpen: () => _openSeries(item),
+              onMarkSeen: _marking.contains(item.tmdbId)
+                  ? null
+                  : () => _markSeen(item),
+            ),
+            BookProgress(:final book) => BookProgressCard(
+              key: ValueKey('home_resume_book_${book.id}'),
+              book: book,
+              onOpen: () => _openBook(book),
+              onUpdatePage: () => _openBook(book, focusPage: true),
+            ),
+          },
         ],
       ],
     );
@@ -377,7 +400,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildAlsoInProgress(
     AppLocalizations l10n,
     int activeCount,
-    List<InProgressItem> others,
+    List<ProgressEntry> others,
     DateTime now,
   ) {
     final filterKinds = progressFilterKinds(others.map(_kindOf));
@@ -435,12 +458,20 @@ class _HomePageState extends State<HomePage> {
               children: [
                 for (var i = 0; i < thumbnails.length; i++) ...[
                   if (i > 0) const SizedBox(width: 10),
-                  InProgressThumbnail(
-                    key: ValueKey('home_thumbnail_${thumbnails[i].tmdbId}'),
-                    item: thumbnails[i],
-                    now: now,
-                    onOpen: () => _openSeries(thumbnails[i]),
-                  ),
+                  switch (thumbnails[i]) {
+                    SeriesProgress(:final item) => InProgressThumbnail(
+                      key: ValueKey('home_thumbnail_${item.tmdbId}'),
+                      item: item,
+                      now: now,
+                      onOpen: () => _openSeries(item),
+                    ),
+                    BookProgress(:final book) => BookProgressThumbnail(
+                      key: ValueKey('home_thumbnail_book_${book.id}'),
+                      book: book,
+                      now: now,
+                      onOpen: () => _openBook(book),
+                    ),
+                  },
                 ],
                 if (hidden > 0) ...[
                   const SizedBox(width: 10),

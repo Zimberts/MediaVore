@@ -4923,6 +4923,48 @@ abstract class AppLocalizations {
   /// **'Invalid ISBN'**
   String get manualBookIsbnInvalid;
 
+  /// No description provided for @homeUpdateBookPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the page of {title}'**
+  String homeUpdateBookPage(String title);
+
+  /// No description provided for @bookListRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get bookListRead;
+
+  /// No description provided for @bookListSortAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get bookListSortAuthor;
+
+  /// No description provided for @libraryBookListRowLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {count, plural, =0{no book} =1{1 book} other{{count} books}}'**
+  String libraryBookListRowLabel(String name, int count);
+
+  /// No description provided for @historyBookFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Book finished'**
+  String get historyBookFinished;
+
+  /// No description provided for @historyTimesRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Read once} other{Read {count} times}}'**
+  String historyTimesRead(int count);
+
+  /// No description provided for @historyLastFinishedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'last finished on {date}'**
+  String historyLastFinishedOn(String date);
+
   /// No description provided for @settingsCheckForUpdates.
   ///
   /// In en, this message translates to:

@@ -14,6 +14,13 @@ enum MediaKind {
   static MediaKind fromMediaType(MediaType type) =>
       type == MediaType.tv ? MediaKind.series : MediaKind.movie;
 
+  /// TMDB type of this kind; `null` for a book.
+  MediaType? get mediaType => switch (this) {
+    MediaKind.movie => MediaType.movie,
+    MediaKind.series => MediaType.tv,
+    MediaKind.book => null,
+  };
+
   IconData get icon => switch (this) {
     MediaKind.movie => Icons.movie,
     MediaKind.series => Icons.tv,

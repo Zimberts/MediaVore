@@ -9,10 +9,16 @@ import 'package:mediavore/core/widgets/app_tap_target.dart';
 import 'package:mediavore/core/widgets/filter_chip_row.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/section_header.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/home/presentation/home_formatters.dart';
 import 'package:mediavore/features/home/presentation/in_progress_actions.dart';
 import 'package:mediavore/features/home/presentation/in_progress_sort.dart';
+import 'package:mediavore/features/home/presentation/progress_entry.dart';
 import 'package:mediavore/features/home/presentation/providers/home_session_provider.dart';
+import 'package:mediavore/features/home/presentation/widgets/book_progress_widgets.dart';
 import 'package:mediavore/features/home/presentation/widgets/debug_omissions_section.dart';
 import 'package:mediavore/features/home/presentation/widgets/in_progress_row.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
@@ -62,7 +68,7 @@ class _InProgressPageState extends State<InProgressPage> {
   bool _debugLoadRequested = false;
 
   // In progress only holds series until books land (#325).
-  MediaKind _kindOf(InProgressItem item) => MediaKind.series;
+  MediaKind _kindOf(ProgressEntry entry) => entry.kind;
 
   Future<void> _refresh() async {
     final provider = context.read<SearchProvider>();
@@ -162,7 +168,10 @@ class _InProgressPageState extends State<InProgressPage> {
       });
     }
 
-    final all = provider.inProgressItems;
+    final readingBooks =
+        context.watch<BookLibraryProvider?>()?.ofStatus(BookStatus.reading) ??
+        const <LibraryBook>[];
+    final all = mergeInProgress(provider.inProgressItems, readingBooks, now);
     final pausedCount = all.where((item) => item.paused).length;
     final filterKinds = progressFilterKinds(all.map(_kindOf));
     final kind = filterKinds.contains(session.inProgressKind)
@@ -172,7 +181,7 @@ class _InProgressPageState extends State<InProgressPage> {
     final shown = sortInProgress(
       all.where(
         (item) =>
-            !_dismissed.contains(item.tmdbId) &&
+            !(item is SeriesProgress && _dismissed.contains(item.id)) &&
             (kind == null || _kindOf(item) == kind) &&
             (!pausedOnly || item.paused),
       ),
@@ -181,7 +190,9 @@ class _InProgressPageState extends State<InProgressPage> {
 
     // An opt-out left behind by an episode that was watched anyway no longer
     // hides its series: only list the series that are really out.
-    final inProgressIds = {for (final item in all) item.tmdbId};
+    final inProgressIds = {
+      for (final item in provider.inProgressItems) item.tmdbId,
+    };
     final optOuts = [
       for (final optOut in provider.quickAddOptOuts)
         if (!inProgressIds.contains(optOut.tmdbId)) optOut,
@@ -261,7 +272,21 @@ class _InProgressPageState extends State<InProgressPage> {
                   children: [
                     for (var i = 0; i < shown.length; i++) ...[
                       if (i > 0) Divider(height: 1, color: colors.border),
-                      _buildRow(shown[i], now),
+                      switch (shown[i]) {
+                        SeriesProgress(:final item) => _buildRow(item, now),
+                        BookProgress(:final book) => BookProgressRow(
+                          key: ValueKey('in_progress_book_${book.id}'),
+                          book: book,
+                          now: now,
+                          onOpen: () =>
+                              BookDetailPage.showLibraryBook(context, book),
+                          onUpdatePage: () => BookDetailPage.showLibraryBook(
+                            context,
+                            book,
+                            focusPage: true,
+                          ),
+                        ),
+                      },
                     ],
                   ],
                 ),

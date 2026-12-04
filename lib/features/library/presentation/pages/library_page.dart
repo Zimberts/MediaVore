@@ -6,6 +6,10 @@ import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/widgets/app_segmented.dart';
 import 'package:mediavore/core/widgets/filter_chip_row.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_list_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_lists_card.dart';
 import 'package:mediavore/features/library/presentation/pages/list_page.dart';
 import 'package:mediavore/features/library/presentation/widgets/list_dialogs.dart';
 import 'package:mediavore/features/library/presentation/widgets/lists_overview.dart';
@@ -21,7 +25,8 @@ class LibraryPage extends StatefulWidget {
   /// Replaces the camera of the QR import (tests).
   final ListScannerBuilder? scannerBuilder;
 
-  /// Media types offered by the filter. Books join with the books epic.
+  /// Media types offered by the filter; books are added when the library
+  /// holds at least one.
   static const List<MediaType> filterTypes = [MediaType.movie, MediaType.tv];
 
   @override
@@ -29,8 +34,11 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
-  /// `null` shows every type.
-  MediaType? _type;
+  /// `null` shows every kind.
+  MediaKind? _kind;
+
+  /// TMDB type of the filter; `null` for every kind and for books.
+  MediaType? get _type => _kind?.mediaType;
 
   void _openList(String name) {
     Navigator.of(context).push(
@@ -54,8 +62,15 @@ class _LibraryPageState extends State<LibraryPage> {
       (p) => p.librarySection,
     );
 
-    String chipLabel(String label, MediaType? type) =>
-        l10n.libraryTypeChip(label, count(type));
+    final bookLibrary = context.watch<BookLibraryProvider?>();
+    final books = bookLibrary?.books ?? const <LibraryBook>[];
+    final hasBooks = books.isNotEmpty;
+    // The books filter goes away with the last book.
+    final kind = !hasBooks && _kind == MediaKind.book ? null : _kind;
+    final booksOnly = kind == MediaKind.book;
+
+    String chipLabel(String label, int count) =>
+        l10n.libraryTypeChip(label, count);
 
     return ColoredBox(
       color: context.appColors.bg,
@@ -98,9 +113,12 @@ class _LibraryPageState extends State<LibraryPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               chips: [
                 AppFilterChip(
-                  label: chipLabel(l10n.libraryTypeAll, null),
-                  selected: _type == null,
-                  onTap: () => setState(() => _type = null),
+                  label: chipLabel(
+                    l10n.libraryTypeAll,
+                    count(null) + books.length,
+                  ),
+                  selected: kind == null,
+                  onTap: () => setState(() => _kind = null),
                 ),
                 for (final type in LibraryPage.filterTypes)
                   AppFilterChip(
@@ -108,11 +126,19 @@ class _LibraryPageState extends State<LibraryPage> {
                       type == MediaType.tv
                           ? l10n.commonTvShows
                           : l10n.commonMovies,
-                      type,
+                      count(type),
                     ),
                     icon: MediaKind.fromMediaType(type).icon,
-                    selected: _type == type,
-                    onTap: () => setState(() => _type = type),
+                    selected: kind == MediaKind.fromMediaType(type),
+                    onTap: () =>
+                        setState(() => _kind = MediaKind.fromMediaType(type)),
+                  ),
+                if (hasBooks)
+                  AppFilterChip(
+                    label: chipLabel(l10n.discoverTypeBooks, books.length),
+                    icon: MediaKind.book.icon,
+                    selected: booksOnly,
+                    onTap: () => setState(() => _kind = MediaKind.book),
                   ),
               ],
             ),
@@ -125,8 +151,16 @@ class _LibraryPageState extends State<LibraryPage> {
                     type: _type,
                     onOpenList: _openList,
                     scannerBuilder: widget.scannerBuilder,
+                    showMediaLists: !booksOnly,
+                    books: hasBooks && (kind == null || booksOnly)
+                        ? BookListsCard(
+                            booksOf: bookLibrary!.ofStatus,
+                            onOpen: (status) =>
+                                BookListPage.show(context, status),
+                          )
+                        : null,
                   ),
-                  SeenHistoryPage(typeFilter: _type, externalTypeFilter: true),
+                  SeenHistoryPage(kindFilter: kind, externalTypeFilter: true),
                 ],
               ),
             ),

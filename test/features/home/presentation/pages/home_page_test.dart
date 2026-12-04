@@ -11,9 +11,14 @@ import 'package:mediavore/core/widgets/filter_chip_row.dart';
 import 'package:mediavore/core/widgets/media_poster_card.dart';
 import 'package:mediavore/core/widgets/media_progress_bar.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/home/presentation/pages/home_page.dart';
 import 'package:mediavore/features/home/presentation/pages/in_progress_page.dart';
 import 'package:mediavore/features/home/presentation/providers/home_session_provider.dart';
+import 'package:mediavore/features/home/presentation/widgets/book_progress_widgets.dart';
 import 'package:mediavore/features/home/presentation/widgets/connect_tmdb_card.dart';
 import 'package:mediavore/features/home/presentation/widgets/in_progress_card.dart';
 import 'package:mediavore/features/home/presentation/widgets/in_progress_row.dart';
@@ -176,6 +181,33 @@ class _FakeHomeRepository extends MockMediaRepository {
   Future<void> refreshQuickAddItems() async {}
 }
 
+LibraryBook _book(
+  int id,
+  String title, {
+  int daysAgo = 0,
+  int page = 100,
+  BookStatus status = BookStatus.reading,
+}) => LibraryBook(
+  id: id,
+  source: 'openlibrary',
+  sourceId: 'OL${id}W',
+  title: title,
+  pageCount: 400,
+  status: status,
+  currentPage: page,
+  addedAt: _now,
+  updatedAt: _now.subtract(Duration(days: daysAgo, hours: 1)),
+);
+
+MockBookLibraryRepository _bookRepository(List<LibraryBook> books) {
+  final repository = MockBookLibraryRepository();
+  when(repository.watchBooks).thenAnswer((_) => Stream.value(books));
+  when(
+    () => repository.watchBook(any(), any()),
+  ).thenAnswer((invocation) => const Stream<LibraryBook?>.empty());
+  return repository;
+}
+
 MediaItem _film(int id, String title) => MediaItem(
   id: id,
   title: title,
@@ -230,6 +262,7 @@ void main() {
     String tmdbKey = 'key',
     double textScale = 1,
     Size size = const Size(390, 844),
+    List<LibraryBook> books = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -244,6 +277,9 @@ void main() {
           ChangeNotifierProvider<SearchProvider>.value(value: searchProvider),
           ChangeNotifierProvider<SettingsProvider>.value(value: settings),
           ChangeNotifierProvider<HomeSessionProvider>.value(value: session),
+          ChangeNotifierProvider<BookLibraryProvider>(
+            create: (_) => BookLibraryProvider(_bookRepository(books)),
+          ),
         ],
         child: MaterialApp(
           theme: palette.toThemeData(),
@@ -909,6 +945,60 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(48));
       expect(size.height, greaterThanOrEqualTo(48));
       handle.dispose();
+    });
+  });
+
+  group('HomePage books', () {
+    testWidgets('should resume a book being read with its page', (
+      tester,
+    ) async {
+      repository.addSeries(_Series(1, 'Severance', lastActivityDaysAgo: 2));
+      await pumpHome(tester, books: [_book(7, 'Dune', daysAgo: 1)]);
+
+      final card = find.byKey(const ValueKey('home_resume_book_7'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('p. 100 of 400')),
+        findsOneWidget,
+      );
+      // Most recent activity first: the book before the series.
+      expect(
+        tester.getTopLeft(card).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('home_resume_1'))).dy,
+        ),
+      );
+
+      await tester.tap(find.byTooltip('Update the page of Dune'));
+      await tester.pumpAndSettle();
+      final page = tester.widget<BookDetailPage>(find.byType(BookDetailPage));
+      expect(page.focusPage, isTrue);
+    });
+
+    testWidgets('should count a book idle for more than 30 days as paused', (
+      tester,
+    ) async {
+      await pumpHome(
+        tester,
+        books: [
+          _book(7, 'Dune', daysAgo: 31),
+          _book(8, 'Unread', status: BookStatus.toRead),
+        ],
+      );
+
+      expect(find.byKey(const ValueKey('home_resume_book_7')), findsNothing);
+      expect(find.byKey(const Key('home_paused')), findsOneWidget);
+      expect(find.text('1 paused'), findsOneWidget);
+    });
+
+    testWidgets('should add no book chip nor card without books', (
+      tester,
+    ) async {
+      addTwentySeries();
+      await pumpHome(tester);
+
+      expect(find.byType(BookProgressCard), findsNothing);
+      expect(find.text('Books · 0'), findsNothing);
     });
   });
 }
