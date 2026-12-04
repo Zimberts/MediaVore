@@ -3,6 +3,38 @@
 Written by release-please from the Conventional Commits on `main` (see `DOCS/releasing.md`).
 New entries are inserted above the latest one.
 
+## [1.5.0](https://github.com/Zimberts/MediaVore/compare/v1.4.5...v1.5.0) (2026-12-04)
+
+
+### Features
+
+* **achievements:** group unlock notifications when many unlock at once ([#490](https://github.com/Zimberts/MediaVore/issues/490)) ([9f53000](https://github.com/Zimberts/MediaVore/commit/9f53000b6a2220e680894c75e45836fdd21bdfd3))
+* **achievements:** support hidden secret achievements ([#489](https://github.com/Zimberts/MediaVore/issues/489)) ([8514916](https://github.com/Zimberts/MediaVore/commit/85149166d3e71c319e3ee2eea3ec441bb1e7c953))
+* **books:** add local book library data model and repository ([#528](https://github.com/Zimberts/MediaVore/issues/528)) ([1b8850c](https://github.com/Zimberts/MediaVore/commit/1b8850c94161e759e863669b8b205ffa9b66f29a))
+* **books:** add Open Library book remote data source and repository ([#502](https://github.com/Zimberts/MediaVore/issues/502)) ([02d9ddb](https://github.com/Zimberts/MediaVore/commit/02d9ddb909d57e3e5b99d334121224411056d39e))
+* **books:** add reading statistics and Books achievements ([#533](https://github.com/Zimberts/MediaVore/issues/533)) ([8946e78](https://github.com/Zimberts/MediaVore/commit/8946e787d5a5aeca4baf9df5e3c97e87947429e2))
+* **books:** add the book detail page with status, page progress and reads ([#530](https://github.com/Zimberts/MediaVore/issues/530)) ([375078c](https://github.com/Zimberts/MediaVore/commit/375078c16cb9d2ff6cc3b18e49d0073884bdeac9))
+* **books:** search books in Discover and add them to « À lire » ([#531](https://github.com/Zimberts/MediaVore/issues/531)) ([ba5ce51](https://github.com/Zimberts/MediaVore/commit/ba5ce5109e5c808e506bfd58796d77e3bfa9aa1b))
+* **books:** show books in Home, Library and History ([#532](https://github.com/Zimberts/MediaVore/issues/532)) ([bd8fdb2](https://github.com/Zimberts/MediaVore/commit/bd8fdb26ced3c8c20b97a0c49864e9b470f2af2f))
+* **discover:** quick scroll-to-top in Discover grid ([#500](https://github.com/Zimberts/MediaVore/issues/500)) ([cf77a09](https://github.com/Zimberts/MediaVore/commit/cf77a093b45b295c226cfe27c4c6f94a7b81b05d))
+* **export:** include books and their reads in .mdv export and import ([#529](https://github.com/Zimberts/MediaVore/issues/529)) ([c37e5a4](https://github.com/Zimberts/MediaVore/commit/c37e5a48c280a97fc780273b80e9b57008955c7b))
+* **front:** visual palette picker in Settings ([#488](https://github.com/Zimberts/MediaVore/issues/488)) ([85bcb22](https://github.com/Zimberts/MediaVore/commit/85bcb2250522f495dff7c5c89f3dc9fd40209b6a))
+* **lists:** move or copy selected items to another list ([#497](https://github.com/Zimberts/MediaVore/issues/497)) ([453b320](https://github.com/Zimberts/MediaVore/commit/453b3203f5d91f7bd87cba5519a705a1b171c715))
+* **lists:** stack movies of the same saga into one collapsible entry ([#491](https://github.com/Zimberts/MediaVore/issues/491)) ([29e04ad](https://github.com/Zimberts/MediaVore/commit/29e04ad8733b03047729590fa1c7691ca184068e))
+* **manual-media:** add manual media items absent from TMDB ([#499](https://github.com/Zimberts/MediaVore/issues/499)) ([6abf556](https://github.com/Zimberts/MediaVore/commit/6abf556c52a419e9c65a8b2a0d531d527458b480))
+* **onboarding:** add first-launch onboarding flow ([#492](https://github.com/Zimberts/MediaVore/issues/492)) ([9464ffc](https://github.com/Zimberts/MediaVore/commit/9464ffc4588e14c488980dd38884c29aad046ee6))
+* **site:** add the issues and PR tracking page behind a footer link ([#535](https://github.com/Zimberts/MediaVore/issues/535)) ([8f4acff](https://github.com/Zimberts/MediaVore/commit/8f4acff3acdce4d4642b621b41d85f6ad2f1e739))
+* **swipe:** add movie filtering and persistence to swipe mode ([#495](https://github.com/Zimberts/MediaVore/issues/495)) ([a15b137](https://github.com/Zimberts/MediaVore/commit/a15b137261b9503d1c9a84e7645cb0c18da6db71))
+* **swipe:** allow marking movies as seen from swipe ([#493](https://github.com/Zimberts/MediaVore/issues/493)) ([31fd6fe](https://github.com/Zimberts/MediaVore/commit/31fd6fefa6d42920ff1761e07cbdfa89f745129d))
+* **update:** check, download, verify and install updates from GitHub Releases ([#496](https://github.com/Zimberts/MediaVore/issues/496)) ([4db2cec](https://github.com/Zimberts/MediaVore/commit/4db2cec721ce63efa938c4489c49f6727d3d57be))
+* **web:** add GitHub Pages showcase site ([#501](https://github.com/Zimberts/MediaVore/issues/501)) ([12a38bd](https://github.com/Zimberts/MediaVore/commit/12a38bd58d338875f6f3b1d5dff9eae1ea8c3cf1))
+
+
+### Bug fixes
+
+* **update:** keep update-check tests in sync with app version ([#534](https://github.com/Zimberts/MediaVore/issues/534)) ([ea20a70](https://github.com/Zimberts/MediaVore/commit/ea20a708a62351bfc640fca0f9bbf613f0b1c5d9))
+* **web:** deploy the website on every site change to main ([#527](https://github.com/Zimberts/MediaVore/issues/527)) ([31fd16d](https://github.com/Zimberts/MediaVore/commit/31fd16dc47a5cb468118fe5ead16052e99c03913))
+
 ## [1.4.5](https://github.com/Zimberts/MediaVore/compare/v1.4.4...v1.4.5) (2026-11-29)
 
 
