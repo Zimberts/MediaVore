@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/services/app_update_service.dart';
+import 'package:mediavore/core/utils/app_version.dart';
+import 'package:mediavore/core/utils/semver.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockDio extends Mock implements Dio {}
@@ -135,6 +137,10 @@ void main() {
 
   group('checkForUpdate', () {
     test('should detect newer release', () async {
+      // The release tag must stay ahead of the installed version across
+      // release-please bumps, so derive it from [appVersion].
+      final current = SemVer.parse(appVersion);
+      final newerTag = 'v${current.major}.${current.minor + 1}.0';
       when(
         () => mockDio.get<Object?>(
           latestReleaseUrl,
@@ -143,14 +149,14 @@ void main() {
       ).thenAnswer(
         (_) async => Response<Object?>(
           requestOptions: RequestOptions(path: latestReleaseUrl),
-          data: sampleReleaseJson(),
+          data: sampleReleaseJson(tagName: newerTag),
           statusCode: 200,
         ),
       );
 
       final result = await service.checkForUpdate();
       expect(result.hasUpdate, isTrue);
-      expect(result.release.tagName, 'v1.5.0');
+      expect(result.release.tagName, newerTag);
     });
 
     test('should report up to date when versions match', () async {
@@ -162,7 +168,7 @@ void main() {
       ).thenAnswer(
         (_) async => Response<Object?>(
           requestOptions: RequestOptions(path: latestReleaseUrl),
-          data: sampleReleaseJson(tagName: 'v1.4.4'),
+          data: sampleReleaseJson(tagName: 'v$appVersion'),
           statusCode: 200,
         ),
       );
