@@ -1,0 +1,1964 @@
+
+    // State
+    let currentCases = JSON.parse(JSON.stringify(SNAPSHOT_CASES));
+    let currentStandalonePrs = JSON.parse(JSON.stringify(SNAPSHOT_STANDALONE_PRS));
+    let activeTag = 'ALL';
+    let currentView = 'cards';
+    let autoRefreshTimer = null;
+    let selectableTags = [];
+
+    // Graph state
+    let graphPreset = 'refactor';
+    let graphScale = 0.95;
+    let graphPanX = 60;
+    let graphPanY = 80;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let selectedIssueNumber = null;
+    let criticalPathActive = false;
+    const nodeCoords = new Map();
+    let currentLayersMap = new Map();
+
+    const NODE_WIDTH = 280;
+    const NODE_HEIGHT = 114;
+    const NODE_GAP_Y = 145;
+    const LAYER_GAP_X = 360;
+
+    // ============================================================
+    // THEME MANAGEMENT (Système / Clair / Sombre)
+    // ============================================================
+    function setTheme(themeMode) {
+      localStorage.setItem('mediavore_theme_pref', themeMode);
+      applyTheme(themeMode);
+      const label = themeMode === 'system' ? 'Système' : (themeMode === 'light' ? 'Clair' : 'Sombre');
+      showToast(`Thème activé : ${label}`, themeMode === 'light' ? '☀️' : (themeMode === 'dark' ? '🌙' : '💻'));
+    }
+
+    function applyTheme(themeMode) {
+      document.querySelectorAll('.theme-btn').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById('theme-btn-' + themeMode);
+      if (activeBtn) activeBtn.classList.add('active');
+
+      let effectiveTheme = themeMode;
+      if (themeMode === 'system') {
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        effectiveTheme = prefersDark ? 'dark' : 'light';
+      }
+
+      if (effectiveTheme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+
+      if (currentView === 'graph') {
+        renderGraph();
+      }
+    }
+
+    // Toast helper
+    function showToast(msg, icon = '⚡') {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-icon').innerText = icon;
+      document.getElementById('toast-message').innerText = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3500);
+    }
+
+    // ============================================================
+    // EPICS (issues de suivi : n'implémentent rien, pas de PR attendue)
+    // ============================================================
+    const EPIC_LABEL = 'epic';
+    function isEpic(c) {
+      if (!c || c.type === 'standalone_pr') return false;
+      return (c.labels || []).includes(EPIC_LABEL) || /\bepic\b/i.test(c.title || '');
+    }
+
+    // Les sous-issues portent « Epic : #N » : l'ancien parseur en faisait une dépendance
+    // enfant -> epic, donc l'epic apparaissait comme prérequis. Le sens correct est
+    // epic -> enfant (l'epic est terminée quand ses enfants le sont). Chaque case n'est
+    // normalisée qu'une fois (drapeau persisté dans le cache), ce qui rend l'opération idempotente.
+    function normalizeEpicLinks() {
+      const map = {};
+      currentCases.forEach(c => { map[c.effectiveNumber] = c; });
+      // Deux phases : on décide toutes les inversions sur les dépendances d'origine,
+      // puis on les applique (sinon un lien inversé vers une epic parente serait ré-inversé).
+      const moves = [];
+      const todo = currentCases.filter(c => !c.epicLinksNormalized);
+      const keeps = todo.map(c => (c.deps || []).filter(d => {
+        const parent = map[d];
+        if (parent && isEpic(parent) && parent !== c) { moves.push([parent, c.effectiveNumber]); return false; }
+        return true;
+      }));
+      todo.forEach((c, i) => { c.deps = keeps[i]; c.epicLinksNormalized = true; });
+      moves.forEach(([parent, child]) => {
+        parent.deps = parent.deps || [];
+        if (!parent.deps.includes(child)) parent.deps.push(child);
+      });
+    }
+
+    function relinkDependents() {
+      normalizeEpicLinks();
+      const caseMap = {};
+      currentCases.forEach(c => { caseMap[c.effectiveNumber] = c; c.dependents = []; });
+      currentCases.forEach(c => {
+        (c.deps || []).forEach(d => {
+          if (caseMap[d] && !caseMap[d].dependents.includes(c.effectiveNumber)) caseMap[d].dependents.push(c.effectiveNumber);
+        });
+      });
+    }
+
+    // ============================================================
+    // TAGS SYSTEM
+    // ============================================================
+    function extractAllTags() {
+      const tagCounts = {};
+      currentCases.forEach(c => {
+        (c.labels || []).forEach(lbl => {
+          tagCounts[lbl] = (tagCounts[lbl] || 0) + 1;
+        });
+      });
+      return tagCounts;
+    }
+
+    function renderTags() {
+      const container = document.getElementById('tags-container');
+      const counts = extractAllTags();
+
+      const popular = ['v1.4.0', 'v1.5.0', 'v1.6.0', 'PR Directe', 'bug', 'enhancement', 'P1', 'P2', 'P3', 'dart', 'release'];
+      const sortedTags = Object.keys(counts).sort((a, b) => {
+        const idxA = popular.indexOf(a);
+        const idxB = popular.indexOf(b);
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return counts[b] - counts[a];
+      });
+
+      let html = `
+        <div class="tag-chip ${activeTag === 'ALL' ? 'active' : ''}" onclick="selectTagAt(0)">
+          🏷️ Tous les tags <span class="count">${currentCases.length}</span>
+        </div>
+      `;
+
+      selectableTags = ['ALL', ...sortedTags];
+
+      sortedTags.forEach((tag, index) => {
+        const count = counts[tag];
+        const isActive = activeTag === tag;
+        html += `
+          <div class="tag-chip ${isActive ? 'active' : ''}" onclick="selectTagAt(${index + 1})">
+            ${escapeXml(tag)} <span class="count">${count}</span>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function selectTagAt(index) {
+      selectTag(selectableTags[index] !== undefined ? selectableTags[index] : 'ALL');
+    }
+
+    function selectTag(tag) {
+      activeTag = tag;
+      renderTags();
+      // Sync graph preset button
+      document.querySelectorAll('.graph-preset-group button').forEach(btn => btn.classList.remove('active'));
+      if (tag === 'v1.4.0') {
+        document.getElementById('btn-preset-refactor')?.classList.add('active');
+        graphPreset = 'refactor';
+      } else if (tag === 'v1.5.0') {
+        document.getElementById('btn-preset-v15')?.classList.add('active');
+        graphPreset = 'v1.5.0';
+      } else if (tag === 'ALL') {
+        document.getElementById('btn-preset-all')?.classList.add('active');
+        graphPreset = 'all';
+      } else {
+        document.getElementById('btn-preset-tag')?.classList.add('active');
+        graphPreset = 'tag';
+      }
+      applyFilters();
+    }
+
+    function onIssueStateFilterChange() {
+      const issueState = document.getElementById('filter-issue-state')?.value;
+      const toggle = document.getElementById('toggle-hide-closed-prs');
+      if (toggle) {
+        if (issueState === 'CLOSED') {
+          toggle.checked = true;
+        }
+      }
+      applyFilters();
+    }
+
+    // ============================================================
+    // FILTERING & METRICS
+    // ============================================================
+    function getFilteredCases() {
+      const search = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+      const issueState = document.getElementById('filter-issue-state')?.value || 'OPEN';
+      const prPresence = document.getElementById('filter-pr-presence')?.value || 'ALL';
+      const ciStatus = document.getElementById('filter-ci-status')?.value || 'ALL';
+
+      return currentCases.filter(c => {
+        // Tag filter
+        if (activeTag !== 'ALL') {
+          if (!(c.labels || []).includes(activeTag)) return false;
+        }
+
+        // Issue State filter
+        if (issueState !== 'ALL') {
+          if (c.state !== issueState) return false;
+        }
+
+        // PR Presence / State filter
+        if (prPresence === 'STANDALONE_PR') {
+          if (c.type !== 'standalone_pr') return false;
+        } else if (prPresence === 'WITH_PR') {
+          if (!c.hasPr || c.type === 'standalone_pr') return false;
+        } else if (prPresence === 'NO_PR') {
+          if (c.hasPr || isEpic(c)) return false;
+        } else if (prPresence === 'EPIC') {
+          if (!isEpic(c)) return false;
+        } else if (prPresence === 'MERGED') {
+          if (!c.prs || !c.prs.some(p => p.state === 'MERGED')) return false;
+        } else if (prPresence === 'OPEN_PR') {
+          if (!c.prs || !c.prs.some(p => p.state === 'OPEN')) return false;
+        } else if (prPresence === 'APPROVED') {
+          if (!c.prs || !c.prs.some(p => p.state === 'OPEN' && p.reviewDecision === 'APPROVED')) return false;
+        } else if (prPresence === 'CHANGES_REQUESTED') {
+          if (!c.prs || !c.prs.some(p => p.state === 'OPEN' && p.reviewDecision === 'CHANGES_REQUESTED')) return false;
+        } else if (prPresence === 'REVIEW_PENDING') {
+          if (!c.prs || !c.prs.some(p => p.state === 'OPEN' && !p.isDraft && p.reviewDecision !== 'APPROVED')) return false;
+        }
+
+        // CI Status filter
+        if (ciStatus !== 'ALL') {
+          if (!c.prs || !c.prs.some(p => p.ciStatus === ciStatus)) return false;
+        }
+
+        // Text search
+        if (search) {
+          const numStr = (c.issueNumber != null ? c.issueNumber.toString() : (c.prNumber != null ? c.prNumber.toString() : ''));
+          const matchNum = numStr.includes(search);
+          const matchTitle = (c.title || '').toLowerCase().includes(search);
+          const matchLabels = (c.labels || []).some(l => l.toLowerCase().includes(search));
+          const matchPr = (c.prs || []).some(p => 
+            (p.number != null && p.number.toString().includes(search)) || 
+            (p.branch || '').toLowerCase().includes(search) ||
+            (p.title || '').toLowerCase().includes(search)
+          );
+          if (!matchNum && !matchTitle && !matchLabels && !matchPr) return false;
+        }
+
+        return true;
+      });
+    }
+
+    function updateKPIs(casesList = currentCases) {
+      const totalGlobal = currentCases.length;
+      const totalFiltered = casesList.length;
+      const isFiltered = totalFiltered !== totalGlobal;
+
+      const closedIssues = casesList.filter(c => c.state === 'CLOSED').length;
+      const openIssues = totalFiltered - closedIssues;
+
+      let totalPrCount = 0;
+      let mergedPrCount = 0;
+      let passCiCount = 0;
+      let casesWithPr = 0;
+
+      casesList.forEach(c => {
+        if (c.hasPr && c.prs) {
+          casesWithPr++;
+          c.prs.forEach(p => {
+            totalPrCount++;
+            if (p.state === 'MERGED') mergedPrCount++;
+            if (p.ciStatus === 'SUCCESS') passCiCount++;
+          });
+        }
+      });
+
+      document.getElementById('kpi-issues').innerText = isFiltered
+        ? `${totalFiltered} (${openIssues} ouv.) / ${totalGlobal}`
+        : `${totalFiltered} (${openIssues} ouv.)`;
+      document.getElementById('kpi-prs').innerText = `${totalPrCount} (${mergedPrCount} merg.)`;
+      document.getElementById('kpi-ci-pass').innerText = `${passCiCount} ✅`;
+      
+      const covBase = casesList.filter(c => !isEpic(c)).length; // les epics n'ont pas de PR
+      const covPct = covBase > 0 ? Math.round((casesWithPr / covBase) * 100) : 0;
+      document.getElementById('kpi-coverage').innerText = `${covPct}% (${casesWithPr}/${covBase})`;
+    }
+
+    function handleSearch() {
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const filtered = getFilteredCases();
+      updateKPIs(filtered);
+
+      document.getElementById('filtered-count-readout').innerText = `${filtered.length} case(s) affichée(s) sur ${currentCases.length}`;
+
+      if (currentView === 'cards') {
+        renderCards(filtered);
+      } else if (currentView === 'graph') {
+        renderGraph();
+      } else if (currentView === 'table') {
+        renderTable(filtered);
+      }
+    }
+
+    // ============================================================
+    // RENDER: UNIFIED CASES GRID
+    // ============================================================
+    function renderCards(casesList) {
+      const container = document.getElementById('cases-grid-container');
+      if (casesList.length === 0) {
+        container.innerHTML = `
+          <div style="grid-column: 1/-1; text-align: center; padding: 60px; color: var(--text-dim);">
+            <h3>Aucune case ne correspond aux filtres sélectionnés</h3>
+            <p style="margin-top: 8px;">Essayez de réinitialiser la recherche ou de choisir un autre tag.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const hideClosedPrs = document.getElementById('toggle-hide-closed-prs')?.checked || (document.getElementById('filter-issue-state')?.value === 'CLOSED');
+
+      let html = '';
+      casesList.forEach(c => {
+        const isStandalone = c.type === 'standalone_pr';
+        const isClosed = c.state === 'CLOSED' || (isStandalone && c.primaryPr && (c.primaryPr.state === 'MERGED' || c.primaryPr.state === 'CLOSED'));
+        const primaryPr = c.primaryPr;
+        const prState = primaryPr ? primaryPr.state : null;
+        const ciStatus = primaryPr ? primaryPr.ciStatus : 'NONE';
+        const shouldHidePr = !isStandalone && isClosed && hideClosedPrs;
+
+        let cardStateClass = 'state-open';
+        if (isStandalone) {
+          cardStateClass = prState === 'MERGED' ? 'state-closed-merged' : (prState === 'OPEN' ? 'state-open' : 'state-no-pr');
+        } else {
+          if (isClosed && prState === 'MERGED') cardStateClass = 'state-closed-merged';
+          else if (ciStatus === 'FAILURE') cardStateClass = 'state-ci-fail';
+          else if (!c.hasPr && !isEpic(c)) cardStateClass = 'state-no-pr';
+        }
+
+        const issueBadge = isClosed 
+          ? `<span class="status-badge badge-closed">🟣 Fermée</span>` 
+          : `<span class="status-badge badge-open">🟢 Ouverte</span>`;
+
+        const tagsHtml = (c.labels || []).slice(0, 4).map(lbl => {
+          let cls = 'mini-tag';
+          if (lbl.startsWith('v1.')) cls += ' version';
+          else if (lbl === 'bug') cls += ' bug';
+          else if (lbl === 'enhancement') cls += ' enhancement';
+          else if (lbl === 'PR Directe') cls += ' version';
+          return `<span class="${cls}">${escapeXml(lbl)}</span>`;
+        }).join('');
+
+        let upperDeckHtml = '';
+        if (isStandalone) {
+          const prBadge = prState === 'MERGED' 
+            ? `<span class="status-badge badge-merged">🟣 Fusionnée</span>`
+            : (prState === 'OPEN' 
+                ? (primaryPr && primaryPr.isDraft ? `<span class="status-badge badge-none">⚪ Brouillon</span>` : `<span class="status-badge badge-open">🟢 Ouverte</span>`)
+                : `<span class="status-badge badge-none">🔴 Fermée</span>`);
+
+          upperDeckHtml = `
+            <div class="deck-issue" onclick="openInspector('${c.id}')" style="background: linear-gradient(180deg, rgba(168, 85, 247, 0.09) 0%, rgba(13, 18, 29, 0) 100%);">
+              <div class="deck-issue-header">
+                <span class="issue-num-badge" style="color: var(--accent-purple); border-color: rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.15);">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.177 3.073L9.573.677A.25.25 0 0110 .854v4.792a.25.25 0 01-.427.177L7.177 3.427a.25.25 0 010-.354zM3.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122v5.256a2.251 2.251 0 11-1.5 0V5.372A2.25 2.25 0 011.5 3.25zM11 2.5h-1V4h1a1 1 0 011 1v5.628a2.251 2.251 0 101.5 0V5A2.5 2.5 0 0011 2.5z"></path></svg>
+                  <a href="${escapeXml(safeUrl(primaryPr ? primaryPr.url : c.url))}" target="_blank" onclick="event.stopPropagation()">PR Directe #${c.prNumber}</a>
+                </span>
+                ${prBadge}
+              </div>
+              <div class="deck-issue-title" title="${escapeXml(c.title)}">${escapeXml(c.title)}</div>
+              <div class="deck-issue-tags">${tagsHtml}</div>
+            </div>
+          `;
+        } else {
+          upperDeckHtml = `
+            <div class="deck-issue" onclick="openInspector('${c.id}')">
+              <div class="deck-issue-header">
+                <span class="issue-num-badge">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"></path><path fill-rule="evenodd" d="M8 0a8 8 0 100 16A8 8 0 008 0zM1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0z"></path></svg>
+                  <a href="${escapeXml(safeUrl(c.url))}" target="_blank" onclick="event.stopPropagation()">Issue #${c.issueNumber}</a>
+                </span>
+                ${issueBadge}
+              </div>
+              <div class="deck-issue-title" title="${escapeXml(c.title)}">${escapeXml(c.title)}</div>
+              <div class="deck-issue-tags">${tagsHtml}</div>
+            </div>
+          `;
+        }
+
+        let prDeckHtml = '';
+        if (isStandalone && primaryPr) {
+          let ciBadge = '';
+          if (primaryPr.ciStatus === 'SUCCESS') {
+            ciBadge = `<span class="status-badge badge-ci-pass" title="Tous les tests sont passés">✅ CI Pass</span>`;
+          } else if (primaryPr.ciStatus === 'FAILURE') {
+            ciBadge = `<span class="status-badge badge-ci-fail" title="Au moins un test a échoué">❌ CI Fail</span>`;
+          } else if (primaryPr.ciStatus === 'IN_PROGRESS') {
+            ciBadge = `<span class="status-badge badge-ci-running" title="Tests en cours d'exécution">⏳ CI En cours</span>`;
+          } else {
+            ciBadge = `<span class="status-badge badge-none">⚪ Aucune CI</span>`;
+          }
+          if (primaryPr.state === 'OPEN' && primaryPr.reviewDecision === 'APPROVED') {
+            ciBadge += ` <span class="status-badge badge-ci-pass" title="Approuvée : ${escapeXml((primaryPr.approvedBy || []).join(', '))}">👍 Approuvée</span>`;
+          } else if (primaryPr.state === 'OPEN' && primaryPr.reviewDecision === 'CHANGES_REQUESTED') {
+            ciBadge += ` <span class="status-badge badge-ci-fail" title="Changements demandés">🔁 Changements</span>`;
+          }
+
+          const checksCount = (primaryPr.checks || []).length;
+          const checksOk = (primaryPr.checks || []).filter(k => ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(k.conclusion)).length;
+          const checksSummary = checksCount > 0 
+            ? `<span class="checks-summary">${checksOk === checksCount ? '✓' : '✗'} ${checksOk}/${checksCount} check${checksCount > 1 ? 's' : ''}</span>`
+            : '';
+
+          prDeckHtml = `
+            <div class="deck-pr" onclick="openInspector('${c.id}')">
+              <div class="deck-pr-header">
+                <div class="pr-num-branch">
+                  <span class="pr-branch" title="${escapeXml(primaryPr.branch)}">🌿 ${escapeXml(primaryPr.branch || 'main')}</span>
+                </div>
+                <div class="deck-pr-badges">
+                  ${ciBadge}
+                </div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+                ${checksSummary}
+                <span style="font-size: 11px; color: var(--accent-cyan); font-weight: 600;">Détails CI ➔</span>
+              </div>
+            </div>
+          `;
+        } else if (shouldHidePr) {
+          prDeckHtml = `
+            <div style="padding: 10px 16px; background: var(--bg-card-inner); display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--text-dim); cursor: pointer;" onclick="openInspector('${c.id}')">
+              <span>🙈 PR ${primaryPr ? '#' + primaryPr.number : ''} masquée (issue close)</span>
+              <span style="color: var(--accent-cyan); font-weight: 600;">Détails ➔</span>
+            </div>
+          `;
+        } else if (c.hasPr && primaryPr) {
+          let prBadge = '';
+          if (primaryPr.state === 'MERGED') {
+            prBadge = `<span class="status-badge badge-merged">🟣 Fusionnée</span>`;
+          } else if (primaryPr.state === 'OPEN') {
+            prBadge = primaryPr.isDraft 
+              ? `<span class="status-badge badge-none">⚪ Brouillon</span>` 
+              : `<span class="status-badge badge-open">🟢 Ouverte</span>`;
+          } else {
+            prBadge = `<span class="status-badge badge-none">🔴 Fermée</span>`;
+          }
+
+          let ciBadge = '';
+          if (primaryPr.ciStatus === 'SUCCESS') {
+            ciBadge = `<span class="status-badge badge-ci-pass" title="Tous les tests sont passés">✅ CI Pass</span>`;
+          } else if (primaryPr.ciStatus === 'FAILURE') {
+            ciBadge = `<span class="status-badge badge-ci-fail" title="Au moins un test a échoué">❌ CI Fail</span>`;
+          } else if (primaryPr.ciStatus === 'IN_PROGRESS') {
+            ciBadge = `<span class="status-badge badge-ci-running" title="Tests en cours d'exécution">⏳ CI En cours</span>`;
+          } else {
+            ciBadge = `<span class="status-badge badge-none">⚪ Aucune CI</span>`;
+          }
+          if (primaryPr.state === 'OPEN' && primaryPr.reviewDecision === 'APPROVED') {
+            ciBadge += ` <span class="status-badge badge-ci-pass" title="Approuvée : ${escapeXml((primaryPr.approvedBy || []).join(', '))}">👍 Approuvée</span>`;
+          } else if (primaryPr.state === 'OPEN' && primaryPr.reviewDecision === 'CHANGES_REQUESTED') {
+            ciBadge += ` <span class="status-badge badge-ci-fail" title="Changements demandés">🔁 Changements</span>`;
+          }
+
+          const checksCount = (primaryPr.checks || []).length;
+          const checksOk = (primaryPr.checks || []).filter(k => ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(k.conclusion)).length;
+          const checksSummary = checksCount > 0 
+            ? `<span class="checks-summary">${checksOk === checksCount ? '✓' : '✗'} ${checksOk}/${checksCount} check${checksCount > 1 ? 's' : ''}</span>`
+            : '';
+
+          prDeckHtml = `
+            <div class="deck-pr" onclick="openInspector('${c.id}')">
+              <div class="deck-pr-header">
+                <div class="pr-num-branch">
+                  <span class="pr-num">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.177 3.073L9.573.677A.25.25 0 0110 .854v4.792a.25.25 0 01-.427.177L7.177 3.427a.25.25 0 010-.354zM3.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122v5.256a2.251 2.251 0 11-1.5 0V5.372A2.25 2.25 0 011.5 3.25zM11 2.5h-1V4h1a1 1 0 011 1v5.628a2.251 2.251 0 101.5 0V5A2.5 2.5 0 0011 2.5z"></path></svg>
+                    <a href="${escapeXml(safeUrl(primaryPr.url))}" target="_blank" onclick="event.stopPropagation()">PR #${primaryPr.number}</a>
+                  </span>
+                  <span class="pr-branch" title="${escapeXml(primaryPr.branch)}">🌿 ${escapeXml(primaryPr.branch || 'branche inconnue')}</span>
+                </div>
+                <div class="deck-pr-badges">
+                  ${prBadge}
+                  ${ciBadge}
+                </div>
+              </div>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                ${checksSummary}
+                <span style="font-size: 11px; color: var(--accent-cyan);">Détails ➔</span>
+              </div>
+            </div>
+          `;
+        } else if (isEpic(c)) {
+          const kids = (c.deps || []).map(d => currentCases.find(x => x.effectiveNumber === d)).filter(Boolean);
+          const done = kids.filter(k => k.state === 'CLOSED').length;
+          prDeckHtml = `
+            <div class="deck-no-pr">
+              <div class="no-pr-label">
+                <span>📦 Epic de suivi : pas de PR attendue</span>
+              </div>
+              <div style="font-size: 12px; color: var(--text-dim); margin: 6px 0;">
+                Sous-issues fermées : <strong>${done}/${kids.length}</strong>
+              </div>
+              <div style="display: flex; justify-content: flex-end;">
+                <a href="${escapeXml(safeUrl(c.url))}" target="_blank" class="btn" style="padding: 3px 8px; font-size: 11px;">Ouvrir Issue ↗</a>
+              </div>
+            </div>
+          `;
+        } else {
+          prDeckHtml = `
+            <div class="deck-no-pr">
+              <div class="no-pr-label">
+                <span>⚪ Aucune PR associée</span>
+              </div>
+              <div class="suggested-branch-box">
+                <span class="suggested-branch-code" title="${escapeXml(c.suggestedBranch)}">${escapeXml(c.suggestedBranch)}</span>
+                <button class="btn-copy-branch" data-branch="${escapeXml(c.suggestedBranch)}" onclick="copyToClipboard(this.dataset.branch)" title="Copier le nom de la branche">📋</button>
+              </div>
+              <div style="display: flex; justify-content: flex-end;">
+                <a href="${escapeXml(safeUrl(c.url))}" target="_blank" class="btn" style="padding: 3px 8px; font-size: 11px;">Ouvrir Issue ↗</a>
+              </div>
+            </div>
+          `;
+        }
+
+        const dividerText = isStandalone
+          ? '🔗 BRANCHE & CI DIRECTE'
+          : (shouldHidePr ? '🔒 ISSUE TERMINÉE (PR MASQUÉE)' : (c.hasPr ? '🔗 PULL REQUEST & CI' : (isEpic(c) ? '📦 EPIC' : '⚡ STATUT DU DÉVELOPPEMENT')));
+
+        html += `
+          <div class="case-card ${cardStateClass}" id="card-${c.id}">
+            ${upperDeckHtml}
+
+            <div class="card-divider">
+              ${dividerText}
+            </div>
+
+            ${prDeckHtml}
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    // ============================================================
+    // RENDER: TABLE VIEW
+    // ============================================================
+    function renderTable(casesList) {
+      const tbody = document.getElementById('table-body');
+      const hideClosedPrs = document.getElementById('toggle-hide-closed-prs')?.checked || (document.getElementById('filter-issue-state')?.value === 'CLOSED');
+      let html = '';
+
+      casesList.forEach(c => {
+        const isStandalone = c.type === 'standalone_pr';
+        const isClosed = c.state === 'CLOSED' || (isStandalone && c.primaryPr && (c.primaryPr.state === 'MERGED' || c.primaryPr.state === 'CLOSED'));
+        const primaryPr = c.primaryPr;
+        const shouldHidePr = !isStandalone && isClosed && hideClosedPrs;
+        
+        let issueCol = '';
+        let issueBadge = '';
+        let prCol = '<span style="color: var(--text-dim);">Aucune</span>';
+        let prBadge = '<span class="status-badge badge-none">—</span>';
+        let ciBadge = '<span class="status-badge badge-none">—</span>';
+
+        if (isStandalone) {
+          issueCol = '<span style="color: var(--accent-purple); font-weight: 700; font-size: 11.5px;">🔀 PR Directe</span>';
+          issueBadge = '<span class="status-badge badge-none" style="opacity: 0.7;">Sans issue</span>';
+          if (primaryPr) {
+            prCol = `<a href="${escapeXml(safeUrl(primaryPr.url))}" target="_blank" style="color: var(--accent-purple); font-weight: 700; text-decoration: none;">#${primaryPr.number}</a> <span style="font-size: 11px; color: var(--text-dim); font-family: monospace;">(${escapeXml(primaryPr.branch)})</span>`;
+            if (primaryPr.state === 'MERGED') prBadge = `<span class="status-badge badge-merged">🟣 Fusionnée</span>`;
+            else if (primaryPr.state === 'OPEN') prBadge = `<span class="status-badge badge-open">🟢 Ouverte</span>`;
+            else prBadge = `<span class="status-badge badge-none">🔴 Fermée</span>`;
+
+            if (primaryPr.ciStatus === 'SUCCESS') ciBadge = `<span class="status-badge badge-ci-pass">✅ Pass</span>`;
+            else if (primaryPr.ciStatus === 'FAILURE') ciBadge = `<span class="status-badge badge-ci-fail">❌ Fail</span>`;
+            else if (primaryPr.ciStatus === 'IN_PROGRESS') ciBadge = `<span class="status-badge badge-ci-running">⏳ En cours</span>`;
+          }
+        } else {
+          issueCol = `<span style="font-weight: 700; color: var(--accent-cyan);">#${c.issueNumber}</span>`;
+          issueBadge = isClosed 
+            ? `<span class="status-badge badge-closed">🟣 Fermée</span>` 
+            : `<span class="status-badge badge-open">🟢 Ouverte</span>`;
+
+          if (shouldHidePr && primaryPr) {
+            prCol = `<span style="color: var(--text-dim); font-size: 11px;">🙈 PR #${primaryPr.number} masquée</span>`;
+            prBadge = `<span class="status-badge badge-none">—</span>`;
+            ciBadge = `<span class="status-badge badge-none">—</span>`;
+          } else if (primaryPr) {
+            prCol = `<a href="${escapeXml(safeUrl(primaryPr.url))}" target="_blank" style="color: var(--accent-purple); font-weight: 700; text-decoration: none;">#${primaryPr.number}</a> <span style="font-size: 11px; color: var(--text-dim); font-family: monospace;">(${escapeXml(primaryPr.branch)})</span>`;
+            if (primaryPr.state === 'MERGED') prBadge = `<span class="status-badge badge-merged">🟣 Fusionnée</span>`;
+            else if (primaryPr.state === 'OPEN') prBadge = `<span class="status-badge badge-open">🟢 Ouverte</span>`;
+            else prBadge = `<span class="status-badge badge-none">🔴 Fermée</span>`;
+
+            if (primaryPr.ciStatus === 'SUCCESS') ciBadge = `<span class="status-badge badge-ci-pass">✅ Pass</span>`;
+            else if (primaryPr.ciStatus === 'FAILURE') ciBadge = `<span class="status-badge badge-ci-fail">❌ Fail</span>`;
+            else if (primaryPr.ciStatus === 'IN_PROGRESS') ciBadge = `<span class="status-badge badge-ci-running">⏳ En cours</span>`;
+          }
+        }
+
+        const tagsHtml = (c.labels || []).slice(0, 3).map(l => `<span class="mini-tag">${escapeXml(l)}</span>`).join(' ');
+
+        html += `
+          <tr onclick="openInspector('${c.id}')" style="cursor: pointer;">
+            <td>${issueCol}</td>
+            <td style="font-weight: 600;">${escapeXml(c.title)}</td>
+            <td>${tagsHtml}</td>
+            <td>${issueBadge}</td>
+            <td>${prCol}</td>
+            <td>${prBadge}</td>
+            <td>${ciBadge}</td>
+            <td style="font-size: 11px; color: var(--text-dim);">${c.updatedAt ? escapeXml(c.updatedAt.substring(0, 10)) : '—'}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    // ============================================================
+    // RENDER: PURE-SVG DAG GRAPH VIEW
+    // ============================================================
+    function setGraphPreset(preset) {
+      graphPreset = preset;
+      document.querySelectorAll('.graph-preset-group button').forEach(btn => btn.classList.remove('active'));
+      const activeBtn = document.getElementById('btn-preset-' + (preset === 'v1.5.0' ? 'v15' : preset));
+      if (activeBtn) activeBtn.classList.add('active');
+
+      if (preset === 'refactor') {
+        activeTag = 'v1.4.0';
+      } else if (preset === 'v1.5.0' || preset === 'books') {
+        activeTag = 'v1.5.0';
+      } else if (preset === 'all') {
+        activeTag = 'ALL';
+      }
+      renderTags();
+      applyFilters();
+    }
+
+    function toggleCriticalPath() {
+      criticalPathActive = !criticalPathActive;
+      const btn = document.getElementById('btn-critical-path');
+      btn.classList.toggle('active', criticalPathActive);
+      renderGraph();
+      if (criticalPathActive) {
+        showToast('Chemin critique calculé dynamiquement sur le graphe actif !', '🎯');
+      }
+    }
+
+    function getGraphCases() {
+      const includeDeps = document.getElementById('graph-include-deps')?.checked ?? false;
+      const filtered = getFilteredCases();
+      let baseCases = [];
+
+      const refactorIds = [381, 386, 388, 383, 389, 392, 393, 384, 385, 406, 380, 382, 387, 415, 355, 390, 396, 395, 391, 414, 413, 379, 292, 77];
+      const designIds = [293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 330, 331, 332, 333, 335, 336, 337];
+      const bookIds = [298, 322, 323, 324, 325, 326, 327, 328, 329, 334];
+
+      if (graphPreset === 'refactor') {
+        baseCases = filtered.filter(c => refactorIds.includes(c.effectiveNumber) || (c.labels || []).includes('v1.4.0'));
+      } else if (graphPreset === 'design') {
+        baseCases = filtered.filter(c => designIds.includes(c.effectiveNumber));
+      } else if (graphPreset === 'v1.5.0' || graphPreset === 'books') {
+        baseCases = filtered.filter(c => (c.labels || []).includes('v1.5.0') || (c.milestone && c.milestone.includes('1.5')));
+      } else {
+        baseCases = filtered;
+      }
+
+      // If preset has 0 matches (e.g. searching a keyword), fallback to filtered cases
+      if (baseCases.length === 0 && filtered.length > 0 && graphPreset !== 'tag') {
+        baseCases = filtered;
+      }
+
+      if (!includeDeps || baseCases.length === 0) return baseCases;
+
+      const caseMap = {};
+      currentCases.forEach(c => { caseMap[c.effectiveNumber] = c; });
+      const currentIds = new Set(baseCases.map(c => c.effectiveNumber));
+      const toAdd = [];
+
+      baseCases.forEach(c => {
+        (c.deps || []).forEach(depNum => {
+          if (!currentIds.has(depNum) && caseMap[depNum]) {
+            toAdd.push(caseMap[depNum]);
+            currentIds.add(depNum);
+          }
+        });
+      });
+
+      return baseCases.concat(toAdd);
+    }
+
+    function renderGraph() {
+      const columnsLayer = document.getElementById('columns-layer');
+      const edgesLayer = document.getElementById('edges-layer');
+      const nodesLayer = document.getElementById('nodes-layer');
+      columnsLayer.innerHTML = '';
+      edgesLayer.innerHTML = '';
+      nodesLayer.innerHTML = '';
+      nodeCoords.clear();
+
+      const activeCases = getGraphCases();
+      if (activeCases.length === 0) {
+        columnsLayer.innerHTML = `
+          <text x="500" y="220" text-anchor="middle" fill="#64748b" font-size="16" font-weight="700">
+            Aucune issue ne correspond aux filtres sélectionnés
+          </text>
+          <text x="500" y="250" text-anchor="middle" fill="#475569" font-size="13">
+            Modifiez la recherche, le filtre d'état ou le tag pour afficher des chantiers
+          </text>
+        `;
+        return;
+      }
+
+      const activeCaseMap = {};
+      activeCases.forEach(c => { activeCaseMap[c.effectiveNumber] = c; });
+
+      // 1. Dynamic Topological Layer calculation for active set
+      const localLayers = {};
+      function getLocalLayer(c, visited = new Set()) {
+        if (localLayers[c.effectiveNumber] !== undefined) return localLayers[c.effectiveNumber];
+        if (visited.has(c.effectiveNumber)) return 0;
+        visited.add(c.effectiveNumber);
+
+        const visibleDeps = (c.deps || []).filter(d => activeCaseMap[d]);
+        let l = 0;
+        if (visibleDeps.length > 0) {
+          l = Math.max(...visibleDeps.map(d => getLocalLayer(activeCaseMap[d], visited))) + 1;
+        }
+        visited.delete(c.effectiveNumber);
+        localLayers[c.effectiveNumber] = l;
+        return l;
+      }
+
+      activeCases.forEach(c => getLocalLayer(c));
+
+      // 2. Dynamic CPM (Critical Path Method) calculation
+      const activeDependents = {};
+      activeCases.forEach(c => { activeDependents[c.effectiveNumber] = []; });
+      activeCases.forEach(c => {
+        const v = c.effectiveNumber;
+        (c.deps || []).forEach(u => {
+          if (activeCaseMap[u]) {
+            activeDependents[u].push(v);
+          }
+        });
+      });
+
+      const downstreamSpan = {};
+      function getDownstreamSpan(num, visited = new Set()) {
+        if (downstreamSpan[num] !== undefined) return downstreamSpan[num];
+        if (visited.has(num)) return 0;
+        visited.add(num);
+        const children = activeDependents[num] || [];
+        let s = 0;
+        if (children.length > 0) {
+          s = Math.max(...children.map(ch => getDownstreamSpan(ch, visited))) + 1;
+        }
+        visited.delete(num);
+        downstreamSpan[num] = s;
+        return s;
+      }
+      activeCases.forEach(c => getDownstreamSpan(c.effectiveNumber));
+
+      let maxChainLen = 0;
+      activeCases.forEach(c => {
+        const num = c.effectiveNumber;
+        const total = (localLayers[num] || 0) + (downstreamSpan[num] || 0) + 1;
+        if (total > maxChainLen) maxChainLen = total;
+      });
+
+      const dynamicCriticalNodes = new Set();
+      const dynamicCriticalEdges = new Set();
+
+      if (maxChainLen > 1) {
+        activeCases.forEach(c => {
+          const num = c.effectiveNumber;
+          const total = (localLayers[num] || 0) + (downstreamSpan[num] || 0) + 1;
+          if (total === maxChainLen) {
+            dynamicCriticalNodes.add(num);
+          }
+        });
+
+        activeCases.forEach(c => {
+          const v = c.effectiveNumber;
+          if (dynamicCriticalNodes.has(v)) {
+            (c.deps || []).forEach(u => {
+              if (dynamicCriticalNodes.has(u) && localLayers[v] === (localLayers[u] + 1)) {
+                dynamicCriticalEdges.add(u + '->' + v);
+              }
+            });
+          }
+        });
+      }
+
+      // Update button text and container class
+      const critBtn = document.getElementById('btn-critical-path');
+      if (critBtn) {
+        if (maxChainLen > 1) {
+          critBtn.innerHTML = criticalPathActive 
+            ? `🎯 Chemin critique (${maxChainLen} étapes)` 
+            : `🎯 Chemin critique (${maxChainLen} ét.)`;
+          critBtn.disabled = false;
+          critBtn.style.opacity = '1';
+        } else {
+          critBtn.innerHTML = '🎯 Chemin critique (aucun)';
+          critBtn.disabled = true;
+          critBtn.style.opacity = '0.5';
+        }
+      }
+
+      const svgContainer = document.getElementById('graph-view-container');
+      if (svgContainer) {
+        svgContainer.classList.toggle('graph-critical-mode', criticalPathActive && maxChainLen > 1);
+      }
+
+      // 3. Group into layer columns
+      const layersMap = new Map();
+      activeCases.forEach(c => {
+        const l = localLayers[c.effectiveNumber] || 0;
+        if (!layersMap.has(l)) layersMap.set(l, []);
+        layersMap.get(l).push(c);
+      });
+      currentLayersMap = layersMap;
+
+      const layerKeys = Array.from(layersMap.keys()).sort((a,b) => a - b);
+      let maxLayerLen = 0;
+      layersMap.forEach(list => { if (list.length > maxLayerLen) maxLayerLen = list.length; });
+      const totalHeight = Math.max(850, maxLayerLen * NODE_GAP_Y + 140);
+
+      // Render layer column backgrounds & headers with copy button
+      layerKeys.forEach(lIdx => {
+        const colX = 60 + lIdx * LAYER_GAP_X;
+        const colWidth = NODE_WIDTH + 40;
+        const list = layersMap.get(lIdx) || [];
+        
+        const colRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        colRect.setAttribute('x', colX - 20);
+        colRect.setAttribute('y', 20);
+        colRect.setAttribute('width', colWidth);
+        colRect.setAttribute('height', totalHeight);
+        colRect.setAttribute('class', 'layer-header-rect');
+        colRect.setAttribute('rx', '12');
+        columnsLayer.appendChild(colRect);
+
+        const colText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        colText.setAttribute('x', colX + NODE_WIDTH / 2);
+        colText.setAttribute('y', 42);
+        colText.setAttribute('text-anchor', 'middle');
+        colText.setAttribute('class', 'layer-header-text');
+        colText.textContent = `NIVEAU ${lIdx} (${list.length})`;
+        columnsLayer.appendChild(colText);
+
+        // Copy button in column header
+        const copyG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        copyG.setAttribute('class', 'col-copy-btn');
+        copyG.setAttribute('transform', `translate(${colX + (NODE_WIDTH - 130) / 2}, 54)`);
+        copyG.onclick = (e) => {
+          e.stopPropagation();
+          copyColumnIssues(lIdx);
+        };
+
+        const copyBg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        copyBg.setAttribute('width', '130');
+        copyBg.setAttribute('height', '24');
+        copyBg.setAttribute('rx', '12');
+        copyBg.setAttribute('class', 'col-copy-bg');
+        copyG.appendChild(copyBg);
+
+        const copyText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        copyText.setAttribute('x', '65');
+        copyText.setAttribute('y', '16');
+        copyText.setAttribute('text-anchor', 'middle');
+        copyText.setAttribute('class', 'col-copy-text');
+        copyText.textContent = `📋 Copier (${list.length})`;
+        copyG.appendChild(copyText);
+
+        columnsLayer.appendChild(copyG);
+      });
+
+      // Compute node coordinates
+      layerKeys.forEach(lIdx => {
+        const list = layersMap.get(lIdx);
+        // sort by critical first, then issue number
+        list.sort((a, b) => (dynamicCriticalNodes.has(b.effectiveNumber) ? 1 : 0) - (dynamicCriticalNodes.has(a.effectiveNumber) ? 1 : 0) || a.effectiveNumber - b.effectiveNumber);
+
+        const layerHeight = list.length * NODE_GAP_Y;
+        const startY = Math.max(95, (totalHeight - layerHeight) / 2 + 45);
+
+        list.forEach((c, idx) => {
+          const x = 60 + lIdx * LAYER_GAP_X;
+          const y = startY + idx * NODE_GAP_Y;
+          nodeCoords.set(c.effectiveNumber, { x, y, case: c });
+        });
+      });
+
+      // 3. Draw Edges (Exact Cubic Bezier Curves between rightCenter of source & leftCenter of target)
+      activeCases.forEach(c => {
+        const targetCoord = nodeCoords.get(c.effectiveNumber);
+        if (!targetCoord) return;
+
+        (c.deps || []).forEach(depNum => {
+          const sourceCoord = nodeCoords.get(depNum);
+          if (!sourceCoord) return; // GUARANTEE: Never draw link into the void!
+
+          const isCrit = criticalPathActive && dynamicCriticalEdges.has(depNum + '->' + c.effectiveNumber);
+
+          const x1 = sourceCoord.x + NODE_WIDTH;
+          const y1 = sourceCoord.y + NODE_HEIGHT / 2;
+          const x2 = targetCoord.x;
+          const y2 = targetCoord.y + NODE_HEIGHT / 2;
+          const cx1 = x1 + (x2 - x1) * 0.5;
+          const cx2 = x2 - (x2 - x1) * 0.5;
+
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`);
+          path.setAttribute('class', `edge-path edge-from-${depNum} edge-to-${c.effectiveNumber} ${isCrit ? 'critical-edge' : ''}`);
+          path.setAttribute('marker-end', isCrit ? 'url(#arrow-critical)' : 'url(#arrow)');
+          edgesLayer.appendChild(path);
+        });
+      });
+
+      // 4. Draw SVG Nodes
+      activeCases.forEach(c => {
+        const coord = nodeCoords.get(c.effectiveNumber);
+        if (!coord) return;
+
+        const isStandalone = c.type === 'standalone_pr';
+        const isClosed = c.state === 'CLOSED' || (isStandalone && c.primaryPr && (c.primaryPr.state === 'MERGED' || c.primaryPr.state === 'CLOSED'));
+        const primaryPr = c.primaryPr;
+
+        const isCritNode = dynamicCriticalNodes.has(c.effectiveNumber);
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', `node-group node-${c.effectiveNumber} ${isCritNode ? 'critical-node' : ''}`);
+        g.setAttribute('transform', `translate(${coord.x}, ${coord.y})`);
+        g.setAttribute('onclick', `handleNodeClick(${c.effectiveNumber})`);
+
+        let trackColor = '#38bdf8';
+        if (c.track === 'Architecture') trackColor = '#6366f1';
+        else if (c.track === 'Cache & Isar') trackColor = '#10b981';
+        else if (c.track === 'Fiche Média') trackColor = '#f59e0b';
+        else if (c.track === 'Listes & Biblio') trackColor = '#06b6d4';
+        else if (c.track === 'Swipe') trackColor = '#ec4899';
+        else if (c.track === 'Performance') trackColor = '#a855f7';
+        else if (c.track === 'Réglages & Profil') trackColor = '#8b5cf6';
+        else if (c.track === 'Validation & CI') trackColor = '#ef4444';
+
+        // Title split for two SVG lines
+        const cleanTitle = escapeXml(c.title || '');
+        const words = cleanTitle.split(' ');
+        let l1 = '';
+        let l2 = '';
+        words.forEach(w => {
+          if ((l1 + ' ' + w).length <= 32 && !l2) {
+            l1 += (l1 ? ' ' : '') + w;
+          } else {
+            l2 += (l2 ? ' ' : '') + w;
+          }
+        });
+        if (l2.length > 35) l2 = l2.substring(0, 32) + '...';
+
+        // Render SVG tags row with semantic theme classes
+        let tagX = 12;
+        let tagsSvg = '';
+        const maxTagsX = NODE_WIDTH - 12;
+        const labelsList = (c.labels || []).slice(0, 4);
+
+        labelsList.forEach(lbl => {
+          if (tagX > maxTagsX - 25) return;
+          const displayLbl = lbl.length > 14 ? lbl.substring(0, 12) + '..' : lbl;
+          const tagW = Math.min(maxTagsX - tagX, displayLbl.length * 6.2 + 12);
+
+          let tagClass = 'tag-default';
+          if (lbl.startsWith('v1.')) {
+            tagClass = 'tag-v';
+          } else if (lbl === 'bug') {
+            tagClass = 'tag-bug';
+          } else if (lbl === 'enhancement' || lbl === 'feature') {
+            tagClass = 'tag-enhancement';
+          } else if (lbl.startsWith('P1') || lbl.startsWith('P0')) {
+            tagClass = 'tag-priority';
+          } else if (lbl === 'PR Directe' || lbl === 'release') {
+            tagClass = 'tag-release';
+          }
+
+          let tagIndex = selectableTags.indexOf(lbl);
+          if (tagIndex < 0) tagIndex = 0;
+
+          tagsSvg += `
+            <g class="svg-node-tag ${tagClass}" onclick="event.stopPropagation(); selectTagAt(${tagIndex})">
+              <rect class="svg-tag-bg" x="${tagX}" y="67" width="${tagW}" height="16" rx="4" ry="4" />
+              <text class="svg-tag-text" x="${tagX + tagW / 2}" y="78.5" text-anchor="middle" font-size="9" font-weight="700">${escapeXml(displayLbl)}</text>
+            </g>
+          `;
+          tagX += tagW + 5;
+        });
+
+        if (!tagsSvg) {
+          tagsSvg = `<text class="node-no-tags" x="12" y="78.5" font-size="9.5" font-style="italic">Sans label</text>`;
+        }
+
+        // PR & CI footer content with theme classes
+        const hideClosedPrs = document.getElementById('toggle-hide-closed-prs')?.checked || (document.getElementById('filter-issue-state')?.value === 'CLOSED');
+        const shouldHidePr = isClosed && hideClosedPrs;
+        let footerSvg = '';
+        if (shouldHidePr) {
+          footerSvg = `
+            <text class="node-footer-none" x="12" y="103" font-size="10">🔒 Issue fermée</text>
+            <text class="node-footer-none" x="${NODE_WIDTH - 12}" y="103" text-anchor="end" font-size="9.5">PR masquée</text>
+          `;
+        } else if (isStandalone && primaryPr) {
+          let ciClass = 'ci-none';
+          let ciText = '⚪ N/A';
+          if (primaryPr.ciStatus === 'SUCCESS') { ciClass = 'ci-pass'; ciText = '✅ CI Pass'; }
+          else if (primaryPr.ciStatus === 'FAILURE') { ciClass = 'ci-fail'; ciText = '❌ CI Fail'; }
+          else if (primaryPr.ciStatus === 'IN_PROGRESS') { ciClass = 'ci-running'; ciText = '⏳ En cours'; }
+
+          footerSvg = `
+            <text class="node-footer-branch" x="12" y="103" font-size="10">🌿 ${escapeXml(primaryPr.branch ? (primaryPr.branch.length > 18 ? primaryPr.branch.substring(0, 16) + '..' : primaryPr.branch) : 'direct')}</text>
+            <text class="node-footer-ci ${ciClass}" x="${NODE_WIDTH - 12}" y="103" text-anchor="end" font-weight="700" font-size="10.5">${ciText}</text>
+          `;
+        } else if (primaryPr) {
+          const prClass = primaryPr.state === 'MERGED' ? 'pr-merged' : (primaryPr.state === 'OPEN' ? 'pr-open' : 'pr-closed');
+          let ciClass = 'ci-none';
+          let ciText = '⚪ N/A';
+          if (primaryPr.ciStatus === 'SUCCESS') { ciClass = 'ci-pass'; ciText = '✅ CI Pass'; }
+          else if (primaryPr.ciStatus === 'FAILURE') { ciClass = 'ci-fail'; ciText = '❌ CI Fail'; }
+          else if (primaryPr.ciStatus === 'IN_PROGRESS') { ciClass = 'ci-running'; ciText = '⏳ En cours'; }
+
+          footerSvg = `
+            <text class="node-footer-pr ${prClass}" x="12" y="103" font-weight="700" font-size="10.5">PR #${primaryPr.number} (${escapeXml(primaryPr.state)})</text>
+            <text class="node-footer-ci ${ciClass}" x="${NODE_WIDTH - 12}" y="103" text-anchor="end" font-weight="700" font-size="10.5">${ciText}</text>
+          `;
+        } else {
+          footerSvg = `
+            <text class="node-footer-none" x="12" y="103" font-size="10">⚪ Pas de PR</text>
+            <text class="node-footer-suggested" x="${NODE_WIDTH - 12}" y="103" text-anchor="end" font-family="monospace" font-size="9.5">${escapeXml(c.suggestedBranch.substring(0, 20))}...</text>
+          `;
+        }
+
+        g.innerHTML = `
+          <rect class="node-bg" width="${NODE_WIDTH}" height="${NODE_HEIGHT}" rx="10" ry="10" />
+          <rect class="node-header-bg" x="0" y="0" width="${NODE_WIDTH}" height="26" rx="10" ry="10" />
+          <rect class="node-header-bg" x="0" y="18" width="${NODE_WIDTH}" height="8" />
+          <line class="node-header-line" x1="0" y1="26" x2="${NODE_WIDTH}" y2="26" stroke-width="1" />
+          <circle cx="14" cy="13" r="4" fill="${trackColor}" />
+          <text class="node-id-text ${isStandalone ? 'id-pr' : 'id-issue'}" x="24" y="17" font-weight="700" font-size="11" font-family="monospace">${isStandalone ? 'PR #' + c.prNumber : 'Issue #' + c.issueNumber}</text>
+          <text class="node-state-text ${isStandalone ? (primaryPr && primaryPr.state === 'MERGED' ? 'state-closed' : 'state-open') : (isClosed ? 'state-closed' : 'state-open')}" x="${NODE_WIDTH - 12}" y="17" text-anchor="end" font-size="9.5" font-weight="700">
+            ${isStandalone ? (primaryPr && primaryPr.state === 'MERGED' ? '🟣 FUSIONNÉE' : '🟢 OUVERTE') : (isClosed ? '🟣 FERMÉE' : '🟢 OUVERTE')}
+          </text>
+          <text class="node-title-l1" x="12" y="42" font-size="11" font-weight="700">${l1}</text>
+          <text class="node-title-l2" x="12" y="55" font-size="10.5" font-weight="500">${l2}</text>
+          ${tagsSvg}
+          <line class="node-divider-line" x1="8" y1="89" x2="${NODE_WIDTH - 8}" y2="89" stroke-width="1" />
+          ${footerSvg}
+        `;
+
+        nodesLayer.appendChild(g);
+      });
+
+      updateGraphTransform();
+    }
+
+    
+    function copyColumnIssues(lIdx) {
+      if (!currentLayersMap || !currentLayersMap.has(lIdx)) {
+        showToast('Aucune issue trouvée dans cette colonne', '⚠️');
+        return;
+      }
+      const list = currentLayersMap.get(lIdx) || [];
+      if (list.length === 0) {
+        showToast('Aucune issue trouvée dans cette colonne', '⚠️');
+        return;
+      }
+
+      const lines = list.map(c => {
+        if (c.issue) {
+          return '#' + c.issue.number + ' - ' + c.issue.title;
+        } else if (c.pr) {
+          return 'PR #' + c.pr.number + ' - ' + c.pr.title;
+        }
+        return '#' + c.effectiveNumber + ' - ' + (c.title || '');
+      });
+
+      const text = lines.join(String.fromCharCode(10));
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(`${list.length} chantiers du Niveau ${lIdx} copiés !`, '📋');
+        }).catch(() => {
+          fallbackCopyText(text, list.length, lIdx);
+        });
+      } else {
+        fallbackCopyText(text, list.length, lIdx);
+      }
+    }
+
+    function fallbackCopyText(text, count, lIdx) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${count} chantiers du Niveau ${lIdx} copiés !`, '📋');
+      } catch (e) {
+        showToast('Erreur lors de la copie', '⚠️');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function handleNodeClick(issueNum) {
+      if (selectedIssueNumber === issueNum) {
+        clearSelection();
+        return;
+      }
+      selectedIssueNumber = issueNum;
+
+      // Find all upstream ancestors and downstream children
+      const ancestors = new Set();
+      const descendants = new Set();
+
+      function getAncestors(num) {
+        const node = nodeCoords.get(num);
+        if (!node) return;
+        (node.case.deps || []).forEach(d => {
+          if (!ancestors.has(d)) {
+            ancestors.add(d);
+            getAncestors(d);
+          }
+        });
+      }
+
+      function getDescendants(num) {
+        const node = nodeCoords.get(num);
+        if (!node) return;
+        (node.case.dependents || []).forEach(d => {
+          if (!descendants.has(d)) {
+            descendants.add(d);
+            getDescendants(d);
+          }
+        });
+      }
+
+      getAncestors(issueNum);
+      getDescendants(issueNum);
+
+      // Highlight/dim nodes
+      document.querySelectorAll('.node-group').forEach(el => {
+        el.classList.remove('selected', 'highlight-dep', 'highlight-child', 'dimmed');
+      });
+
+      nodeCoords.forEach((coord, num) => {
+        const el = document.querySelector(`.node-${num}`);
+        if (!el) return;
+        if (num === issueNum) el.classList.add('selected');
+        else if (ancestors.has(num)) el.classList.add('highlight-dep');
+        else if (descendants.has(num)) el.classList.add('highlight-child');
+        else el.classList.add('dimmed');
+      });
+
+      // Highlight/dim edges
+      document.querySelectorAll('.edge-path').forEach(edge => {
+        edge.classList.remove('highlight-dep', 'highlight-child', 'dimmed');
+        const fromClass = Array.from(edge.classList).find(c => c.startsWith('edge-from-'));
+        const toClass = Array.from(edge.classList).find(c => c.startsWith('edge-to-'));
+        if (!fromClass || !toClass) return;
+
+        const fromNum = parseInt(fromClass.replace('edge-from-', ''));
+        const toNum = parseInt(toClass.replace('edge-to-', ''));
+
+        if (toNum === issueNum || ancestors.has(toNum) && ancestors.has(fromNum)) {
+          edge.classList.add('highlight-dep');
+          edge.setAttribute('marker-end', 'url(#arrow-highlight-dep)');
+        } else if (fromNum === issueNum || descendants.has(fromNum) && descendants.has(toNum)) {
+          edge.classList.add('highlight-child');
+          edge.setAttribute('marker-end', 'url(#arrow-highlight-child)');
+        } else {
+          edge.classList.add('dimmed');
+          edge.setAttribute('marker-end', 'url(#arrow)');
+        }
+      });
+
+      const targetCase = currentCases.find(c => c.effectiveNumber === issueNum);
+      if (targetCase) {
+        openInspector(targetCase.id);
+      } else {
+        openInspector('issue-' + issueNum);
+      }
+    }
+
+    function clearSelection() {
+      closeInspector();
+    }
+
+    function updateGraphTransform() {
+      const vp = document.getElementById('viewport-transform');
+      if (vp) {
+        vp.setAttribute('transform', `translate(${graphPanX}, ${graphPanY}) scale(${graphScale})`);
+      }
+    }
+
+    function graphZoom(factor) {
+      graphScale = Math.max(0.25, Math.min(2.5, graphScale * factor));
+      updateGraphTransform();
+    }
+
+    function graphResetZoom() {
+      graphScale = 0.95;
+      graphPanX = 60;
+      graphPanY = 80;
+      updateGraphTransform();
+    }
+
+    function graphFit() {
+      graphScale = 0.7;
+      graphPanX = 40;
+      graphPanY = 40;
+      updateGraphTransform();
+    }
+
+    // SVG Drag & Pan
+    const svgEl = document.getElementById('graph-svg');
+    svgEl.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.node-group') || e.target.closest('button')) return;
+      isDragging = true;
+      dragStartX = e.clientX - graphPanX;
+      dragStartY = e.clientY - graphPanY;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      graphPanX = e.clientX - dragStartX;
+      graphPanY = e.clientY - dragStartY;
+      updateGraphTransform();
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDragging = false;
+    });
+
+    svgEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+      graphZoom(zoomFactor);
+    }, { passive: false });
+
+    svgEl.addEventListener('click', (e) => {
+      if (e.target.closest('.node-group') || e.target.closest('button') || e.target.closest('.graph-top-bar')) return;
+      closeInspector();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeInspector();
+        closeTokenModal();
+      }
+    });
+
+    // ============================================================
+    // VIEW SWITCHER
+    // ============================================================
+    function switchView(viewName) {
+      currentView = viewName;
+      document.getElementById('btn-view-cards').classList.toggle('active', viewName === 'cards');
+      document.getElementById('btn-view-graph').classList.toggle('active', viewName === 'graph');
+      document.getElementById('btn-view-table').classList.toggle('active', viewName === 'table');
+
+      document.getElementById('cases-grid-container').style.display = viewName === 'cards' ? 'grid' : 'none';
+      document.getElementById('graph-view-container').style.display = viewName === 'graph' ? 'block' : 'none';
+      document.getElementById('table-view-container').style.display = viewName === 'table' ? 'block' : 'none';
+
+      applyFilters();
+    }
+
+    // ============================================================
+    // SIDE INSPECTOR DRAWER
+    // ============================================================
+    function openInspector(caseId) {
+      const c = currentCases.find(item => item.id === caseId || (item.issueNumber && ('issue-' + item.issueNumber) === caseId) || (item.prNumber && ('pr-' + item.prNumber) === caseId));
+      if (!c) return;
+
+      const isStandalone = c.type === 'standalone_pr';
+      selectedIssueNumber = c.effectiveNumber;
+
+      // Highlight selected card in cards grid
+      document.querySelectorAll('.case-card').forEach(card => card.classList.remove('selected'));
+      const cardEl = document.getElementById('card-' + c.id);
+      if (cardEl) cardEl.classList.add('selected');
+
+      // Highlight selected row in table view
+      document.querySelectorAll('#table-body tr').forEach(row => row.classList.remove('selected-row'));
+
+      const drawer = document.getElementById('inspector-drawer');
+      if (isStandalone) {
+        const prState = c.primaryPr ? c.primaryPr.state : 'MERGED';
+        const stBadge = prState === 'MERGED' 
+          ? '<span class="status-badge badge-merged">Fusionnée</span>' 
+          : (prState === 'OPEN' ? '<span class="status-badge badge-open">Ouverte</span>' : '<span class="status-badge badge-none">Fermée</span>');
+
+        document.getElementById('drawer-title').innerHTML = `
+          <span style="color: var(--accent-purple);">🔀 PR Directe #${c.prNumber}</span>
+          ${stBadge}
+        `;
+      } else {
+        document.getElementById('drawer-title').innerHTML = `
+          <span style="color: var(--accent-cyan);">Issue #${c.issueNumber}</span>
+          ${c.state === 'CLOSED' ? '<span class="status-badge badge-closed">Fermée</span>' : '<span class="status-badge badge-open">Ouverte</span>'}
+        `;
+      }
+
+      let prDetailsHtml = '';
+      if (c.hasPr && c.prs) {
+        prDetailsHtml = c.prs.map(p => {
+          const checksList = (p.checks || []).map(chk => `
+            <div style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border-subtle); font-size: 11.5px;">
+              <span>${escapeXml(chk.name)}</span>
+              <span style="font-weight: 700; color: ${chk.conclusion === 'SUCCESS' ? 'var(--accent-green)' : 'var(--accent-rose)'};">
+                ${chk.conclusion === 'SUCCESS' ? '✓ Succès' : (escapeXml(chk.conclusion) || 'En attente')}
+              </span>
+            </div>
+          `).join('');
+
+          return `
+            <div style="background: var(--bg-dark); border: 1px solid var(--border-card); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 10px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                <span style="font-weight: 700; color: var(--accent-purple);">
+                  <a href="${escapeXml(safeUrl(p.url))}" target="_blank" style="color: inherit;">Pull Request #${p.number} ↗</a>
+                </span>
+                <span class="status-badge ${p.state === 'MERGED' ? 'badge-merged' : 'badge-open'}">${escapeXml(p.state)}</span>
+              </div>
+              <div style="font-size: 11px; font-family: monospace; color: var(--accent-cyan); margin-bottom: 8px;">
+                🌿 ${escapeXml(p.branch)}
+              </div>
+              <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 10px;">
+                ${p.mergedAt ? 'Fusionnée le ' + escapeXml(p.mergedAt.substring(0, 10)) : 'Créée le ' + (p.createdAt ? escapeXml(p.createdAt.substring(0, 10)) : '—')}
+              </div>
+              <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--text-dim); margin-bottom: 4px;">
+                Vérifications CI (${(p.checks || []).length})
+              </div>
+              <div style="margin-top: 4px;">
+                ${checksList || '<span style="font-size: 11px; color: var(--text-dim);">Aucun check enregistré</span>'}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        prDetailsHtml = `
+          <div style="font-size: 12px; color: var(--text-dim); margin-bottom: 10px;">
+            Aucune PR liée pour cette issue.
+          </div>
+          <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--text-dim); margin-bottom: 6px;">
+            Branche de travail conseillée
+          </div>
+          <div class="drawer-code-block" style="margin-bottom: 10px;">
+            git checkout -b ${escapeXml(c.suggestedBranch)}
+          </div>
+        `;
+      }
+
+      const labelsHtml = (c.labels || []).map(l => `<span class="mini-tag">${escapeXml(l)}</span>`).join(' ');
+
+      if (isStandalone) {
+        const p = c.primaryPr;
+        const checksList = p && (p.checks || []).map(chk => `
+          <div style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border-subtle); font-size: 11.5px;">
+            <span>${escapeXml(chk.name)}</span>
+            <span style="font-weight: 700; color: ${chk.conclusion === 'SUCCESS' ? 'var(--accent-green)' : 'var(--accent-rose)'};">
+              ${chk.conclusion === 'SUCCESS' ? '✓ Succès' : (escapeXml(chk.conclusion) || 'En attente')}
+            </span>
+          </div>
+        `).join('');
+
+        document.getElementById('drawer-body').innerHTML = `
+          <div class="drawer-section">
+            <div class="drawer-section-title">🔀 PR Directe (Sans Issue Déclarée)</div>
+            <div style="font-size: 14px; font-weight: 700; line-height: 1.4; margin-bottom: 8px;">${escapeXml(c.title)}</div>
+            <div style="margin-bottom: 12px;">${labelsHtml}</div>
+            <div style="font-size: 11px; font-family: monospace; color: var(--accent-cyan); margin-bottom: 8px;">
+              🌿 Branche : ${escapeXml(p ? p.branch : 'main')}
+            </div>
+            <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 12px;">
+              ${p && p.mergedAt ? 'Fusionnée le ' + escapeXml(p.mergedAt.substring(0, 10)) : 'Créée le ' + (c.createdAt ? escapeXml(c.createdAt.substring(0, 10)) : '—')}
+            </div>
+            <a href="${escapeXml(safeUrl(c.url))}" target="_blank" class="btn btn-primary" style="width: 100%; justify-content: center;">
+              Voir la Pull Request sur GitHub ↗
+            </a>
+          </div>
+
+          <div class="drawer-section">
+            <div class="drawer-section-title">⚡ Vérifications & Statut CI (${p && (p.checks || []).length})</div>
+            <div style="background: var(--bg-dark); border: 1px solid var(--border-card); border-radius: var(--radius-sm); padding: 12px;">
+              ${checksList || '<span style="font-size: 11px; color: var(--text-dim);">Aucun check détaillé enregistré</span>'}
+            </div>
+          </div>
+
+          <div class="drawer-section">
+            <div class="drawer-section-title">📝 Contenu de la PR</div>
+            <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6; max-height: 250px; overflow-y: auto; white-space: pre-wrap;">
+              ${escapeXml(c.body) || 'Pas de description fournie.'}
+            </div>
+          </div>
+        `;
+      } else {
+        // Dependency relations chips in drawer
+        const depsChips = (c.deps || []).map(d => `<span class="mini-tag" style="cursor: pointer;" onclick="handleNodeClick(${d})">#${d}</span>`).join(' ') || '<span style="color: var(--text-dim); font-size: 11px;">Aucune (Niveau 0)</span>';
+        const childChips = (c.dependents || []).map(d => `<span class="mini-tag" style="cursor: pointer;" onclick="handleNodeClick(${d})">#${d}</span>`).join(' ') || '<span style="color: var(--text-dim); font-size: 11px;">Aucun</span>';
+
+        document.getElementById('drawer-body').innerHTML = `
+          <div class="drawer-section">
+            <div class="drawer-section-title">📌 Informations de l'Issue</div>
+            <div style="font-size: 14px; font-weight: 700; line-height: 1.4; margin-bottom: 8px;">${escapeXml(c.title)}</div>
+            <div style="margin-bottom: 12px;">${labelsHtml}</div>
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+              <div style="flex: 1; font-size: 11px;">
+                <span style="color: var(--text-dim);">Dépend de :</span><br>
+                <div style="margin-top: 4px;">${depsChips}</div>
+              </div>
+              <div style="flex: 1; font-size: 11px;">
+                <span style="color: var(--text-dim);">Débloque :</span><br>
+                <div style="margin-top: 4px;">${childChips}</div>
+              </div>
+            </div>
+            <a href="${escapeXml(safeUrl(c.url))}" target="_blank" class="btn btn-primary" style="width: 100%; justify-content: center;">
+              Voir l'Issue sur GitHub ↗
+            </a>
+          </div>
+
+          <div class="drawer-section">
+            <div class="drawer-section-title">🔀 Pull Request(s) & CI</div>
+            ${prDetailsHtml}
+          </div>
+
+          <div class="drawer-section">
+            <div class="drawer-section-title">📝 Description de l'Issue</div>
+            <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6; max-height: 250px; overflow-y: auto; white-space: pre-wrap;">
+              ${escapeXml(c.body) || 'Pas de description fournie.'}
+            </div>
+          </div>
+        `;
+      }
+
+      drawer.classList.add('open');
+    }
+
+    function closeInspector() {
+      // 1. Hide inspector drawer
+      const drawer = document.getElementById('inspector-drawer');
+      if (drawer) drawer.classList.remove('open');
+
+      // 2. Clear graph focus & un-dim all nodes and edges
+      selectedIssueNumber = null;
+      document.querySelectorAll('.node-group').forEach(el => {
+        el.classList.remove('selected', 'highlight-dep', 'highlight-child', 'dimmed');
+      });
+      document.querySelectorAll('.edge-path').forEach(edge => {
+        edge.classList.remove('highlight-dep', 'highlight-child', 'dimmed');
+        const isCrit = criticalPathActive && edge.classList.contains('critical-edge');
+        edge.setAttribute('marker-end', isCrit ? 'url(#arrow-critical)' : 'url(#arrow)');
+      });
+
+      // 3. Clear card selection in cards view
+      document.querySelectorAll('.case-card').forEach(card => {
+        card.classList.remove('selected');
+      });
+
+      // 4. Clear table row selection in table view
+      document.querySelectorAll('#table-body tr').forEach(row => {
+        row.classList.remove('selected-row');
+      });
+    }
+
+    function clearSelection() {
+      closeInspector();
+    }
+
+    // ============================================================
+    // CHARGEMENT AUTOMATIQUE DES NOUVELLES ISSUES (GitHub API Live Sync)
+    // ============================================================
+    async function autoSyncGitHub(silent = false) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-label');
+      const bar = document.getElementById('update-progress-bar');
+      const icon = document.getElementById('refresh-icon');
+
+      if (!silent) {
+        dot.classList.add('syncing');
+        label.innerText = 'Sync en cours...';
+        bar.style.width = '15%';
+        if (icon) icon.style.animation = 'pulse 0.8s infinite';
+      }
+
+      const token = localStorage.getItem('mediavore_github_token') || '';
+      const headers = { 'Accept': 'application/vnd.github.v3+json' };
+      if (token) headers['Authorization'] = 'token ' + token;
+
+      try {
+        bar.style.width = '25%';
+        // Pagination complète : l'API renvoie les éléments les plus récents d'abord.
+        // Toute page non chargée laisse les anciennes issues/PR figées à l'état du snapshot.
+        async function fetchAllPages(baseUrl) {
+          const all = [];
+          for (let page = 1; page <= 50; page++) {
+            const res = await fetch(`${baseUrl}&per_page=100&page=${page}`, { headers });
+            if (!res.ok) {
+              if (res.status === 403 || res.status === 429) {
+                throw new Error('Limite API GitHub atteinte. Renseignez un token dans "🔑 Token" pour continuer.');
+              }
+              throw new Error(`Erreur API GitHub ${res.status} (page ${page}) : synchronisation incomplète.`);
+            }
+            const batch = await res.json();
+            if (!Array.isArray(batch) || batch.length === 0) break;
+            all.push(...batch);
+            if (batch.length < 100) break;
+          }
+          return all;
+        }
+
+        const fetchedItems = await fetchAllPages('https://api.github.com/repos/Zimberts/MediaVore/issues?state=all');
+        bar.style.width = '65%';
+
+        const fetchedPulls = await fetchAllPages('https://api.github.com/repos/Zimberts/MediaVore/pulls?state=all');
+        bar.style.width = '85%';
+
+        const issueMap = {};
+        currentCases.forEach(c => { issueMap[c.issueNumber] = c; });
+
+        let newIssuesCount = 0;
+        let updatedCount = 0;
+
+        fetchedItems.forEach(item => {
+          if (item.pull_request) return;
+
+          const num = item.number;
+          const labels = (item.labels || []).map(l => l.name);
+          const state = item.state ? item.state.toUpperCase() : 'OPEN';
+
+          if (issueMap[num]) {
+            const ex = issueMap[num];
+            if (ex.state !== state || ex.title !== item.title) updatedCount++;
+            ex.state = state;
+            ex.title = item.title;
+            ex.labels = labels;
+            ex.milestone = item.milestone ? item.milestone.title : null;
+            ex.updatedAt = item.updated_at;
+            ex.closedAt = item.closed_at;
+          } else {
+            const titleSlug = (item.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 35);
+            const prefix = labels.includes('bug') ? 'fix' : 'feat';
+            const bodyText = item.body || '';
+
+            // Extract body dependencies
+            const extractedDeps = [];
+            const bodyLines = (item.body || '').split(String.fromCharCode(10));
+            bodyLines.forEach(bline => {
+              if (/(?:Bloqu[eé]e? par|D[eé]pend(?:ances?| de)?|Epic)\s*:/i.test(bline)) {
+                const cleanLine = bline.replace(/^.*?(?:Bloqu[eé]e? par|D[eé]pend(?:ances?| de)?|Epic)\s*:/i, '');
+                if (/^\s*(?:aucune|none|rien)/i.test(cleanLine)) return;
+                const nums = cleanLine.matchAll(/#(\d+)/g);
+                for (const nm of nums) {
+                  const depId = parseInt(nm[1]);
+                  if (depId !== num && !extractedDeps.includes(depId)) {
+                    extractedDeps.push(depId);
+                  }
+                }
+              }
+            });
+
+            // Milestone check
+            if (item.milestone && (item.milestone.title.includes('v1.5') || item.milestone.title.includes('1.5'))) {
+              if (!labels.includes('v1.5.0')) labels.push('v1.5.0');
+            }
+
+            // Track classification
+            let track = 'Fonctionnalité';
+            if ([454, 455, 457, 458].includes(num)) track = 'Médias Manuels';
+            else if ([442, 443].includes(num)) track = 'Découvrir';
+            else if ([291].includes(num)) track = 'Onboarding';
+            else if ([390, 379, 329, 412, 441, 285].includes(num)) track = 'Swipe';
+            else if ([396, 311, 312, 325, 296, 286, 283, 284].includes(num)) track = 'Listes & Biblio';
+            else if ([392, 393, 415, 332, 337, 300, 206].includes(num)) track = 'Réglages & Profil';
+            else if ([335, 336, 230, 246].includes(num)) track = 'Succès';
+            else if ([323, 324, 326, 327, 328, 334, 298, 10].includes(num)) track = 'Livres';
+            else if (labels.some(l => l.toLowerCase().includes('bug'))) track = 'Bugfix';
+
+            const newCase = {
+              id: 'issue-' + num,
+              type: 'issue',
+              issueNumber: num,
+              prNumber: null,
+              effectiveNumber: num,
+              title: item.title,
+              state: state,
+              labels: labels,
+              milestone: item.milestone ? item.milestone.title : null,
+              url: item.html_url,
+              createdAt: item.created_at,
+              updatedAt: item.updated_at,
+              closedAt: item.closed_at,
+              body: bodyText,
+              suggestedBranch: `${prefix}/${num}-${titleSlug}`,
+              hasPr: false,
+              prs: [],
+              primaryPr: null,
+              track: track,
+              layer: 0,
+              critical: false,
+              deps: extractedDeps,
+              dependents: []
+            };
+            currentCases.push(newCase);
+            issueMap[num] = newCase;
+            newIssuesCount++;
+          }
+        });
+
+        // Pair fetched PRs
+        fetchedPulls.forEach(p => {
+          const branch = p.head ? p.head.ref : '';
+          const title = p.title || '';
+          const body = p.body || '';
+
+          let linkedIssueId = null;
+          const matchBranch = branch.match(/(?:feat|fix|refactor|perf|chore|build|ci|test|bump|docs)\/(\d+)-/) || branch.match(/(\d+)-/);
+          if (matchBranch && issueMap[parseInt(matchBranch[1])]) {
+            linkedIssueId = parseInt(matchBranch[1]);
+          }
+          if (!linkedIssueId) {
+            const matchTitle = title.match(/\(#(\d+)\)/);
+            if (matchTitle && issueMap[parseInt(matchTitle[1])]) linkedIssueId = parseInt(matchTitle[1]);
+          }
+          if (!linkedIssueId) {
+            const matchBody = body.match(/(?:closes|fixes|resolves|issue)\s*[:#\s]+(\d+)/i);
+            if (matchBody && issueMap[parseInt(matchBody[1])]) linkedIssueId = parseInt(matchBody[1]);
+          }
+
+          if (linkedIssueId && issueMap[linkedIssueId]) {
+            const c = issueMap[linkedIssueId];
+            c.hasPr = true;
+            if (!c.prs) c.prs = [];
+
+            let prObj = c.prs.find(existing => existing.number === p.number);
+            const pState = p.merged_at ? 'MERGED' : (p.state ? p.state.toUpperCase() : 'OPEN');
+
+            if (!prObj) {
+              prObj = {
+                number: p.number,
+                title: p.title,
+                state: pState,
+                isDraft: Boolean(p.draft),
+                branch: branch,
+                url: p.html_url,
+                mergedAt: p.merged_at,
+                createdAt: p.created_at,
+                headSha: p.head ? p.head.sha : null,
+                ciStatus: 'NONE',
+                checks: []
+              };
+              c.prs.push(prObj);
+            } else {
+              prObj.state = pState;
+              prObj.isDraft = Boolean(p.draft);
+              prObj.title = p.title;
+              prObj.mergedAt = p.merged_at;
+              const sha = p.head ? p.head.sha : null;
+              if (sha && prObj.headSha !== sha) { prObj.headSha = sha; prObj.ciSha = null; }
+            }
+            c.primaryPr = c.prs[0];
+          } else {
+            // Standalone PR!
+            let standaloneCase = currentCases.find(item => item.type === 'standalone_pr' && item.prNumber === p.number);
+            const pState = p.merged_at ? 'MERGED' : (p.state ? p.state.toUpperCase() : 'OPEN');
+            if (standaloneCase) {
+              standaloneCase.title = p.title;
+              standaloneCase.state = pState;
+              if (standaloneCase.primaryPr) {
+                const spr = standaloneCase.primaryPr;
+                spr.state = pState;
+                spr.isDraft = Boolean(p.draft);
+                spr.mergedAt = p.merged_at;
+                const sha = p.head ? p.head.sha : null;
+                if (sha && spr.headSha !== sha) { spr.headSha = sha; spr.ciSha = null; }
+              }
+            } else {
+              const prObj = {
+                number: p.number,
+                title: p.title,
+                state: pState,
+                isDraft: Boolean(p.draft),
+                branch: branch,
+                url: p.html_url,
+                mergedAt: p.merged_at,
+                createdAt: p.created_at,
+                headSha: p.head ? p.head.sha : null,
+                ciStatus: 'NONE',
+                checks: []
+              };
+              const rawLabels = (p.labels || []).map(l => l.name);
+              if (!rawLabels.includes('PR Directe')) rawLabels.push('PR Directe');
+              const newPrCase = {
+                id: 'pr-' + p.number,
+                type: 'standalone_pr',
+                issueNumber: null,
+                prNumber: p.number,
+                effectiveNumber: p.number,
+                title: p.title,
+                state: pState,
+                labels: rawLabels,
+                milestone: null,
+                url: p.html_url,
+                createdAt: p.created_at,
+                updatedAt: p.updated_at || p.created_at,
+                closedAt: p.merged_at,
+                body: p.body || '',
+                suggestedBranch: branch,
+                hasPr: true,
+                prs: [prObj],
+                primaryPr: prObj,
+                track: 'Maintenance',
+                layer: 0,
+                critical: false,
+                deps: [],
+                dependents: []
+              };
+              currentCases.push(newPrCase);
+              currentCases.sort((a,b) => b.effectiveNumber - a.effectiveNumber);
+            }
+          }
+        });
+
+        // ---- Statut CI (check-runs GitHub Actions sur le commit de tête de chaque PR) ----
+        // Les PR ouvertes sont rafraîchies à chaque synchro ; les PR fermées/fusionnées
+        // une seule fois par SHA (résultat figé), au plus CI_BACKFILL_PER_SYNC par synchro.
+        const CI_BACKFILL_PER_SYNC = 40;
+        const CI_FAIL = ['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE'];
+        const allPrObjs = [];
+        currentCases.forEach(c => (c.prs || []).forEach(pr => { if (pr.headSha && !allPrObjs.includes(pr)) allPrObjs.push(pr); }));
+        const openPrs = allPrObjs.filter(pr => pr.state === 'OPEN');
+        const closedTodo = allPrObjs
+          .filter(pr => pr.state !== 'OPEN' && pr.ciSha !== pr.headSha)
+          .sort((a, b) => (b.number || 0) - (a.number || 0))
+          .slice(0, CI_BACKFILL_PER_SYNC);
+        const ciTodo = [...openPrs, ...closedTodo];
+
+        async function fetchCi(pr) {
+          const res = await fetch(`https://api.github.com/repos/Zimberts/MediaVore/commits/${pr.headSha}/check-runs?per_page=100`, { headers });
+          if (!res.ok) {
+            if (res.status === 403 || res.status === 429) throw new Error('RATE_LIMIT');
+            return; // 404 (commit supprimé, fork) : on garde la valeur précédente
+          }
+          const data = await res.json();
+          const runs = Array.isArray(data.check_runs) ? data.check_runs : [];
+          // Une même vérification peut être relancée : garder le run le plus récent par nom.
+          const latest = new Map();
+          runs.forEach(r => {
+            const prev = latest.get(r.name);
+            if (!prev || (r.started_at || '') > (prev.started_at || '')) latest.set(r.name, r);
+          });
+          const checks = [...latest.values()].map(r => ({
+            name: r.name,
+            status: (r.status || '').toUpperCase(),
+            conclusion: r.conclusion ? r.conclusion.toUpperCase() : null
+          }));
+          let ci = 'NONE';
+          if (checks.length > 0) {
+            if (checks.some(k => CI_FAIL.includes(k.conclusion))) ci = 'FAILURE';
+            else if (checks.some(k => k.status !== 'COMPLETED')) ci = 'IN_PROGRESS';
+            else ci = 'SUCCESS'; // success / neutral / skipped
+          }
+          pr.checks = checks;
+          pr.ciStatus = ci;
+          pr.ciSha = pr.headSha;
+        }
+
+        // ---- Revues (open PRs) : dernier avis APPROVED / CHANGES_REQUESTED / DISMISSED de chaque relecteur ----
+        async function fetchReviews(pr) {
+          const res = await fetch(`https://api.github.com/repos/Zimberts/MediaVore/pulls/${pr.number}/reviews?per_page=100`, { headers });
+          if (!res.ok) {
+            if (res.status === 403 || res.status === 429) throw new Error('RATE_LIMIT');
+            return;
+          }
+          const reviews = await res.json();
+          const last = new Map(); // login -> état (les COMMENTED ne changent pas l'avis)
+          (Array.isArray(reviews) ? reviews : []).forEach(r => {
+            if (!r.user || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) return;
+            last.set(r.user.login, r.state);
+          });
+          const approvedBy = [...last].filter(([, st]) => st === 'APPROVED').map(([u]) => u);
+          const changes = [...last].some(([, st]) => st === 'CHANGES_REQUESTED');
+          pr.approvedBy = approvedBy;
+          pr.reviewDecision = changes ? 'CHANGES_REQUESTED' : (approvedBy.length > 0 ? 'APPROVED' : 'REVIEW_REQUIRED');
+        }
+
+        let ciRateLimited = false;
+        for (let i = 0; i < ciTodo.length && !ciRateLimited; i += 8) {
+          const slice = ciTodo.slice(i, i + 8);
+          const results = await Promise.allSettled([
+            ...slice.map(fetchCi),
+            ...slice.filter(pr => pr.state === 'OPEN').map(fetchReviews)
+          ]);
+          if (results.some(r => r.status === 'rejected')) ciRateLimited = true;
+          bar.style.width = `${85 + Math.round(10 * Math.min(1, (i + 8) / ciTodo.length))}%`;
+        }
+
+        // Re-link dependents and sort
+        relinkDependents();
+        currentCases.sort((a, b) => (b.effectiveNumber || 0) - (a.effectiveNumber || 0));
+
+        try {
+          localStorage.setItem('mediavore_dashboard_cases_v2', JSON.stringify(currentCases));
+        } catch(e) {}
+
+        bar.style.width = '100%';
+        setTimeout(() => { bar.style.width = '0%'; }, 400);
+
+        dot.classList.remove('syncing');
+        const now = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        label.innerText = `Sync: ${now}`;
+
+        updateKPIs();
+        renderTags();
+        applyFilters();
+
+        if (newIssuesCount > 0) {
+          showToast(`⚡ ${newIssuesCount} nouvelle(s) issue(s) chargée(s) en direct !`, '🎉');
+        } else if (ciRateLimited) {
+          showToast('Statut CI partiel : limite API GitHub atteinte (renseignez un token).', '⚠️');
+        } else if (!silent) {
+          showToast(`Synchronisation terminée (${currentCases.length} issues vérifiées)`, '✓');
+        }
+
+      } catch (err) {
+        console.warn('Sync failed:', err);
+        dot.classList.remove('syncing');
+        label.innerText = 'Sync hors-ligne';
+        bar.style.width = '0%';
+        if (!silent) showToast(err.message || 'Échec de synchronisation', '⚠️');
+      } finally {
+        if (icon) icon.style.animation = 'none';
+      }
+    }
+
+    function triggerManualSync() {
+      autoSyncGitHub(false);
+    }
+
+    function toggleAutoRefresh(enabled) {
+      if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+      }
+      if (enabled) {
+        autoRefreshTimer = setInterval(() => autoSyncGitHub(true), 120000);
+        showToast('Auto-synchronisation activée (toutes les 2 min)');
+      } else {
+        showToast('Auto-synchronisation désactivée');
+      }
+    }
+
+    // ============================================================
+    // TOKEN MODAL
+    // ============================================================
+    function openTokenModal() {
+      const modal = document.getElementById('token-modal');
+      const input = document.getElementById('input-token');
+      input.value = localStorage.getItem('mediavore_github_token') || '';
+      modal.classList.add('open');
+    }
+
+    function closeTokenModal() {
+      document.getElementById('token-modal').classList.remove('open');
+    }
+
+    function saveToken() {
+      const token = document.getElementById('input-token').value.trim();
+      if (token) {
+        localStorage.setItem('mediavore_github_token', token);
+        showToast('Clé GitHub enregistrée !', '🔑');
+      } else {
+        localStorage.removeItem('mediavore_github_token');
+        showToast('Clé GitHub supprimée', 'ℹ️');
+      }
+      closeTokenModal();
+      autoSyncGitHub(false);
+    }
+
+    // ============================================================
+    // UTILITIES
+    // ============================================================
+    function escapeXml(unsafe) {
+      if (!unsafe) return '';
+      return unsafe
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Only allow http(s) URLs to reach href attributes; anything else becomes a no-op link.
+    function safeUrl(url) {
+      return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '#';
+    }
+
+    function copyToClipboard(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Branche copiée dans le presse-papier : ' + text, '📋');
+      });
+    }
+
+    // ============================================================
+    // INITIALIZATION
+    // ============================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      const CACHE_VERSION = 'v20261123_v15_all';
+      try {
+        const cachedVer = localStorage.getItem('mediavore_dashboard_cache_ver');
+        if (cachedVer !== CACHE_VERSION) {
+          localStorage.removeItem('mediavore_dashboard_cases_v2');
+          localStorage.setItem('mediavore_dashboard_cache_ver', CACHE_VERSION);
+        } else {
+          const cached = localStorage.getItem('mediavore_dashboard_cases_v2');
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Array.isArray(parsed) && parsed.length >= currentCases.length) {
+              currentCases = parsed;
+            }
+          }
+        }
+      } catch(e) {}
+
+      // Initialize Theme
+      const savedTheme = localStorage.getItem('mediavore_theme_pref') || 'system';
+      applyTheme(savedTheme);
+
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          const pref = localStorage.getItem('mediavore_theme_pref') || 'system';
+          if (pref === 'system') {
+            applyTheme('system');
+          }
+        });
+      }
+
+      relinkDependents();
+      updateKPIs(currentCases);
+      renderTags();
+      applyFilters();
+
+      setTimeout(() => {
+        autoSyncGitHub(true);
+      }, 800);
+    });

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+  <title>MediaVore — Suivi Unifié Issues & Pull Requests</title>
+  <link rel="stylesheet" href="styles.css">
+  <meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+
+  <!-- Progress bar -->
+  <div id="update-progress-bar"></div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <div class="logo-badge">
+        <span>🎬</span> MediaVore
+      </div>
+      <div class="header-title-box">
+        <h1>Tableau de Bord Unifié — Issues & PRs</h1>
+        <p>1 Case = 1 Issue + PRs associées + Statut CI en direct</p>
+      </div>
+    </div>
+
+    <!-- Center KPIs -->
+    <div class="header-center">
+      <div class="kpi-container">
+        <div class="kpi-chip">
+          <span class="kpi-label">Issues</span>
+          <span class="kpi-val" id="kpi-issues">0</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">PRs</span>
+          <span class="kpi-val" id="kpi-prs">0</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">Couverture PR</span>
+          <span class="kpi-val" id="kpi-coverage">0%</span>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">CI Pass</span>
+          <span class="kpi-val" id="kpi-ci-pass" style="color: var(--accent-green);">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Header Right Controls -->
+    <div class="header-right">
+      <div class="sync-indicator">
+        <span class="pulse-dot" id="sync-dot"></span>
+        <span id="sync-label">Prêt</span>
+      </div>
+
+      <!-- Theme Switcher -->
+      <div class="theme-switcher" title="Changer le thème d'affichage">
+        <button class="theme-btn" id="theme-btn-system" onclick="setTheme('system')" title="Thème Système (automatique)">💻</button>
+        <button class="theme-btn" id="theme-btn-light" onclick="setTheme('light')" title="Thème Clair">☀️</button>
+        <button class="theme-btn" id="theme-btn-dark" onclick="setTheme('dark')" title="Thème Sombre">🌙</button>
+      </div>
+
+      <button class="btn" id="btn-refresh" onclick="triggerManualSync()" title="Recharger depuis GitHub API">
+        <span id="refresh-icon">🔄</span> Actualiser
+      </button>
+
+      <div class="view-toggle-group">
+        <button class="view-btn active" id="btn-view-cards" onclick="switchView('cards')">
+          🎴 Cartes
+        </button>
+        <button class="view-btn" id="btn-view-graph" onclick="switchView('graph')">
+          🕸️ Graphe DAG
+        </button>
+        <button class="view-btn" id="btn-view-table" onclick="switchView('table')">
+          📋 Tableau
+        </button>
+      </div>
+
+      <button class="btn" onclick="openTokenModal()" title="Paramétrer un token GitHub (5000 req/h)">
+        🔑 Token
+      </button>
+    </div>
+  </header>
+
+  <!-- Sticky Tags & Filter Navigation -->
+  <div class="nav-bar">
+    <!-- Tag Navigation Row -->
+    <div class="tag-row" id="tags-container">
+      <!-- Tag chips rendered dynamically -->
+    </div>
+
+    <!-- Secondary Filters Row -->
+    <div class="filter-row">
+      <div class="filter-group">
+        <!-- Search bar -->
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" class="search-input" placeholder="Rechercher par #, titre, branche, tag..." oninput="handleSearch()">
+        </div>
+
+        <!-- Issue State Filter -->
+        <select class="filter-select" id="filter-issue-state" onchange="onIssueStateFilterChange()">
+          <option value="ALL">Issue : Tous statuts</option>
+          <option value="OPEN" selected>🟢 Issues Ouvertes</option>
+          <option value="CLOSED">🟣 Issues Fermées (PRs masquées)</option>
+        </select>
+
+        <!-- PR Presence Filter -->
+        <select class="filter-select" id="filter-pr-presence" onchange="applyFilters()">
+          <option value="ALL">PR : Toutes</option>
+          <option value="STANDALONE_PR">🔀 PRs directes (sans issue)</option>
+          <option value="WITH_PR">🔗 Avec PR créée</option>
+          <option value="NO_PR">⚠️ Sans PR créée (hors epics)</option>
+          <option value="EPIC">📦 Epics (suivi)</option>
+          <option value="MERGED">🟣 PR Fusionnée</option>
+          <option value="OPEN_PR">🟢 PR Ouverte</option>
+          <option value="APPROVED">👍 PR approuvée (ouverte)</option>
+          <option value="CHANGES_REQUESTED">🔁 Changements demandés</option>
+          <option value="REVIEW_PENDING">👀 PR ouverte sans approbation</option>
+        </select>
+
+        <!-- CI Status Filter -->
+        <select class="filter-select" id="filter-ci-status" onchange="applyFilters()">
+          <option value="ALL">CI : Tous statuts</option>
+          <option value="SUCCESS">✅ CI Réussie (Pass)</option>
+          <option value="FAILURE">❌ CI Échouée (Fail)</option>
+          <option value="IN_PROGRESS">⏳ CI En cours</option>
+        </select>
+
+        <!-- Hide PRs of closed issues toggle -->
+        <label style="font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;" title="Masquer les PRs associées lorsque l'issue est fermée">
+          <input type="checkbox" id="toggle-hide-closed-prs" onchange="applyFilters()"> 🙈 Masquer PRs si issue close
+        </label>
+
+        <!-- Auto-Refresh Toggle -->
+        <label style="font-size: 12px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
+          <input type="checkbox" id="auto-refresh-toggle" onchange="toggleAutoRefresh(this.checked)"> Auto-sync (2m)
+        </label>
+      </div>
+
+      <!-- Quick count readout -->
+      <div style="font-size: 12px; color: var(--text-dim);" id="filtered-count-readout">
+        Chargement...
+      </div>
+    </div>
+  </div>
+
+  <!-- Main View Containers -->
+  <main>
+    <!-- View 1: Unified Cases Grid -->
+    <div class="cases-grid" id="cases-grid-container">
+      <!-- Case cards rendered here -->
+    </div>
+
+    <!-- View 2: Pure-SVG DAG Graph View -->
+    <div id="graph-view-container">
+      <!-- Top Preset bar -->
+      <div class="graph-top-bar">
+        <div class="graph-preset-group">
+          <button class="btn btn-sm active" id="btn-preset-refactor" onclick="setGraphPreset('refactor')">🎯 Plan v1.4.0 (24 chantiers)</button>
+          <button class="btn btn-sm" id="btn-preset-design" onclick="setGraphPreset('design')">📱 Refonte Design V1 (#293-#337)</button>
+          <button class="btn btn-sm" id="btn-preset-v15" onclick="setGraphPreset('v1.5.0')">🚀 Roadmap v1.5.0</button>
+          <button class="btn btn-sm" id="btn-preset-all" onclick="setGraphPreset('all')">🌐 Tous les chantiers reliés</button>
+          <button class="btn btn-sm" id="btn-preset-tag" onclick="setGraphPreset('tag')">🏷️ Tag actif</button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <label style="font-size: 11.5px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none;">
+            <input type="checkbox" id="graph-include-deps" onchange="renderGraph()"> Inclure dépendances directes
+          </label>
+          <button class="btn btn-sm" id="btn-critical-path" onclick="toggleCriticalPath()">🎯 Chemin critique</button>
+        </div>
+      </div>
+
+      <!-- SVG Graph -->
+      <svg id="graph-svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#334155" />
+          </marker>
+          <marker id="arrow-highlight-dep" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#38bdf8" />
+          </marker>
+          <marker id="arrow-highlight-child" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#fbbf24" />
+          </marker>
+          <marker id="arrow-critical" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#f43f5e" />
+          </marker>
+        </defs>
+        <g id="viewport-transform">
+          <g id="columns-layer"></g>
+          <g id="edges-layer"></g>
+          <g id="nodes-layer"></g>
+        </g>
+      </svg>
+
+      <!-- HUD Controls -->
+      <div class="graph-hud">
+        <button onclick="graphZoom(1.2)" title="Zoom avant">+</button>
+        <button onclick="graphZoom(0.8)" title="Zoom arrière">−</button>
+        <button onclick="graphResetZoom()" title="Réinitialiser zoom">⤢</button>
+        <button onclick="graphFit()" title="Ajuster à l'écran">⊡</button>
+      </div>
+    </div>
+
+    <!-- View 3: Table View -->
+    <div id="table-view-container">
+      <table class="dashboard-table">
+        <thead>
+          <tr>
+            <th>Issue</th>
+            <th>Titre</th>
+            <th>Tags</th>
+            <th>Statut Issue</th>
+            <th>PR Associée</th>
+            <th>Statut PR</th>
+            <th>Statut CI</th>
+            <th>Dernière MAJ</th>
+          </tr>
+        </thead>
+        <tbody id="table-body">
+          <!-- Rows rendered here -->
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Side Inspector Drawer -->
+  <aside id="inspector-drawer">
+    <div class="drawer-header">
+      <div class="drawer-title" id="drawer-title">Détails de la case</div>
+      <button class="btn-close-drawer" onclick="closeInspector()">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <!-- Injected dynamically -->
+    </div>
+  </aside>
+
+  <!-- Toast -->
+  <div id="toast">
+    <span id="toast-icon">⚡</span>
+    <span id="toast-message">Message</span>
+  </div>
+
+  <!-- Modal GitHub Token -->
+  <div class="modal-overlay" id="token-modal">
+    <div class="modal-box">
+      <div class="modal-title">🔑 Configuration du Token GitHub</div>
+      <div class="modal-text">
+        L'API GitHub publique est limitée à 60 requêtes/heure. Pour bénéficier de <strong>5 000 requêtes/heure</strong> et synchroniser automatiquement les nouvelles issues et PRs sans blocage, renseignez un Personal Access Token GitHub (ou exécutez <code>gh auth token</code> dans votre terminal pour copier le jeton de votre session CLI).
+      </div>
+      <input type="password" id="input-token" class="modal-input" placeholder="ghp_... ou gho_...">
+      <div class="modal-actions">
+        <button class="btn" onclick="closeTokenModal()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveToken()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embedded Snapshot & JavaScript Logic -->
+<script src="snapshot.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
