@@ -76,7 +76,6 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
-    - .env
     - assets/icon/
     - assets/achievements/
     - assets/fonts/bricolage_grotesque/OFL.txt

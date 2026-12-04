@@ -16,7 +16,7 @@ App settings UI and persisted preferences. **Presentation-only** feature (no
 
 - `SettingsProvider` persists via `SharedPreferences` directly (theme, grid size,
   `tmdbApiKey`, display mode). No repository abstraction.
-- TMDB key lives in secure storage (`TmdbCredentialStore`), not `.env`.
+- TMDB key lives in secure storage (`TmdbCredentialStore`).
   `DiscoveryPage` listens to `SettingsProvider.tmdbApiKey` and reloads when it
   changes; don't add manual refreshes after saving a key.
 

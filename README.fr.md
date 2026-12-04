@@ -114,7 +114,6 @@ Au premier lancement, l'écran d'accueil vous guide vers les [paramètres API TM
 
 ```sh
 flutter doctor
-touch .env                                              # asset requis, non versionné
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs
 flutter test
