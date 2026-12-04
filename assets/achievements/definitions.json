@@ -3729,5 +3729,137 @@
                 "description": "Faire 25 choix à plusieurs"
             }
         }
+    },
+    {
+        "id": "books_read_1",
+        "title": "First Chapter Closed",
+        "description": "Finish your first book",
+        "iconPath": "assets/achievements/books_read_1.png",
+        "type": "books_read",
+        "group": "books_read",
+        "groupTitle": "Books read",
+        "tier": 1,
+        "params": {
+            "target": 1
+        },
+        "translations": {
+            "fr": {
+                "groupTitle": "Livres lus",
+                "title": "Premier livre refermé",
+                "description": "Terminer votre premier livre"
+            }
+        },
+        "category": "books"
+    },
+    {
+        "id": "books_read_10",
+        "title": "Avid Reader",
+        "description": "Finish 10 books",
+        "iconPath": "assets/achievements/books_read_10.png",
+        "type": "books_read",
+        "group": "books_read",
+        "tier": 2,
+        "params": {
+            "target": 10
+        },
+        "translations": {
+            "fr": {
+                "title": "Lecteur assidu",
+                "description": "Terminer 10 livres"
+            }
+        }
+    },
+    {
+        "id": "books_read_50",
+        "title": "Bookworm",
+        "description": "Finish 50 books",
+        "iconPath": "assets/achievements/books_read_50.png",
+        "type": "books_read",
+        "group": "books_read",
+        "tier": 3,
+        "params": {
+            "target": 50
+        },
+        "translations": {
+            "fr": {
+                "title": "Rat de bibliothèque",
+                "description": "Terminer 50 livres"
+            }
+        }
+    },
+    {
+        "id": "books_read_100",
+        "title": "Living Library",
+        "description": "Finish 100 books",
+        "iconPath": "assets/achievements/books_read_100.png",
+        "type": "books_read",
+        "group": "books_read",
+        "tier": 4,
+        "params": {
+            "target": 100
+        },
+        "translations": {
+            "fr": {
+                "title": "Bibliothèque vivante",
+                "description": "Terminer 100 livres"
+            }
+        }
+    },
+    {
+        "id": "pages_read_1000",
+        "title": "Page Turner",
+        "description": "Read 1,000 pages",
+        "iconPath": "assets/achievements/pages_read_1000.png",
+        "type": "pages_read",
+        "group": "pages_read",
+        "groupTitle": "Pages read",
+        "tier": 1,
+        "params": {
+            "target": 1000
+        },
+        "translations": {
+            "fr": {
+                "groupTitle": "Pages lues",
+                "title": "Tourneur de pages",
+                "description": "Lire 1 000 pages"
+            }
+        },
+        "category": "books"
+    },
+    {
+        "id": "pages_read_10000",
+        "title": "Ten Thousand Pages",
+        "description": "Read 10,000 pages",
+        "iconPath": "assets/achievements/pages_read_10000.png",
+        "type": "pages_read",
+        "group": "pages_read",
+        "tier": 2,
+        "params": {
+            "target": 10000
+        },
+        "translations": {
+            "fr": {
+                "title": "Dix mille pages",
+                "description": "Lire 10 000 pages"
+            }
+        }
+    },
+    {
+        "id": "pages_read_50000",
+        "title": "Paper Mountain",
+        "description": "Read 50,000 pages",
+        "iconPath": "assets/achievements/pages_read_50000.png",
+        "type": "pages_read",
+        "group": "pages_read",
+        "tier": 3,
+        "params": {
+            "target": 50000
+        },
+        "translations": {
+            "fr": {
+                "title": "Montagne de papier",
+                "description": "Lire 50 000 pages"
+            }
+        }
     }
 ]

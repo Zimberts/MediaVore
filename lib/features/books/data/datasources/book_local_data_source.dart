@@ -4,9 +4,11 @@ import 'package:mediavore/features/books/data/models/book_model.dart';
 import 'package:mediavore/features/books/data/models/book_read_model.dart';
 import 'package:mediavore/features/books/data/models/book_read_record.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
+import 'package:mediavore/features/books/domain/services/reading_stats.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
+import 'package:rxdart/rxdart.dart';
 
-/// Raw access to the book collections for export and import.
+/// Raw access to the book collections for export, import and achievements.
 @lazySingleton
 class BookLocalDataSource {
   final Isar _isar;
@@ -21,7 +23,24 @@ class BookLocalDataSource {
 
   /// Every read keyed by its book's `(source, sourceId)`, oldest first.
   /// Reads whose book no longer exists are left out.
-  Future<List<BookReadRecord>> getAllReadRecords() async {
+  Future<List<BookReadRecord>> getAllReadRecords() async => [
+    for (final (read, book) in await _readsWithBook())
+      BookReadRecord(
+        source: book.source,
+        sourceId: book.sourceId,
+        finishedAt: read.finishedAt,
+      ),
+  ];
+
+  /// Every finished read with its book's page count, oldest first. Reads
+  /// whose book no longer exists are left out.
+  Future<List<FinishedRead>> getFinishedReads() async => [
+    for (final (read, book) in await _readsWithBook())
+      (finishedAt: read.finishedAt, pageCount: book.pageCount),
+  ];
+
+  /// Reads oldest first, each with its book; orphan reads are left out.
+  Future<List<(BookReadModel, BookModel)>> _readsWithBook() async {
     final books = {
       for (final b in await _isar.bookModels.where().findAll()) b.id: b,
     };
@@ -31,14 +50,15 @@ class BookLocalDataSource {
         .findAll();
     return [
       for (final r in reads)
-        if (books[r.bookId] case final book?)
-          BookReadRecord(
-            source: book.source,
-            sourceId: book.sourceId,
-            finishedAt: r.finishedAt,
-          ),
+        if (books[r.bookId] case final book?) (r, book),
     ];
   }
+
+  /// Fires on any change to the books or their reads.
+  Stream<void> watchChanges() => Rx.merge([
+    _isar.bookModels.watchLazy(),
+    _isar.bookReadModels.watchLazy(),
+  ]);
 
   /// Imports [books] and [reads]. Must run inside a write transaction.
   ///

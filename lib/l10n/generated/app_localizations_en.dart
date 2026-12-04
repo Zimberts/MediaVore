@@ -3261,6 +3261,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get readingBooksRead => 'Books read';
+
+  @override
+  String readingPages(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsReading => 'Reading';
+
+  @override
+  String get statsReadingReads => 'Books read, re-reads included';
+
+  @override
+  String get statsReadingFinished => 'Titles finished';
+
+  @override
+  String statsReadingFinishedValue(int read, int total) {
+    return '$read of $total';
+  }
+
+  @override
+  String get statsReadingPages => 'Pages read';
+
+  @override
+  String get statsReadingAverage => 'Average per book read';
+
+  @override
   String get settingsCheckForUpdates => 'Check for updates';
 
   @override

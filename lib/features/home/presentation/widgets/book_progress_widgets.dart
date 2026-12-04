@@ -8,16 +8,9 @@ import 'package:mediavore/core/widgets/media_poster_card.dart';
 import 'package:mediavore/core/widgets/media_progress_bar.dart';
 import 'package:mediavore/core/widgets/type_chip.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_poster.dart';
 import 'package:mediavore/features/home/presentation/home_formatters.dart';
 import 'package:mediavore/features/home/presentation/widgets/in_progress_thumbnail.dart';
-
-/// « p. x sur y », or « p. x » when the page count is unknown.
-String bookPageLabel(AppLocalizations l10n, LibraryBook book) {
-  final total = book.pageCount;
-  return total != null && total > 0
-      ? l10n.bookPageOf(book.currentPage, total)
-      : l10n.bookPageOnly(book.currentPage);
-}
 
 MediaPosterData _cover(LibraryBook book, {String? caption}) => MediaPosterData(
   title: book.title,

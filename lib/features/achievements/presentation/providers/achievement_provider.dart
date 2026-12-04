@@ -38,6 +38,8 @@ class AchievementProvider with ChangeNotifier {
     _init();
   }
 
+  bool _disposed = false;
+
   List<Achievement> get achievements => _achievements;
   List<AchievementFamily> get families => _families;
 
@@ -58,7 +60,10 @@ class AchievementProvider with ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    _setAchievements(await _repository.getAchievements());
+    final achievements = await _repository.getAchievements();
+    // The provider can be disposed while the evaluation runs (app torn down).
+    if (_disposed) return;
+    _setAchievements(achievements);
     _autoUnlock();
     notifyListeners();
   }
@@ -136,6 +141,7 @@ class AchievementProvider with ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _batchTimer?.cancel();
     _subscription?.cancel();
     _unlockController.close();

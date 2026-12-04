@@ -87,6 +87,8 @@ historical ids still present, known types, valid genre ids, and consistent tiers
 | `distinct_languages` | `target` | distinct original languages (TMDB `original_language`, `xx` excluded) among the titles seen |
 | `swipe_decisions` | `target` | titles sorted by swiping |
 | `together_choices` | `target` | choices made together in a Together session |
+| `books_read` | `target` | finished book reads, re-reads included |
+| `pages_read` | `target` | pages of the finished book reads (book page count), re-reads included |
 
 The collection types (`season_complete`, `series_complete`, `up_to_date`,
 `saga_complete`, `watchlist_clear`) read TMDB data from the local cache only (season sizes, last aired
@@ -137,6 +139,14 @@ counts once); it can regress, so it is sticky and dated when first observed.
 is cached since #229) and is sticky too; `xx` (no linguistic content) is not a language.
 Achievements based on the user's own ratings are not defined: the app has no rating.
 
+The book types (`books_read`, `pages_read`) read the finished reads of the library books,
+re-reads included (a book read twice counts twice). They are recomputed from the reads and
+not sticky: deleting a read can relock a tier. `books_read` is dated by the `target`-th
+read; `pages_read` adds the page count of each read's book (a read of a book without a
+page count adds nothing) and is dated by the read reaching the target. Pages of a book
+being read do not count until it is finished. « From book to screen » (a book read and its
+adaptation seen) waits for book–title links (#327).
+
 ## Families (reference)
 
 | Group | Tiers |
@@ -181,6 +191,8 @@ Achievements based on the user's own ratings are not defined: the app has no rat
 | `polyglot` | 3, 7, 15 original languages |
 | `swipe_decisions` | 10, 50, 200 titles sorted by swiping |
 | `together_choices` | 1, 10, 25 choices made together |
+| `books_read` | 1, 10, 50, 100 books read |
+| `pages_read` | 1,000, 10,000, 50,000 pages read |
 
 Watch time follows a 1-2-5 scale in hours, capped by one year. Historical ids were
 kept and their targets only lowered: `runtime_1000` = 10 h (was 1000 min),

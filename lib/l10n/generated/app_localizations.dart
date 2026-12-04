@@ -4965,6 +4965,54 @@ abstract class AppLocalizations {
   /// **'last finished on {date}'**
   String historyLastFinishedOn(String date);
 
+  /// No description provided for @readingBooksRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Books read'**
+  String get readingBooksRead;
+
+  /// Pages read: subtitle of the « Moi » books tile and average in Statistics › Reading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 page} other{{count} pages}}'**
+  String readingPages(int count);
+
+  /// No description provided for @statsReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get statsReading;
+
+  /// No description provided for @statsReadingReads.
+  ///
+  /// In en, this message translates to:
+  /// **'Books read, re-reads included'**
+  String get statsReadingReads;
+
+  /// No description provided for @statsReadingFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Titles finished'**
+  String get statsReadingFinished;
+
+  /// No description provided for @statsReadingFinishedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{read} of {total}'**
+  String statsReadingFinishedValue(int read, int total);
+
+  /// No description provided for @statsReadingPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages read'**
+  String get statsReadingPages;
+
+  /// No description provided for @statsReadingAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Average per book read'**
+  String get statsReadingAverage;
+
   /// No description provided for @settingsCheckForUpdates.
   ///
   /// In en, this message translates to:

@@ -19,6 +19,14 @@ MediaSeenState bookSeenState(BookStatus? status) => switch (status) {
   BookStatus.toRead || null => MediaSeenState.none,
 };
 
+/// « p. x sur y », or « p. x » when the page count is unknown.
+String bookPageLabel(AppLocalizations l10n, LibraryBook book) {
+  final total = book.pageCount;
+  return total != null && total > 0
+      ? l10n.bookPageOf(book.currentPage, total)
+      : l10n.bookPageOnly(book.currentPage);
+}
+
 /// Display model of a remote [book] for a [MediaPosterCard].
 MediaPosterData bookPosterData(
   AppLocalizations l10n,
