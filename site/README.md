@@ -33,15 +33,19 @@ npm run build      # Static build into dist/
 `public/tracking/` holds an internal issues/PR tracking dashboard (French UI) that tracks
 issues, PRs, CI status and the dependency graph between issues. It is reachable from the
 footer link on the landing page and is split from `.tracking-source/pr_dependency_graph.html`
-into `index.html`, `styles.css`, `snapshot.js` and `app.js` (relative URLs only, since the
-site is served under `/MediaVore/`).
+into `index.html`, `styles.css`, `sync-core.js`, `snapshot.js` and `app.js` (relative URLs
+only, since the site is served under `/MediaVore/`).
 
-- Live data comes from the GitHub API; `snapshot.js` is a generated snapshot of public GitHub
-  data used as a fallback when the API is rate-limited.
+- Live data comes from the GitHub API; the page still syncs live on load every 2 minutes.
+- `snapshot.js` is a generated snapshot of public GitHub data used as a fallback when the API
+  is rate-limited. It is **not versioned** (see the root `.gitignore`): `scripts/fetch-snapshot.mjs`
+  regenerates it at build time (`prebuild` / `predev`, also `npm run snapshot` on demand). It uses
+  `GITHUB_TOKEN` when the environment variable is present, and falls back to an empty snapshot
+  (with a warning) when the GitHub API fails, so the build never fails because of GitHub.
+- `sync-core.js` is the shared pure merging core (GitHub issues/PRs → dashboard cases) used both
+  by `app.js` at runtime and by `scripts/fetch-snapshot.mjs` at build time.
 - A GitHub token entered in the page's token modal (stored in `localStorage`) is optional and
   client-side only: it is sent only to `api.github.com`.
-- To refresh `snapshot.js`, replace the file with a new export of the two constants
-  (`SNAPSHOT_CASES` and `SNAPSHOT_STANDALONE_PRS`).
 
 ## Adding a new language
 

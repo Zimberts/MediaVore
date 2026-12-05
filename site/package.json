@@ -4,7 +4,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "snapshot": "node scripts/fetch-snapshot.mjs",
+    "predev": "npm run snapshot",
     "dev": "astro dev",
+    "prebuild": "npm run snapshot",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
