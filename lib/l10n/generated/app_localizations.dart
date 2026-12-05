@@ -2745,6 +2745,30 @@ abstract class AppLocalizations {
   /// **'A list named “{name}” already exists'**
   String libraryListNameTaken(String name);
 
+  /// Title of the dialog shown when importing a list under an existing list name
+  ///
+  /// In en, this message translates to:
+  /// **'A list with this name already exists'**
+  String get listsImportNameTakenTitle;
+
+  /// Asks what to do when importing a list under an existing list name
+  ///
+  /// In en, this message translates to:
+  /// **'The titles will be added to the existing list “{name}”, or imported into a new list.'**
+  String listsImportNameTakenMessage(String name);
+
+  /// Action adding the imported titles to the existing list {name}
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into “{name}”'**
+  String listsImportMergeInto(String name);
+
+  /// Action importing the titles under a new, free list name
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new list'**
+  String get listsImportCreateNew;
+
   /// No description provided for @profileActiveDays.
   ///
   /// In en, this message translates to:

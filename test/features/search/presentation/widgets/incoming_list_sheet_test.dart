@@ -14,7 +14,6 @@ import '../../../../helpers/mocks.dart';
 
 void main() {
   late MockMediaRepository repo;
-  late SearchProvider provider;
 
   setUp(() {
     repo = MockMediaRepository();
@@ -32,10 +31,22 @@ void main() {
     when(
       () => repo.watchNotifiedItems(),
     ).thenAnswer((_) => const Stream.empty());
-    provider = SearchProvider(repo);
+    when(() => repo.getCachedMediaItems(any())).thenAnswer(
+      (invocation) async => List<MediaItem?>.filled(
+        (invocation.positionalArguments[0] as List<(int, MediaType)>).length,
+        null,
+      ),
+    );
+    when(() => repo.createList(any())).thenAnswer((_) async {});
+    when(() => repo.addAllToList(any(), any())).thenAnswer((_) async {});
   });
 
-  Widget buildTestWidget(ListSharePayload payload) {
+  Widget buildTestWidget(
+    ListSharePayload payload, {
+    List<String> listNames = const ['watchlist'],
+  }) {
+    when(() => repo.getAllListNames()).thenAnswer((_) async => listNames);
+    final provider = SearchProvider(repo);
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<SearchProvider>.value(value: provider),
@@ -65,6 +76,17 @@ void main() {
         ),
       ),
     );
+  }
+
+  /// Opens the sheet, taps "Import", then returns [name] to the shared list
+  /// dialog. The "to watch" (watchlist) list is always present.
+  Future<void> importFromSheet(WidgetTester tester, String name) async {
+    await tester.tap(find.byKey(const Key('incoming_list_import_button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), name);
+    await tester.pump();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
   }
 
   testWidgets('showIncomingListOptionsSheet displays choice buttons', (
@@ -109,5 +131,61 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ListIntersectionPage), findsOneWidget);
+  });
+
+  testWidgets('cannot import under an empty name: falls back to the shared '
+      'name', (tester) async {
+    const payload = ListSharePayload(
+      name: 'Alice List',
+      entries: [SharedMediaEntry(1, MediaType.movie)],
+    );
+
+    await tester.pumpWidget(buildTestWidget(payload));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await importFromSheet(tester, '  ');
+
+    verify(() => repo.createList('Alice List')).called(1);
+    verify(() => repo.addAllToList(any(), 'Alice List')).called(1);
+  });
+
+  testWidgets('cannot import under an empty name when the shared name is '
+      'empty too: falls back to the default name of an incoming list', (
+    tester,
+  ) async {
+    const payload = ListSharePayload(
+      name: '',
+      entries: [SharedMediaEntry(1, MediaType.movie)],
+    );
+
+    await tester.pumpWidget(buildTestWidget(payload));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await importFromSheet(tester, '');
+
+    verify(() => repo.createList('Shared List Received')).called(1);
+    verify(() => repo.addAllToList(any(), 'Shared List Received')).called(1);
+  });
+
+  testWidgets('importing under an existing name shows the conflict dialog', (
+    tester,
+  ) async {
+    const payload = ListSharePayload(
+      name: 'Weekend',
+      entries: [SharedMediaEntry(1, MediaType.movie)],
+    );
+
+    await tester.pumpWidget(
+      buildTestWidget(payload, listNames: const ['watchlist', 'Weekend']),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await importFromSheet(tester, 'Weekend');
+
+    // The conflict dialog took over: import under the taken name did not run.
+    expect(find.text('A list with this name already exists'), findsOneWidget);
+    expect(find.text('Merge into “Weekend”'), findsOneWidget);
+    expect(find.text('Create a new list'), findsOneWidget);
+    verifyNever(() => repo.addAllToList(any(), any()));
   });
 }

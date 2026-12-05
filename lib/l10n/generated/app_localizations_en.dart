@@ -1643,6 +1643,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get listsImportNameTakenTitle =>
+      'A list with this name already exists';
+
+  @override
+  String listsImportNameTakenMessage(String name) {
+    return 'The titles will be added to the existing list “$name”, or imported into a new list.';
+  }
+
+  @override
+  String listsImportMergeInto(String name) {
+    return 'Merge into “$name”';
+  }
+
+  @override
+  String get listsImportCreateNew => 'Create a new list';
+
+  @override
   String profileActiveDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
