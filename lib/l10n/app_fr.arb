@@ -440,6 +440,10 @@
   "libraryListRowLabel": "{name}, {count, plural, =0{aucun élément} =1{1 élément} other{{count} éléments}}, {films, plural, =0{aucun film} =1{1 film} other{{films} films}}, {series, plural, =0{aucune série} =1{1 série} other{{series} séries}}",
   "libraryListImported": "Liste « {name} » ajoutée",
   "libraryListNameTaken": "Une liste nommée « {name} » existe déjà",
+  "listsImportNameTakenTitle": "Une liste porte déjà ce nom",
+  "listsImportNameTakenMessage": "Les éléments seront ajoutés à la liste existante « {name} », ou importés dans une nouvelle liste.",
+  "listsImportMergeInto": "Fusionner dans « {name} »",
+  "listsImportCreateNew": "Créer une nouvelle liste",
   "profileActiveDays": "{count, plural, =0{Aucun jour actif sur les 30 derniers} =1{1 jour actif sur les 30 derniers} other{{count} jours actifs sur les 30 derniers}}",
   "@profileActiveDays": {
     "placeholders": {
