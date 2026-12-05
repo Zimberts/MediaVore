@@ -179,6 +179,8 @@ Columns: `source`, `sourceId`, `isbn13`, `title`, `authors`, `authorIds`, `cover
   empty).
 - `seriesPosition` — nullable decimal (tome number).
 - `linkedMedia` — nullable pipe-separated list of `tmdbId:type` (`438631:movie`).
+  Only **manual** links picked by the user are exported; adaptations found on
+  Wikidata are cached locally and never written to the library.
 
 ### `book_reads.csv`
 

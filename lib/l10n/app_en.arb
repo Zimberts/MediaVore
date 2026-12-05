@@ -2439,5 +2439,97 @@
   "filtersChipHideUnreleased": "Released only",
   "swiperFilteredEmptyTitle": "No movies match these filters",
   "swiperFilteredEmptyMessage": "Try broadening your filters to discover more movies.",
-  "swiperWidenFilters": "Broaden filters"
+  "swiperWidenFilters": "Broaden filters",
+  "bookAdaptationsTitle": "Adaptations",
+  "@bookAdaptationsTitle": {
+    "description": "Title of the adaptations section of a book page."
+  },
+  "bookAdaptationAdd": "Add",
+  "@bookAdaptationAdd": {
+    "description": "Action that links a film or series to a book."
+  },
+  "bookAdaptationEmpty": "No film or series linked yet.",
+  "@bookAdaptationEmpty": {
+    "description": "Shown when a book has no linked film or series."
+  },
+  "bookAdaptationRemove": "Unlink",
+  "@bookAdaptationRemove": {
+    "description": "Tooltip of the action that removes a manual book / film or series link."
+  },
+  "bookAdaptationSeen": "Seen",
+  "@bookAdaptationSeen": {
+    "description": "Marks a linked film or series as already seen."
+  },
+  "bookAdaptationUntitled": "Untitled",
+  "@bookAdaptationUntitled": {
+    "description": "Fallback title of a linked title without a label."
+  },
+  "bookAdaptationSearchTitle": "Link a film or series",
+  "@bookAdaptationSearchTitle": {
+    "description": "Title of the picker that searches a film or series to link."
+  },
+  "bookAdaptationSearchHint": "Search TMDB",
+  "@bookAdaptationSearchHint": {
+    "description": "Hint of the search field of the link picker."
+  },
+  "bookAdaptationSearchEmpty": "No result.",
+  "@bookAdaptationSearchEmpty": {
+    "description": "Shown when the search of the link picker has no result."
+  },
+  "bookAdaptationAddFailed": "Could not link this title.",
+  "@bookAdaptationAddFailed": {
+    "description": "Error message when a manual link cannot be added."
+  },
+  "mediaAdaptedFromTitle": "Adapted from",
+  "@mediaAdaptedFromTitle": {
+    "description": "Title of the 'Adapted from' section of a media detail page."
+  },
+  "mediaAdaptedFromInLibrary": "In your library",
+  "@mediaAdaptedFromInLibrary": {
+    "description": "Flag of a source book already in the user's library."
+  },
+  "authorBiography": "Biography",
+  "@authorBiography": {
+    "description": "Title of the biography section of an author page."
+  },
+  "authorBibliography": "Bibliography",
+  "@authorBibliography": {
+    "description": "Title of the bibliography section of an author page."
+  },
+  "authorAdaptations": "Adaptations",
+  "@authorAdaptations": {
+    "description": "Title of the adaptations section of an author page."
+  },
+  "authorReadCount": "{read} of {total} read",
+  "@authorReadCount": {
+    "description": "Number of the author's books read, over the number shown.",
+    "placeholders": {
+      "read": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "authorSeenCount": "{seen} of {total} seen",
+  "@authorSeenCount": {
+    "description": "Number of the author's adaptations seen, over the number shown.",
+    "placeholders": {
+      "seen": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "authorNoWorks": "No work found for this author.",
+  "@authorNoWorks": {
+    "description": "Shown when Open Library has no work for an author."
+  },
+  "authorLoadFailed": "Could not load this author.",
+  "@authorLoadFailed": {
+    "description": "Error message when an author page cannot load."
+  }
 }

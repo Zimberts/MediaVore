@@ -547,4 +547,168 @@ void main() {
       );
     });
   });
+
+  group('fetchAuthor', () {
+    test('should return null without a network call for a blank key', () async {
+      expect(await dataSource.fetchAuthor('   '), isNull);
+      verifyNever(() => mockDio.get<dynamic>(any()));
+    });
+
+    test('should return null when the author does not exist (404)', () async {
+      when(
+        () =>
+            mockDio.get<dynamic>('https://openlibrary.org/authors/OL999A.json'),
+      ).thenThrow(httpError(404));
+
+      expect(await dataSource.fetchAuthor('/authors/OL999A'), isNull);
+    });
+
+    test('should parse author details including photo and bio', () async {
+      when(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/authors/OL79034A.json',
+        ),
+      ).thenAnswer(
+        (_) async => okResponse({
+          'name': 'Frank Herbert',
+          'bio': {'value': 'Author of Dune.'},
+          'photos': [-1, 12345],
+          'birth_date': '8 October 1920',
+          'death_date': '11 February 1986',
+        }),
+      );
+
+      final author = await dataSource.fetchAuthor('/authors/OL79034A');
+
+      expect(author, isNotNull);
+      expect(author!.key, '/authors/OL79034A');
+      expect(author.name, 'Frank Herbert');
+      expect(author.bio, 'Author of Dune.');
+      expect(
+        author.photoUrl,
+        'https://covers.openlibrary.org/a/id/12345-L.jpg',
+      );
+      expect(author.birthDate, '8 October 1920');
+      expect(author.deathDate, '11 February 1986');
+    });
+
+    test(
+      'should parse a plain string bio and no photo when none is usable',
+      () async {
+        when(
+          () => mockDio.get<dynamic>(
+            'https://openlibrary.org/authors/OL79034A.json',
+          ),
+        ).thenAnswer(
+          (_) async => okResponse({
+            'name': 'Frank Herbert',
+            'bio': 'A desert planet.',
+            'photos': [-1, 'not-an-id'],
+          }),
+        );
+
+        final author = await dataSource.fetchAuthor('OL79034A');
+
+        expect(author!.bio, 'A desert planet.');
+        expect(author.photoUrl, isNull);
+      },
+    );
+
+    test(
+      'should throw NetworkException when the author fetch fails offline',
+      () async {
+        when(() => mockDio.get<dynamic>(any())).thenThrow(
+          DioException(
+            requestOptions: RequestOptions(),
+            type: DioExceptionType.connectionTimeout,
+          ),
+        );
+
+        await expectLater(
+          dataSource.fetchAuthor('/authors/OL79034A'),
+          throwsA(isA<NetworkException>()),
+        );
+      },
+    );
+  });
+
+  group('fetchAuthorWorks', () {
+    test('should return [] without a network call for a blank key', () async {
+      expect(await dataSource.fetchAuthorWorks('  '), isEmpty);
+      verifyNever(() => mockDio.get<dynamic>(any()));
+    });
+
+    test('should parse works with year and cover', () async {
+      when(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/authors/OL79034A/works.json',
+          queryParameters: {'limit': 50},
+        ),
+      ).thenAnswer(
+        (_) async => okResponse({
+          'entries': [
+            {
+              'key': '/works/OL893415W',
+              'title': 'Dune',
+              'first_publish_date': '1965',
+              'covers': [42, -1],
+            },
+            {
+              'key': '/works/OL893531W',
+              'title': 'Dune Messiah',
+              'first_publish_year': 1969,
+              'covers': [43],
+            },
+            // No key or title -> skipped.
+            {'key': '/works/OL999W'},
+          ],
+        }),
+      );
+
+      final works = await dataSource.fetchAuthorWorks('/authors/OL79034A');
+
+      expect(works, hasLength(2));
+      expect(works[0].openLibraryKey, '/works/OL893415W');
+      expect(works[0].title, 'Dune');
+      expect(works[0].publishYear, 1965);
+      expect(works[0].coverUrl, 'https://covers.openlibrary.org/b/id/42-L.jpg');
+      expect(works[1].publishYear, 1969);
+      expect(works[1].coverUrl, 'https://covers.openlibrary.org/b/id/43-L.jpg');
+    });
+
+    test('should send the requested limit', () async {
+      when(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/authors/OL79034A/works.json',
+          queryParameters: {'limit': 12},
+        ),
+      ).thenAnswer((_) async => okResponse({'entries': <Object>[]}));
+
+      await dataSource.fetchAuthorWorks('/authors/OL79034A', limit: 12);
+
+      verify(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/authors/OL79034A/works.json',
+          queryParameters: {'limit': 12},
+        ),
+      ).called(1);
+    });
+
+    test(
+      'should throw ParsingException when the payload is not a JSON object',
+      () async {
+        when(
+          () => mockDio.get<dynamic>(
+            any(),
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async => okResponse('not a map'));
+
+        await expectLater(
+          dataSource.fetchAuthorWorks('OL79034A'),
+          throwsA(isA<ParsingException>()),
+        );
+      },
+    );
+  });
 }

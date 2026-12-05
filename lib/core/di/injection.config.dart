@@ -25,14 +25,21 @@ import '../../features/achievements/domain/repositories/achievement_repository.d
     as _i282;
 import '../../features/achievements/presentation/providers/achievement_provider.dart'
     as _i393;
+import '../../features/books/data/datasources/adaptation_cache.dart' as _i201;
 import '../../features/books/data/datasources/book_local_data_source.dart'
     as _i120;
 import '../../features/books/data/datasources/book_remote_data_source.dart'
     as _i906;
+import '../../features/books/data/datasources/wikidata_data_source.dart'
+    as _i305;
+import '../../features/books/data/repositories/adaptation_repository_impl.dart'
+    as _i54;
 import '../../features/books/data/repositories/book_library_repository_impl.dart'
     as _i748;
 import '../../features/books/data/repositories/book_repository_impl.dart'
     as _i661;
+import '../../features/books/domain/repositories/adaptation_repository.dart'
+    as _i901;
 import '../../features/books/domain/repositories/book_library_repository.dart'
     as _i109;
 import '../../features/books/domain/repositories/book_repository.dart' as _i674;
@@ -83,6 +90,10 @@ Future<_i174.GetIt> init(
   gh.lazySingleton<_i801.MediaListLocalDataSource>(
     () => _i801.MediaListLocalDataSource(gh<_i214.Isar>()),
   );
+  gh.singleton<_i361.Dio>(
+    () => registerModule.wikidataDio,
+    instanceName: 'wikidata',
+  );
   gh.lazySingleton<_i216.DefinitionsLoader>(
     () => _i719.AssetDefinitionsLoader(),
   );
@@ -117,6 +128,9 @@ Future<_i174.GetIt> init(
   gh.lazySingleton<_i1038.ExportLog>(
     () => _i1038.PrefsExportLog(gh<_i460.SharedPreferences>()),
   );
+  gh.lazySingleton<_i305.WikidataDataSource>(
+    () => _i305.WikidataDataSource(gh<_i361.Dio>(instanceName: 'wikidata')),
+  );
   gh.lazySingleton<_i379.AppUpdateService>(
     () => _i379.AppUpdateService(gh<_i361.Dio>(instanceName: 'github')),
   );
@@ -125,6 +139,9 @@ Future<_i174.GetIt> init(
   );
   gh.lazySingleton<_i903.LocaleService>(
     () => _i903.LocaleService(gh<_i460.SharedPreferences>()),
+  );
+  gh.lazySingleton<_i201.AdaptationCache>(
+    () => _i201.AdaptationCache(gh<_i460.SharedPreferences>()),
   );
   gh.lazySingleton<_i642.ManualMediaLocalDataSource>(
     () => _i642.ManualMediaLocalDataSource(
@@ -152,6 +169,14 @@ Future<_i174.GetIt> init(
   );
   gh.lazySingleton<_i393.AchievementProvider>(
     () => _i393.AchievementProvider(gh<_i282.AchievementRepository>()),
+  );
+  gh.lazySingleton<_i901.AdaptationRepository>(
+    () => _i54.AdaptationRepositoryImpl(
+      wikidataDataSource: gh<_i305.WikidataDataSource>(),
+      cache: gh<_i201.AdaptationCache>(),
+      libraryRepository: gh<_i109.BookLibraryRepository>(),
+      localeService: gh<_i903.LocaleService>(),
+    ),
   );
   gh.lazySingleton<_i386.MediaRepository>(
     () => _i922.MediaRepositoryImpl(

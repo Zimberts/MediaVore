@@ -8,6 +8,8 @@ import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/features/books/domain/entities/source_book_link.dart';
+import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/media_details/presentation/pages/person_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_saga.dart';
@@ -124,7 +126,10 @@ void main() {
     director: tDirector,
   );
 
-  Widget createWidgetUnderTest({MediaItem? item}) {
+  Widget createWidgetUnderTest({
+    MediaItem? item,
+    AdaptationRepository? adaptationRepository,
+  }) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<SearchProvider>.value(value: searchProvider),
@@ -132,7 +137,10 @@ void main() {
       ],
       child: MaterialApp(
         theme: const DefaultLightPalette().toThemeData(),
-        home: MediaDetailPage(item: item ?? tItem),
+        home: MediaDetailPage(
+          item: item ?? tItem,
+          adaptationRepository: adaptationRepository,
+        ),
       ),
     );
   }
@@ -511,6 +519,111 @@ void main() {
         find.text('Saga · The Lord of the Rings Collection'),
         findsOneWidget,
       );
+    });
+
+    group('adapted from', () {
+      late MockAdaptationRepository adaptationRepository;
+
+      setUp(() {
+        adaptationRepository = MockAdaptationRepository();
+        when(
+          () => adaptationRepository.sourceBooksOfMedia(any(), any()),
+        ).thenAnswer((_) async => const []);
+      });
+
+      testWidgets('shows the books the title is adapted from with the library '
+          'flag', (tester) async {
+        when(
+          () => mockMediaRepository.getMediaDetails(
+            tItem.id,
+            type: any(named: 'type'),
+          ),
+        ).thenAnswer((_) async => tMediaDetails);
+        when(
+          () => adaptationRepository.sourceBooksOfMedia(
+            tItem.id,
+            MediaType.movie,
+          ),
+        ).thenAnswer(
+          (_) async => const [
+            SourceBookLink(
+              source: 'openlibrary',
+              sourceId: 'OL893415W',
+              title: 'Dune',
+              year: 1965,
+              inLibrary: true,
+            ),
+            SourceBookLink(
+              source: 'isbn',
+              sourceId: '9780140328721',
+              title: 'Dune Messiah',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          createWidgetUnderTest(adaptationRepository: adaptationRepository),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+
+        final section = find.text('Adapted from');
+        await tester.scrollUntilVisible(
+          section,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        expect(section, findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('adaptedFrom_openlibrary_OL893415W')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('adaptedFrom_isbn_9780140328721')),
+          findsOneWidget,
+        );
+        expect(find.text('Dune'), findsOneWidget);
+        expect(find.text('Dune Messiah'), findsOneWidget);
+        expect(find.text('1965'), findsOneWidget);
+        expect(find.text('In your library'), findsOneWidget);
+      });
+
+      testWidgets('does not fetch adapted-from books for a manual title', (
+        tester,
+      ) async {
+        const manual = MediaItem(
+          id: -1,
+          title: 'Custom entry',
+          overview: '',
+          releaseDate: '2020-01-01',
+        );
+        when(
+          () => mockMediaRepository.getMediaDetails(
+            manual.id,
+            type: any(named: 'type'),
+          ),
+        ).thenAnswer(
+          (_) async => MediaDetails(
+            item: manual,
+            cast: const [],
+            director: const CrewMember(name: 'Unknown', job: 'Director'),
+          ),
+        );
+
+        await tester.pumpWidget(
+          createWidgetUnderTest(
+            item: manual,
+            adaptationRepository: adaptationRepository,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        verifyNever(
+          () => adaptationRepository.sourceBooksOfMedia(any(), any()),
+        );
+        expect(find.text('Adapted from'), findsNothing);
+      });
     });
   });
 }

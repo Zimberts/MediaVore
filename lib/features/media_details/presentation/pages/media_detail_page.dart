@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
 import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
@@ -14,9 +15,13 @@ import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
+import 'package:mediavore/features/books/domain/entities/source_book_link.dart';
+import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
 import 'package:mediavore/features/library/presentation/widgets/lists_overview.dart';
 import 'package:mediavore/features/media_details/presentation/pages/manual_media_form_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_actions.dart';
+import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_adapted_from.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_cast.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_header.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_infos.dart';
@@ -62,7 +67,16 @@ class MediaDetailPage extends StatefulWidget {
   /// Replaces the system share sheet (tests).
   final MediaTextShare? onShare;
 
-  const MediaDetailPage({super.key, required this.item, this.onShare});
+  /// Defaults to the registered [AdaptationRepository]; optional so widget
+  /// tests can run without one.
+  final AdaptationRepository? adaptationRepository;
+
+  const MediaDetailPage({
+    super.key,
+    required this.item,
+    this.onShare,
+    this.adaptationRepository,
+  });
 
   /// Name of the route pushed by [show].
   static const String routeName = '/media_details';
@@ -108,15 +122,21 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
   List<SeenItem>? _lastSeenItems;
   int _seenStatusRequest = 0;
 
+  late final AdaptationRepository? _adaptationRepository;
+  List<SourceBookLink> _sourceBooks = const [];
+
   @override
   void initState() {
     super.initState();
     _searchProvider = context.read<SearchProvider>();
     _lastSeenItems = _searchProvider.seenItems;
     _searchProvider.addListener(_onSearchProviderChanged);
+    _adaptationRepository =
+        widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
     _fetchMediaDetails();
     _fetchSeenStatus();
     _openNextSeason();
+    if (!widget.item.isManual) unawaited(_loadSourceBooks());
   }
 
   @override
@@ -130,6 +150,33 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     if (identical(seenItems, _lastSeenItems)) return;
     _lastSeenItems = seenItems;
     _fetchSeenStatus();
+  }
+
+  /// Fetches the books the title is adapted from, without blocking the page.
+  /// Manual (negative id) titles are skipped: Wikidata has nothing for them.
+  Future<void> _loadSourceBooks() async {
+    final repository = _adaptationRepository;
+    final item = _mediaDetails?.item ?? widget.item;
+    if (repository == null || item.isManual) return;
+    try {
+      final books = await repository.sourceBooksOfMedia(
+        item.id,
+        item.mediaType,
+      );
+      if (!mounted) return;
+      setState(() => _sourceBooks = books);
+    } catch (error) {
+      debugPrint('MediaDetailPage: source books failed: $error');
+    }
+  }
+
+  Future<void> _openSourceBook(SourceBookLink link) async {
+    await BookDetailPage.showSource(
+      context,
+      source: link.source,
+      sourceId: link.sourceId,
+      remote: link.toBook(),
+    );
   }
 
   Future<void> _fetchMediaDetails() async {
@@ -664,6 +711,13 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                         director: details?.director,
                         directorName: details?.director?.name,
                       ),
+                      if (_sourceBooks.isNotEmpty) ...[
+                        gap,
+                        MediaDetailAdaptedFrom(
+                          books: _sourceBooks,
+                          onOpen: (link) => unawaited(_openSourceBook(link)),
+                        ),
+                      ],
                     ],
                     if (!item.isManual && details != null) ...[
                       MediaDetailCast(cast: details.cast),

@@ -1,0 +1,566 @@
+import 'dart:io';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
+import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/widgets/section_header.dart';
+import 'package:mediavore/features/books/domain/entities/adaptation_link.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_author.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/widgets/adaptation_list.dart';
+import 'package:mediavore/features/books/presentation/widgets/adaptation_navigation.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
+import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
+import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
+import 'package:provider/provider.dart';
+
+/// Page of an Open Library author: photo, biography, bibliography and the
+/// adaptations of their works.
+///
+/// Opened from the author names of a book page. Every dependency is optional
+/// so widget tests can run without the service locator.
+class AuthorPage extends StatefulWidget {
+  const AuthorPage({
+    super.key,
+    required this.authorKey,
+    required this.name,
+    this.repository,
+    this.adaptationRepository,
+    this.libraryRepository,
+    this.mediaRepository,
+  });
+
+  /// Open Library author key (`/authors/OL23919A`).
+  final String authorKey;
+
+  /// Name shown before the remote details arrive.
+  final String name;
+
+  final BookRepository? repository;
+  final AdaptationRepository? adaptationRepository;
+  final BookLibraryRepository? libraryRepository;
+  final MediaRepository? mediaRepository;
+
+  /// Number of works queried for adaptations: each one is a Wikidata request,
+  /// so the page stays polite with the endpoint.
+  static const int adaptationWorkLimit = 12;
+
+  static Future<void> show(
+    BuildContext context, {
+    required String authorKey,
+    required String name,
+  }) {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AuthorPage(authorKey: authorKey, name: name),
+      ),
+    );
+  }
+
+  @override
+  State<AuthorPage> createState() => _AuthorPageState();
+}
+
+class _AuthorPageState extends State<AuthorPage> {
+  late final BookRepository? _repository;
+  late final AdaptationRepository? _adaptationRepository;
+  late final BookLibraryRepository? _libraryRepository;
+  late final MediaRepository? _mediaRepository;
+
+  BookAuthor? _author;
+  List<Book> _works = const [];
+  List<AdaptationLink> _adaptations = const [];
+  final Set<String> _libraryKeys = {};
+  final Set<String> _readKeys = {};
+
+  bool _loading = true;
+  bool _adaptationsLoading = false;
+  bool _bioExpanded = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ?? locateOrNull<BookRepository>();
+    _adaptationRepository =
+        widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
+    _libraryRepository =
+        widget.libraryRepository ?? locateOrNull<BookLibraryRepository>();
+    _mediaRepository =
+        widget.mediaRepository ?? locateOrNull<MediaRepository>();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final repository = _repository;
+    if (repository == null) {
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final author = await repository.fetchAuthor(widget.authorKey);
+      final works = await repository.fetchAuthorWorks(widget.authorKey);
+      if (!mounted) return;
+      setState(() {
+        _author = author;
+        _works = works;
+        _loading = false;
+        _failed = author == null && works.isEmpty;
+      });
+      await _loadLibraryState();
+      await _loadAdaptations();
+    } catch (error) {
+      debugPrint('AuthorPage: load failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<void> _loadLibraryState() async {
+    final repository = _libraryRepository;
+    if (repository == null) return;
+    try {
+      final books = await repository.getBooks();
+      if (!mounted) return;
+      setState(() {
+        _libraryKeys
+          ..clear()
+          ..addAll([for (final b in books) '${b.source}:${b.sourceId}']);
+        _readKeys
+          ..clear()
+          ..addAll([
+            for (final b in books)
+              if (b.readCount > 0) '${b.source}:${b.sourceId}',
+          ]);
+      });
+    } catch (error) {
+      debugPrint('AuthorPage: library state failed: $error');
+    }
+  }
+
+  Future<void> _loadAdaptations() async {
+    final repository = _adaptationRepository;
+    if (repository == null) return;
+    final candidates = [
+      for (final work in _works)
+        if (work.openLibraryKey != null) work,
+    ].take(AuthorPage.adaptationWorkLimit).toList();
+    if (candidates.isEmpty) return;
+    setState(() => _adaptationsLoading = true);
+
+    final results = await Future.wait([
+      for (final work in candidates) _adaptationsOf(repository, work),
+    ]);
+    if (!mounted) return;
+
+    final byKey = <String, AdaptationLink>{};
+    for (final links in results) {
+      for (final link in links) {
+        byKey.putIfAbsent(link.encoded, () => link);
+      }
+    }
+    final adaptations = byKey.values.toList()
+      ..sort((a, b) {
+        final yearA = a.year ?? 9999;
+        final yearB = b.year ?? 9999;
+        if (yearA != yearB) return yearA.compareTo(yearB);
+        return (a.title ?? '').compareTo(b.title ?? '');
+      });
+    setState(() {
+      _adaptations = adaptations;
+      _adaptationsLoading = false;
+    });
+  }
+
+  Future<List<AdaptationLink>> _adaptationsOf(
+    AdaptationRepository repository,
+    Book work,
+  ) async {
+    try {
+      return await repository.adaptationsOfSource(
+        source: BookSources.openLibrary,
+        sourceId: work.openLibraryKey!,
+        isbn13: work.isbn,
+      );
+    } catch (error) {
+      debugPrint('AuthorPage: adaptations failed for ${work.title}: $error');
+      return const [];
+    }
+  }
+
+  bool _isRead(Book work) {
+    final key = BookSources.keyOf(work);
+    if (key == null) return false;
+    return _readKeys.contains('${key.$1}:${key.$2}');
+  }
+
+  bool _isInLibrary(Book work) {
+    final key = BookSources.keyOf(work);
+    if (key == null) return false;
+    return _libraryKeys.contains('${key.$1}:${key.$2}');
+  }
+
+  bool _isSeen(AdaptationLink link) {
+    final seen = Provider.of<SearchProvider?>(
+      context,
+      listen: false,
+    )?.seenItems;
+    if (seen == null) return false;
+    return seen.any((s) => s.tmdbId == link.tmdbId && s.type == link.type);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+    final author = _author;
+    final name = author?.name.isNotEmpty == true ? author!.name : widget.name;
+    final readCount = _works.where(_isRead).length;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(name)),
+      body: SafeArea(
+        top: false,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _failed && author == null
+            ? _ErrorState(onRetry: _load)
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  _AuthorHeader(
+                    name: name,
+                    photoUrl: author?.photoUrl,
+                    birthDate: author?.birthDate,
+                    deathDate: author?.deathDate,
+                    readLabel: _works.isEmpty
+                        ? null
+                        : l10n.authorReadCount(readCount, _works.length),
+                  ),
+                  if (author?.bio != null &&
+                      author!.bio!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    SectionHeader(title: l10n.authorBiography),
+                    const SizedBox(height: 8),
+                    Text(
+                      author.bio!,
+                      maxLines: _bioExpanded ? null : 4,
+                      overflow: _bioExpanded
+                          ? TextOverflow.visible
+                          : TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () =>
+                            setState(() => _bioExpanded = !_bioExpanded),
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        child: Text(
+                          _bioExpanded
+                              ? l10n.detailReadLess
+                              : l10n.detailReadMore,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  SectionHeader(title: l10n.authorBibliography),
+                  const SizedBox(height: 8),
+                  if (_works.isEmpty)
+                    Text(
+                      l10n.authorNoWorks,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.text2,
+                      ),
+                    )
+                  else
+                    for (final work in _works)
+                      _WorkRow(
+                        book: work,
+                        read: _isRead(work),
+                        inLibrary: _isInLibrary(work),
+                        onTap: () =>
+                            BookDetailPage.showRemoteBook(context, work),
+                      ),
+                  if (_adaptationRepository != null) ...[
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SectionHeader(title: l10n.authorAdaptations),
+                        ),
+                        if (_adaptations.isNotEmpty)
+                          Text(
+                            l10n.authorSeenCount(
+                              _adaptations.where(_isSeen).length,
+                              _adaptations.length,
+                            ),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.text2,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (_adaptationsLoading && _adaptations.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        child: Center(
+                          child: SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      )
+                    else if (_adaptations.isEmpty)
+                      Text(
+                        l10n.bookAdaptationEmpty,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.text2,
+                        ),
+                      )
+                    else
+                      AdaptationList(
+                        links: _adaptations,
+                        onOpen: (link) =>
+                            openAdaptationLink(context, link, _mediaRepository),
+                        isSeen: _isSeen,
+                      ),
+                  ],
+                ],
+              ),
+      ),
+    );
+  }
+}
+
+class _AuthorHeader extends StatelessWidget {
+  const _AuthorHeader({
+    required this.name,
+    required this.photoUrl,
+    required this.birthDate,
+    required this.deathDate,
+    required this.readLabel,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final String? birthDate;
+  final String? deathDate;
+  final String? readLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final dates = [birthDate, deathDate].whereType<String>().join(' – ');
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _AuthorPhoto(name: name, photoUrl: photoUrl),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: theme.textTheme.headlineSmall),
+              if (dates.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  dates,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.text2,
+                  ),
+                ),
+              ],
+              if (readLabel != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.book.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Text(
+                    readLabel!,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.book,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AuthorPhoto extends StatelessWidget {
+  const _AuthorPhoto({required this.name, required this.photoUrl});
+
+  final String name;
+  final String? photoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final url = photoUrl;
+    final placeholder = Container(
+      width: 96,
+      height: 96,
+      color: colors.placeholder,
+      alignment: Alignment.center,
+      child: Text(
+        _initials(name),
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.bold,
+          color: colors.text2,
+        ),
+      ),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: url == null || Platform.environment.containsKey('FLUTTER_TEST')
+          ? placeholder
+          : CachedNetworkImage(
+              imageUrl: url,
+              width: 96,
+              height: 96,
+              fit: BoxFit.cover,
+              errorWidget: (context, url, error) => placeholder,
+            ),
+    );
+  }
+
+  static String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+}
+
+class _WorkRow extends StatelessWidget {
+  const _WorkRow({
+    required this.book,
+    required this.read,
+    required this.inLibrary,
+    required this.onTap,
+  });
+
+  final Book book;
+  final bool read;
+  final bool inLibrary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final year = book.publishYear;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            BookCover(title: book.title, coverUrl: book.coverUrl, width: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(book.title, style: theme.textTheme.titleSmall),
+                  if (year != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '$year',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.text2,
+                      ),
+                    ),
+                  ],
+                  if (read || inLibrary) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      read ? l10n.bookStatusRead : l10n.bookStatusToRead,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: read ? colors.success : colors.text2,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off, size: 48, color: colors.text2),
+            const SizedBox(height: 12),
+            Text(
+              l10n.authorLoadFailed,
+              style: theme.textTheme.bodyMedium?.copyWith(color: colors.text2),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            FilledButton.tonal(
+              onPressed: onRetry,
+              child: Text(l10n.commonRetry),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
+import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/features/books/data/models/book_model.dart';
 import 'package:mediavore/features/books/data/models/book_read_model.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
@@ -303,6 +304,45 @@ class BookLibraryRepositoryImpl implements BookLibraryRepository {
         await _isar.bookModels.put(book);
       }
       return read.bookId;
+    });
+    return (await getBook(bookId))!;
+  }
+
+  @override
+  Future<LibraryBook> addLinkedMedia(
+    int bookId,
+    int tmdbId,
+    MediaType type,
+  ) async {
+    final encoded = '$tmdbId:${type.name}';
+    await _isar.writeTxn(() async {
+      final model = await _requireBook(bookId);
+      if (model.linkedMedia.contains(encoded)) return;
+      model
+        ..linkedMedia = [...model.linkedMedia, encoded]
+        ..updatedAt = _now();
+      await _isar.bookModels.put(model);
+    });
+    return (await getBook(bookId))!;
+  }
+
+  @override
+  Future<LibraryBook> removeLinkedMedia(
+    int bookId,
+    int tmdbId,
+    MediaType type,
+  ) async {
+    final encoded = '$tmdbId:${type.name}';
+    await _isar.writeTxn(() async {
+      final model = await _requireBook(bookId);
+      if (!model.linkedMedia.contains(encoded)) return;
+      model
+        ..linkedMedia = [
+          for (final link in model.linkedMedia)
+            if (link != encoded) link,
+        ]
+        ..updatedAt = _now();
+      await _isar.bookModels.put(model);
     });
     return (await getBook(bookId))!;
   }

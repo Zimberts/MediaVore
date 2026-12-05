@@ -1,0 +1,50 @@
+{
+  "head" : {
+    "vars" : [ "book", "bookLabel", "olKey" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "book" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q190192"
+      },
+      "olKey" : {
+        "type" : "literal",
+        "value" : "OL893415W"
+      },
+      "bookLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    }, {
+      "book" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q190192"
+      },
+      "olKey" : {
+        "type" : "literal",
+        "value" : "OL893527W"
+      },
+      "bookLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    }, {
+      "book" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q190192"
+      },
+      "olKey" : {
+        "type" : "literal",
+        "value" : "OL893461W"
+      },
+      "bookLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    } ]
+  }
+}

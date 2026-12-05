@@ -1,0 +1,84 @@
+{
+  "head" : {
+    "vars" : [ "film", "filmLabel", "movieId", "tvId" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q18011127"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q987305"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Frank Herbert's Dune"
+      },
+      "tvId" : {
+        "type" : "literal",
+        "value" : "19566"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q114819"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      },
+      "movieId" : {
+        "type" : "literal",
+        "value" : "841"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q60834962"
+      },
+      "filmLabel" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Dune"
+      },
+      "movieId" : {
+        "type" : "literal",
+        "value" : "438631"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q137321823"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune: Adventures in the Imperium"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q109228991"
+      },
+      "filmLabel" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Dune: Part Two"
+      },
+      "movieId" : {
+        "type" : "literal",
+        "value" : "693134"
+      }
+    } ]
+  }
+}

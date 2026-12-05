@@ -5,6 +5,7 @@ import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/network/dio_error_mapper.dart';
 import 'package:mediavore/core/utils/json_maps.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_author.dart';
 
 /// Fetches book metadata from the Open Library API.
 @lazySingleton
@@ -27,6 +28,10 @@ class BookRemoteDataSource {
   /// Builds a cover image URL from an Open Library cover ID.
   static String coverUrlFromId(int coverId) =>
       '$_coversBaseUrl/b/id/$coverId-L.jpg';
+
+  /// Builds a photo URL from an Open Library author photo ID.
+  static String authorPhotoUrlFromId(int photoId) =>
+      '$_coversBaseUrl/a/id/$photoId-L.jpg';
 
   /// Extracts the first four-digit year from a date string, if any.
   @visibleForTesting
@@ -296,6 +301,95 @@ class BookRemoteDataSource {
 
       return books;
     });
+  }
+
+  /// Fetches an author by its Open Library key (e.g. `/authors/OL23919A`).
+  ///
+  /// Returns `null` when the author does not exist. Throws an [AppException]
+  /// on network, server, or parsing failures.
+  Future<BookAuthor?> fetchAuthor(String authorKey) async {
+    final normalizedKey = _normalizeAuthorKey(authorKey);
+    if (normalizedKey == null) return null;
+
+    return guardDioRequest('fetching author details', () async {
+      final data = await _getJsonOrNullOn404('$_baseUrl$normalizedKey.json');
+      if (data == null) return null;
+
+      String? photoUrl;
+      final photos = data['photos'];
+      if (photos is List) {
+        for (final id in photos) {
+          if (id is int && id > 0) {
+            photoUrl = authorPhotoUrlFromId(id);
+            break;
+          }
+        }
+      }
+
+      final name = data['name'];
+      return BookAuthor(
+        key: normalizedKey,
+        name: name is String && name.isNotEmpty ? name : '',
+        bio: parseDescription(data['bio']),
+        photoUrl: photoUrl,
+        birthDate: data['birth_date'] as String?,
+        deathDate: data['death_date'] as String?,
+      );
+    });
+  }
+
+  /// Fetches the works of an author (up to [limit]) as books whose
+  /// `openLibraryKey` is the work key.
+  ///
+  /// Throws an [AppException] on network, server, or parsing failures.
+  Future<List<Book>> fetchAuthorWorks(
+    String authorKey, {
+    int limit = 50,
+  }) async {
+    final normalizedKey = _normalizeAuthorKey(authorKey);
+    if (normalizedKey == null) return const [];
+
+    return guardDioRequest('fetching author works', () async {
+      final response = await dio.get<dynamic>(
+        '$_baseUrl$normalizedKey/works.json',
+        queryParameters: {'limit': limit},
+      );
+      final data = jsonObject(response.data);
+      if (data == null) {
+        throw const ParsingException(
+          'Expected JSON object from Open Library author works API',
+        );
+      }
+
+      return [
+        for (final entry in jsonObjectList(data['entries']))
+          if (entry['key'] is String && entry['title'] is String)
+            Book(
+              openLibraryKey: entry['key'] as String,
+              title: entry['title'] as String,
+              coverUrl: _coverUrlOf(entry['covers']),
+              publishYear:
+                  parseYear(entry['first_publish_date'] as String?) ??
+                  (entry['first_publish_year'] as num?)?.toInt(),
+            ),
+      ];
+    });
+  }
+
+  static String? _coverUrlOf(Object? covers) {
+    if (covers is! List) return null;
+    for (final id in covers) {
+      if (id is int && id > 0) return coverUrlFromId(id);
+    }
+    return null;
+  }
+
+  static String? _normalizeAuthorKey(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final match = RegExp(r'/authors/([^/]+)').firstMatch(trimmed);
+    if (match != null) return '/authors/${match.group(1)}';
+    return trimmed.startsWith('/') ? trimmed : '/authors/$trimmed';
   }
 
   /// Applies to [work] the title, cover and ISBN of the first edition of

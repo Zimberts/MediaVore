@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mediavore/core/di/injection.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/formatters.dart';
@@ -12,16 +14,25 @@ import 'package:mediavore/core/widgets/app_segmented.dart';
 import 'package:mediavore/core/widgets/app_tap_target.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/core/widgets/media_progress_bar.dart';
+import 'package:mediavore/core/widgets/section_header.dart';
 import 'package:mediavore/core/widgets/type_chip.dart';
+import 'package:mediavore/features/books/domain/entities/adaptation_link.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_sources.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
+import 'package:mediavore/features/books/presentation/pages/author_page.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
+import 'package:mediavore/features/books/presentation/widgets/adaptation_list.dart';
+import 'package:mediavore/features/books/presentation/widgets/adaptation_media_picker.dart';
+import 'package:mediavore/features/books/presentation/widgets/adaptation_navigation.dart';
 import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
+import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
+import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -39,6 +50,8 @@ class BookDetailPage extends StatefulWidget {
     this.remote,
     this.initial,
     this.repository,
+    this.adaptationRepository,
+    this.mediaRepository,
     this.focusPage = false,
   });
 
@@ -55,6 +68,14 @@ class BookDetailPage extends StatefulWidget {
   /// Defaults to the repository of the [BookLibraryProvider] in scope, else
   /// the registered [BookLibraryRepository].
   final BookLibraryRepository? repository;
+
+  /// Defaults to the registered [AdaptationRepository]; optional so widget
+  /// tests can run without one.
+  final AdaptationRepository? adaptationRepository;
+
+  /// Defaults to the registered [MediaRepository]; used to pick a film or
+  /// series and to complete manual links from the cache.
+  final MediaRepository? mediaRepository;
 
   /// Puts the focus in the current page field on opening (« mettre à jour
   /// la page » from Home).
@@ -90,6 +111,20 @@ class BookDetailPage extends StatefulWidget {
     );
   }
 
+  /// Opens the page of a book by its `(source, sourceId)` key, with optional
+  /// remote metadata for a book that is not in the library yet.
+  static Future<void> showSource(
+    BuildContext context, {
+    required String source,
+    required String sourceId,
+    Book? remote,
+  }) {
+    return _push(
+      context,
+      BookDetailPage(source: source, sourceId: sourceId, remote: remote),
+    );
+  }
+
   static Future<void> _push(BuildContext context, BookDetailPage page) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -113,11 +148,20 @@ typedef _Snapshot = ({
 
 class _BookDetailPageState extends State<BookDetailPage> {
   late final BookLibraryRepository _repository;
+  late final AdaptationRepository? _adaptationRepository;
   StreamSubscription<LibraryBook?>? _subscription;
   LibraryBook? _book;
   bool _loaded = false;
   final _pageController = TextEditingController();
   final _pageFocus = FocusNode();
+
+  /// Films and series linked to the book, manual links first.
+  List<AdaptationLink> _adaptations = const [];
+  bool _adaptationsLoading = false;
+  bool _adaptationsLoaded = false;
+
+  /// Manual links already refreshed after a change made on this page.
+  List<String> _knownLinkedMedia = const [];
 
   /// Tail of the queue of progress changes: each one starts from the result
   /// of the previous one, so fast taps never compute from a stale page.
@@ -130,9 +174,13 @@ class _BookDetailPageState extends State<BookDetailPage> {
         widget.repository ??
         Provider.of<BookLibraryProvider?>(context, listen: false)?.repository ??
         locator<BookLibraryRepository>();
+    _adaptationRepository =
+        widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
     _book = widget.initial;
+    _knownLinkedMedia = widget.initial?.linkedMedia ?? const [];
     _loaded = widget.initial != null;
     _syncPageField();
+    if (widget.initial != null) _loadAdaptations();
     if (widget.focusPage) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _pageFocus.requestFocus();
@@ -143,11 +191,19 @@ class _BookDetailPageState extends State<BookDetailPage> {
         .listen(
           (book) {
             if (!mounted) return;
+            final manualChanged = !listEquals(
+              book?.linkedMedia ?? const [],
+              _knownLinkedMedia,
+            );
             setState(() {
               _book = book;
               _loaded = true;
+              if (book != null) _knownLinkedMedia = book.linkedMedia;
             });
             _syncPageField();
+            if (book != null && (!_adaptationsLoaded || manualChanged)) {
+              _loadAdaptations();
+            }
           },
           onError: (Object error) =>
               debugPrint('BookDetailPage: watch failed: $error'),
@@ -523,6 +579,96 @@ class _BookDetailPageState extends State<BookDetailPage> {
     Localizations.localeOf(context).toLanguageTag(),
   );
 
+  // ------------------------------------------------------------ adaptations
+
+  Future<void> _loadAdaptations() async {
+    final book = _book;
+    final repository = _adaptationRepository;
+    if (book == null || repository == null || _adaptationsLoading) return;
+    setState(() => _adaptationsLoading = true);
+    try {
+      final links = await repository.adaptationsOfBook(book);
+      if (!mounted) return;
+      setState(() {
+        _adaptations = links;
+        _adaptationsLoading = false;
+        _adaptationsLoaded = true;
+      });
+    } catch (error) {
+      debugPrint('BookDetailPage: adaptations failed: $error');
+      if (!mounted) return;
+      setState(() {
+        _adaptationsLoading = false;
+        _adaptationsLoaded = true;
+      });
+    }
+  }
+
+  Future<void> _addAdaptation() async {
+    final book = _book;
+    final repository = _adaptationRepository;
+    final mediaRepository =
+        widget.mediaRepository ?? locateOrNull<MediaRepository>();
+    if (book == null || repository == null || mediaRepository == null) return;
+    final item = await showAdaptationMediaPicker(context, mediaRepository);
+    if (item == null || !mounted) return;
+    try {
+      final updated = await repository.addManualLink(
+        book.id,
+        item.id,
+        item.mediaType,
+      );
+      if (!mounted) return;
+      final links = await repository.adaptationsOfBook(updated);
+      if (!mounted) return;
+      setState(() {
+        _adaptations = links;
+        _adaptationsLoaded = true;
+        _knownLinkedMedia = updated.linkedMedia;
+      });
+    } catch (error) {
+      debugPrint('BookDetailPage: add adaptation failed: $error');
+      if (mounted) showAppMessage(context.l10n.bookAdaptationAddFailed);
+    }
+  }
+
+  Future<void> _removeAdaptation(AdaptationLink link) async {
+    final book = _book;
+    final repository = _adaptationRepository;
+    if (book == null || repository == null) return;
+    try {
+      final updated = await repository.removeManualLink(
+        book.id,
+        link.tmdbId,
+        link.type,
+      );
+      if (!mounted) return;
+      final links = await repository.adaptationsOfBook(updated);
+      if (!mounted) return;
+      setState(() {
+        _adaptations = links;
+        _knownLinkedMedia = updated.linkedMedia;
+      });
+    } catch (error) {
+      debugPrint('BookDetailPage: remove adaptation failed: $error');
+    }
+  }
+
+  Future<void> _openAdaptation(AdaptationLink link) async {
+    final mediaRepository =
+        widget.mediaRepository ?? locateOrNull<MediaRepository>();
+    await openAdaptationLink(context, link, mediaRepository);
+  }
+
+  bool _isSeen(AdaptationLink link) {
+    final seen = Provider.of<SearchProvider?>(
+      context,
+      listen: false,
+    )?.seenItems;
+    if (seen == null) return false;
+    return seen.any((s) => s.tmdbId == link.tmdbId && s.type == link.type);
+  }
+
   // ------------------------------------------------------------------ build
 
   @override
@@ -553,6 +699,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
                   _Header(
                     title: book?.title ?? remote?.title ?? '',
                     authors: book?.authors ?? remote?.authors ?? const [],
+                    authorIds:
+                        book?.authorIds ?? remote?.authorKeys ?? const [],
                     coverUrl: book?.coverUrl ?? remote?.coverUrl,
                     year: book?.firstPublishYear ?? remote?.publishYear,
                     pageCount: book?.pageCount ?? remote?.pageCount,
@@ -588,6 +736,18 @@ class _BookDetailPageState extends State<BookDetailPage> {
                         onDelete: (read) => unawaited(
                           _deleteRead(read, title: context.l10n.bookDeleteRead),
                         ),
+                      ),
+                    ],
+                    if (_adaptationRepository != null) ...[
+                      const SizedBox(height: 24),
+                      _Adaptations(
+                        links: _adaptations,
+                        loading: _adaptationsLoading,
+                        loaded: _adaptationsLoaded,
+                        onAdd: () => unawaited(_addAdaptation()),
+                        onRemove: (link) => unawaited(_removeAdaptation(link)),
+                        onOpen: (link) => unawaited(_openAdaptation(link)),
+                        isSeen: _isSeen,
                       ),
                     ],
                   ] else if (_loaded && remote != null)
@@ -642,6 +802,7 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.title,
     required this.authors,
+    required this.authorIds,
     required this.coverUrl,
     required this.year,
     required this.pageCount,
@@ -650,6 +811,7 @@ class _Header extends StatelessWidget {
 
   final String title;
   final List<String> authors;
+  final List<String> authorIds;
   final String? coverUrl;
   final int? year;
   final int? pageCount;
@@ -661,7 +823,6 @@ class _Header extends StatelessWidget {
     final theme = Theme.of(context);
     final pages = pageCount;
     final meta = [
-      if (authors.isNotEmpty) authors.join(', '),
       if (year != null) '$year',
       if (pages != null) l10n.bookPageCount(pages),
     ].join(' · ');
@@ -677,8 +838,25 @@ class _Header extends StatelessWidget {
               TypeChip(kind: MediaKind.book, extra: seriesName),
               const SizedBox(height: 8),
               Text(title, style: theme.textTheme.titleLarge),
-              if (meta.isNotEmpty) ...[
+              if (authors.isNotEmpty) ...[
                 const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [
+                    for (var i = 0; i < authors.length; i++)
+                      _AuthorName(
+                        name: authors[i],
+                        authorKey:
+                            i < authorIds.length && authorIds[i].isNotEmpty
+                            ? authorIds[i]
+                            : null,
+                      ),
+                  ],
+                ),
+              ],
+              if (meta.isNotEmpty) ...[
+                const SizedBox(height: 4),
                 Text(
                   meta,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -689,6 +867,100 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// Author name of the header; opens the author page when its Open Library
+/// key is known.
+class _AuthorName extends StatelessWidget {
+  const _AuthorName({required this.name, this.authorKey});
+
+  final String name;
+  final String? authorKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final key = authorKey;
+    final style = theme.textTheme.bodyMedium?.copyWith(
+      color: key == null ? context.appColors.text2 : theme.colorScheme.primary,
+      decoration: key == null ? null : TextDecoration.underline,
+    );
+    if (key == null) return Text(name, style: style);
+    return InkWell(
+      borderRadius: BorderRadius.circular(4),
+      onTap: () => AuthorPage.show(context, authorKey: key, name: name),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Text(name, style: style),
+      ),
+    );
+  }
+}
+
+/// Adaptations section of the book page: linked films/series and the action
+/// to link another one.
+class _Adaptations extends StatelessWidget {
+  const _Adaptations({
+    required this.links,
+    required this.loading,
+    required this.loaded,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onOpen,
+    required this.isSeen,
+  });
+
+  final List<AdaptationLink> links;
+  final bool loading;
+  final bool loaded;
+  final VoidCallback onAdd;
+  final ValueChanged<AdaptationLink> onRemove;
+  final ValueChanged<AdaptationLink> onOpen;
+  final bool Function(AdaptationLink link) isSeen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: l10n.bookAdaptationsTitle,
+          onAction: onAdd,
+          actionLabel: l10n.bookAdaptationAdd,
+        ),
+        if (loading && links.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else if (links.isEmpty && loaded)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              l10n.bookAdaptationEmpty,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: context.appColors.text2,
+              ),
+            ),
+          )
+        else
+          AdaptationList(
+            links: links,
+            onOpen: onOpen,
+            onRemove: onRemove,
+            isSeen: isSeen,
+          ),
       ],
     );
   }
