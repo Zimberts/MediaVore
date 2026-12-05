@@ -3,7 +3,9 @@
 //
 // This is a classic browser script with NO DOM access. It only defines
 //   globalThis.TrackingSyncCore = { compareSemver, versionLabels, currentVersion,
-//                                    staleOpenCaseNumbers, mergeGitHubData }
+//                                    staleOpenCaseNumbers, latestChecks,
+//                                    computeCiStatus, aggregateReviews,
+//                                    mergeGitHubData }
 // so it can be loaded both as a plain <script> in index.html and, because the
 // package is "type": "module", through `await import(...)` from Node.
 
@@ -54,6 +56,18 @@
     return labels[0]; // highest version label
   }
 
+  // Tag chips to highlight. Version labels are driven by the #filter-version
+  // select (which opens on the current version), other labels by `activeTag`;
+  // both filters combine. « Tous les tags » (`ALL`) is active only when neither
+  // a version nor another tag is selected.
+  function activeTagChips(activeTag, versionFilter) {
+    const chips = new Set();
+    if (versionFilter && versionFilter !== 'ALL') chips.add(versionFilter);
+    if (activeTag && activeTag !== 'ALL') chips.add(activeTag);
+    if (chips.size === 0) chips.add('ALL');
+    return chips;
+  }
+
   // Numbers of the cached cases whose state is still OPEN but that are absent
   // from the freshly fetched open lists (`issues?state=open` + `pulls?state=open`,
   // combined). Such cases must not stay "open" forever: the caller refreshes
@@ -69,6 +83,54 @@
       if (c.state === 'OPEN' && !present.has(String(num))) numbers.push(num);
     });
     return numbers;
+  }
+
+  // Check-run conclusions that count as a failed CI. A run that is still
+  // running (status !== COMPLETED) with no conclusion is handled separately.
+  const CI_FAIL = ['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE'];
+
+  // Deduplicate raw GitHub check-run objects by name, keeping the most recently
+  // started run of each name (a same check can be re-launched on a new commit),
+  // and normalize them to the dashboard's `{ name, status, conclusion }` shape.
+  // `checkRuns` is the array from `GET /commits/<sha>/check-runs`.
+  function latestChecks(checkRuns) {
+    const latest = new Map();
+    (checkRuns || []).forEach(r => {
+      const prev = latest.get(r.name);
+      if (!prev || (r.started_at || '') > (prev.started_at || '')) latest.set(r.name, r);
+    });
+    return [...latest.values()].map(r => ({
+      name: r.name,
+      status: (r.status || '').toUpperCase(),
+      conclusion: r.conclusion ? r.conclusion.toUpperCase() : null,
+    }));
+  }
+
+  // Overall CI status of a PR from its normalized checks: NONE when there is no
+  // check, FAILURE when any check failed, IN_PROGRESS while something is still
+  // running, else SUCCESS (success / neutral / skipped).
+  function computeCiStatus(checks) {
+    if (!checks || checks.length === 0) return 'NONE';
+    if (checks.some(k => CI_FAIL.includes(k.conclusion))) return 'FAILURE';
+    if (checks.some(k => k.status !== 'COMPLETED')) return 'IN_PROGRESS';
+    return 'SUCCESS';
+  }
+
+  // Last meaningful review state (APPROVED / CHANGES_REQUESTED / DISMISSED) per
+  // reviewer; COMMENTED reviews never change the decision. Returns the list of
+  // approvers and the derived review decision of the PR.
+  function aggregateReviews(reviews) {
+    const last = new Map(); // login -> last meaningful state
+    (reviews || []).forEach(r => {
+      if (!r.user || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) return;
+      last.set(r.user.login, r.state);
+    });
+    const approvedBy = [...last].filter(([, st]) => st === 'APPROVED').map(([u]) => u);
+    const changes = [...last].some(([, st]) => st === 'CHANGES_REQUESTED');
+    return {
+      approvedBy,
+      reviewDecision: changes ? 'CHANGES_REQUESTED' : (approvedBy.length > 0 ? 'APPROVED' : 'REVIEW_REQUIRED'),
+    };
   }
 
   // Turn the raw `issues` and `pulls` arrays returned by the GitHub API into
@@ -288,7 +350,11 @@
     compareSemver,
     versionLabels,
     currentVersion,
+    activeTagChips,
     staleOpenCaseNumbers,
+    latestChecks,
+    computeCiStatus,
+    aggregateReviews,
     mergeGitHubData
   };
 })();

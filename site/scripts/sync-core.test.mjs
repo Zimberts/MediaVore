@@ -9,11 +9,15 @@ const {
   compareSemver,
   versionLabels,
   currentVersion,
+  activeTagChips,
   staleOpenCaseNumbers,
+  latestChecks,
+  computeCiStatus,
+  aggregateReviews,
   mergeGitHubData,
 } = globalThis.TrackingSyncCore;
 
-const { renderSnapshot, readReleasedVersion } = await import('./fetch-snapshot.mjs');
+const { renderSnapshot, readReleasedVersion, enrichOpenPrCi } = await import('./fetch-snapshot.mjs');
 
 function makeIssue(number, title, body, overrides = {}) {
   return {
@@ -232,6 +236,147 @@ describe('TrackingSyncCore.staleOpenCaseNumbers', () => {
   });
 });
 
+describe('TrackingSyncCore.latestChecks', () => {
+  it('should deduplicate runs by name keeping the most recently started one and normalize status', () => {
+    const runs = [
+      { name: 'ci', status: 'completed', conclusion: 'failure', started_at: '2026-01-01T10:00:00Z' },
+      { name: 'ci', status: 'completed', conclusion: 'success', started_at: '2026-01-01T11:00:00Z' },
+      { name: 'lint', status: 'in_progress', conclusion: null, started_at: '2026-01-01T10:30:00Z' },
+      { name: 'test', status: 'queued', conclusion: null, started_at: null },
+    ];
+    assert.deepEqual(latestChecks(runs), [
+      { name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { name: 'lint', status: 'IN_PROGRESS', conclusion: null },
+      { name: 'test', status: 'QUEUED', conclusion: null },
+    ]);
+  });
+
+  it('should handle a missing or empty check_runs array', () => {
+    assert.deepEqual(latestChecks(), []);
+    assert.deepEqual(latestChecks([]), []);
+    assert.deepEqual(latestChecks(undefined), []);
+  });
+});
+
+describe('TrackingSyncCore.computeCiStatus', () => {
+  const check = (status, conclusion) => ({ status, conclusion });
+
+  it('should return NONE without any check', () => {
+    assert.equal(computeCiStatus([]), 'NONE');
+    assert.equal(computeCiStatus(), 'NONE');
+  });
+
+  it('should return FAILURE when any check failed', () => {
+    assert.equal(computeCiStatus([check('COMPLETED', 'FAILURE')]), 'FAILURE');
+    assert.equal(computeCiStatus([check('COMPLETED', 'SUCCESS'), check('COMPLETED', 'TIMED_OUT')]), 'FAILURE');
+    assert.equal(computeCiStatus([check('COMPLETED', 'ACTION_REQUIRED')]), 'FAILURE');
+  });
+
+  it('should return IN_PROGRESS while anything is still running', () => {
+    assert.equal(computeCiStatus([check('IN_PROGRESS', null)]), 'IN_PROGRESS');
+    assert.equal(computeCiStatus([check('COMPLETED', 'SUCCESS'), check('QUEUED', null)]), 'IN_PROGRESS');
+  });
+
+  it('should return SUCCESS when everything completed without failure', () => {
+    assert.equal(computeCiStatus([check('COMPLETED', 'SUCCESS')]), 'SUCCESS');
+    assert.equal(computeCiStatus([check('COMPLETED', 'NEUTRAL'), check('COMPLETED', 'SKIPPED')]), 'SUCCESS');
+  });
+});
+
+describe('TrackingSyncCore.aggregateReviews', () => {
+  const review = (login, state) => ({ user: { login }, state });
+
+  it('should keep only the last meaningful state per reviewer', () => {
+    const reviews = [
+      review('alice', 'COMMENTED'),
+      review('alice', 'APPROVED'),
+      review('bob', 'APPROVED'),
+      review('bob', 'DISMISSED'),
+      review('bob', 'CHANGES_REQUESTED'),
+      review('carol', 'COMMENTED'),
+      { state: 'APPROVED' }, // no user: ignored
+    ];
+    assert.deepEqual(aggregateReviews(reviews), {
+      approvedBy: ['alice'],
+      reviewDecision: 'CHANGES_REQUESTED',
+    });
+  });
+
+  it('should report APPROVED without pending changes', () => {
+    assert.deepEqual(aggregateReviews([review('alice', 'APPROVED'), review('bob', 'APPROVED')]), {
+      approvedBy: ['alice', 'bob'],
+      reviewDecision: 'APPROVED',
+    });
+  });
+
+  it('should report REVIEW_REQUIRED when nobody reviewed', () => {
+    assert.deepEqual(aggregateReviews([]), { approvedBy: [], reviewDecision: 'REVIEW_REQUIRED' });
+  });
+});
+
+describe('fetch-snapshot.mjs enrichOpenPrCi', () => {
+  it('should enrich OPEN PRs with CI status, checks, review decision and ciSha', async () => {
+    const caseObj = {
+      id: 'issue-5',
+      effectiveNumber: 5,
+      type: 'issue',
+      prs: [{
+        number: 500,
+        state: 'OPEN',
+        headSha: 'abc123',
+        ciStatus: 'NONE',
+        checks: [],
+      }],
+    };
+    const closedPrCase = {
+      id: 'issue-6',
+      effectiveNumber: 6,
+      type: 'issue',
+      prs: [{ number: 501, state: 'MERGED', headSha: 'def456', ciStatus: 'NONE', checks: [] }],
+    };
+    const cases = [caseObj, closedPrCase];
+
+    const fetchJson = async url => {
+      if (url.includes('/commits/abc123/check-runs')) {
+        return { check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success', started_at: '2026-01-01T00:00:00Z' }] };
+      }
+      if (url.includes('/pulls/500/reviews')) {
+        return [{ user: { login: 'alice' }, state: 'APPROVED' }];
+      }
+      throw new Error('unexpected url ' + url);
+    };
+
+    const enriched = await enrichOpenPrCi(cases, fetchJson);
+    assert.equal(enriched, 1);
+    const pr = cases[0].prs[0];
+    assert.equal(pr.ciStatus, 'SUCCESS');
+    assert.equal(pr.ciSha, 'abc123');
+    assert.equal(pr.checks.length, 1);
+    assert.equal(pr.reviewDecision, 'APPROVED');
+    assert.deepEqual(pr.approvedBy, ['alice']);
+    assert.equal(cases[1].prs[0].ciStatus, 'NONE'); // closed PR untouched
+  });
+
+  it('should leave a PR as NONE when the fetch fails and move on', async () => {
+    const cases = [
+      { id: 'issue-7', effectiveNumber: 7, type: 'issue', prs: [{ number: 700, state: 'OPEN', headSha: 'h1', ciStatus: 'NONE', checks: [] }] },
+      { id: 'issue-8', effectiveNumber: 8, type: 'issue', prs: [{ number: 800, state: 'OPEN', headSha: 'h2', ciStatus: 'NONE', checks: [] }] },
+    ];
+    let calls = 0;
+    const fetchJson = async url => {
+      calls++;
+      if (url.includes('/commits/h1/')) throw new Error('GitHub API error 500');
+      if (url.includes('/commits/h2/')) return { check_runs: [{ name: 'ci', status: 'completed', conclusion: 'success', started_at: 'x' }] };
+      return [];
+    };
+    const enriched = await enrichOpenPrCi(cases, fetchJson);
+    assert.equal(enriched, 2);
+    assert.equal(cases[0].prs[0].ciStatus, 'NONE');
+    assert.equal(cases[1].prs[0].ciStatus, 'SUCCESS');
+    assert.equal(calls, 4);
+  });
+});
+
 describe('fetch-snapshot.mjs renderSnapshot', () => {
   it('should emit a snapshot evaluable in a VM that defines all three constants', () => {
     const cases = [{ id: 'issue-1', type: 'issue', effectiveNumber: 1, title: 'x' }];
@@ -269,5 +414,20 @@ describe('fetch-snapshot.mjs readReleasedVersion', () => {
     const expected = JSON.parse(await readFile(fileURLToPath(manifestPath), 'utf8'))['.'];
     assert.equal(await readReleasedVersion(), expected);
     assert.ok(typeof expected === 'string' && expected.length > 0);
+  });
+});
+
+describe('TrackingSyncCore.activeTagChips', () => {
+  it('should highlight only the current version at load', () => {
+    assert.deepEqual([...activeTagChips('ALL', 'v1.5.0')], ['v1.5.0']);
+  });
+  it('should highlight « Tous les tags » when no version and no tag is selected', () => {
+    assert.deepEqual([...activeTagChips('ALL', 'ALL')], ['ALL']);
+  });
+  it('should combine the selected version with another tag', () => {
+    assert.deepEqual([...activeTagChips('bug', 'v1.5.0')].sort(), ['bug', 'v1.5.0']);
+  });
+  it('should highlight a non-version tag alone when every version is shown', () => {
+    assert.deepEqual([...activeTagChips('bug', 'ALL')], ['bug']);
   });
 });
