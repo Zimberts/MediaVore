@@ -2259,6 +2259,12 @@ abstract class AppLocalizations {
   /// **'Import complete'**
   String get progressImportComplete;
 
+  /// No description provided for @progressReloadingCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Reloading cache after import...'**
+  String get progressReloadingCache;
+
   /// No description provided for @mediaKindMovie.
   ///
   /// In en, this message translates to:

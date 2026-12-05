@@ -1336,6 +1336,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get progressImportComplete => 'Import terminé';
 
   @override
+  String get progressReloadingCache =>
+      'Rechargement du cache après l\'import...';
+
+  @override
   String get mediaKindMovie => 'Film';
 
   @override
