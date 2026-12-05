@@ -819,6 +819,7 @@
   },
   "progressSavingEntries": "Saving entries...",
   "progressImportComplete": "Import complete",
+  "progressReloadingCache": "Reloading cache after import...",
   "mediaKindMovie": "Movie",
   "mediaKindSeries": "Series",
   "mediaKindBook": "Book",
