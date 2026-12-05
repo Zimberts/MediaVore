@@ -338,7 +338,8 @@ void registerListsJourney() {
         await _close(tester, find.byType(QrImageView));
         final payload = ListShareCodec.decodeUri(Uri.parse(link))!;
         expect(payload.name, listName);
-        expect(payload.entries.map((e) => '$e'), unorderedEquals(_weekend));
+        // The manual order of the list survives the share link (not a set).
+        expect(payload.entries.map((e) => '$e'), _weekend);
         await _close(tester, find.byType(ListPage));
 
         // 2. Import the link under another name: same entries.
@@ -360,10 +361,8 @@ void registerListsJourney() {
           reason: 'the import is confirmed',
         );
         expect(_row('$listName copy'), findsOneWidget);
-        expect(
-          await _entries(tester, app, '$listName copy'),
-          unorderedEquals(_weekend),
-        );
+        // The imported list keeps the share link order, not only its set.
+        expect(await _entries(tester, app, '$listName copy'), _weekend);
         // Importing never degrades what is already known about a title
         // (it overwrote their cached title and poster with a placeholder).
         expect(await _watchlistPreviews(tester, app), watchlistBefore);
@@ -413,10 +412,8 @@ void registerListsJourney() {
           movieB,
           movieC,
         ]);
-        expect(
-          await _entries(tester, app, '$listName copy'),
-          unorderedEquals(_weekend),
-        );
+        // The imported copy kept the order of the original list.
+        expect(await _entries(tester, app, '$listName copy'), _weekend);
         final seen = await _real(tester, app.repository.getSeenItems);
         expect([for (final s in seen) s.tmdbId], [101]);
       },
