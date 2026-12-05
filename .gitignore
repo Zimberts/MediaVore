@@ -32,6 +32,9 @@ migrate_working_dir/
 *.g.dart
 *.config.dart
 
+# Tracking dashboard snapshot — generated at site build time by site/scripts/fetch-snapshot.mjs
+site/public/tracking/snapshot.js
+
 # Database and Binaries
 *.dll
 *.isar
