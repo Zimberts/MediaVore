@@ -13,6 +13,7 @@ category:
 - `quickadd.csv` — quick-add entries (next unseen episodes).
 - `lists.csv` — user lists (watchlist and named lists).
 - `optouts.csv` — series streaks excluded from quick add.
+- `rewatch.csv` — series in an active rewatch cycle.
 - `manualmedia.csv` — manually added media items (negative local IDs).
 - `books.csv` — books of the library and their reading state.
 - `book_reads.csv` — finished reads of those books (re-reads included).
@@ -31,6 +32,7 @@ export.mdv
 ├── quickadd.csv
 ├── lists.csv
 ├── optouts.csv
+├── rewatch.csv
 ├── manualmedia.csv
 ├── books.csv
 └── book_reads.csv
@@ -136,6 +138,27 @@ Columns: `tmdbId`, `seasonNumber`, `episodeNumber`, `optedOutAt`
 Added without a version bump: older apps skip the unknown entry, and archives
 without it import no opt-out.
 
+### `rewatch.csv`
+
+Columns: `tmdbId`, `rewatchStart`
+
+- `tmdbId` — int, the rewatched series (TMDB id, or negative local id for a
+  manual series).
+- `rewatchStart` — ISO8601 string, the start of the active rewatch cycle.
+
+Optional file: it is only present when at least one series is in an active
+rewatch cycle, and an archive without it imports no rewatch start. Its rows
+are skipped with a warning when `tmdbId` is missing or not an integer, or
+`rewatchStart` is not a date.
+
+Import rules: **replace** replaces every stored rewatch start with the rows of
+the file; **append** and **merge** keep, per series, the most recent of the
+stored and the imported start. Negative manual local ids are remapped like the
+other collections.
+
+Added without a version bump: older apps skip the unknown entry, and archives
+without it import no rewatch cycle.
+
 ### `manualmedia.csv`
 
 Columns: `localId`, `kind`, `title`, `originalTitle`, `overview`, `releaseDate`, `runtime`, `seasons`, `posterPath`, `genres`, `originCountries`, `sourceUrl`, `sourceProvider`, `createdAt`, `updatedAt`
@@ -145,7 +168,8 @@ Columns: `localId`, `kind`, `title`, `originalTitle`, `overview`, `releaseDate`,
   backup re-imported): it is not duplicated and keeps its id. Other colliding
   IDs are reassigned to negative IDs unused both locally and in the file, and
   all references in `seen.csv`, `likes.csv`, `lists.csv`, `quickadd.csv`,
-  `notifications.csv`, and `optouts.csv` are updated accordingly.
+  `notifications.csv`, `optouts.csv`, and `rewatch.csv` are updated
+  accordingly.
 - `kind` — `movie` | `tv` | `video` | `videoSeries`.
 - `title` — string.
 - `originalTitle`, `overview`, `releaseDate`, `sourceUrl`, `sourceProvider` — nullable strings.
@@ -201,6 +225,8 @@ without its books.
   (`<file> row <line>: <reason>`), when `tmdbId` is missing or not a positive
   integer, `type` is not `movie` / `tv` (all files but `optouts.csv`), `seenDate` (seen) is missing or not a
   date, or `listName` (lists) is empty. Blank lines are ignored.
+- Rewatch rows are skipped with a warning when `tmdbId` is missing or not an
+  integer, or `rewatchStart` is not a date.
 - Book rows are skipped with a warning when `source`, `sourceId` or `title` is
   missing, `status` is unknown, `currentPage` is negative or not an integer,
   `pageCount` is not an integer, or `addedAt` / `updatedAt` is not a date. Read
@@ -211,7 +237,7 @@ without its books.
 ## Import semantics
 
 Imports are processed in a fixed order: manual media, seen, likes, notifications, quick
-add, lists, opt-outs, books, book reads. Importing an opt-out removes the quick-add entries it excludes.
+add, lists, opt-outs, rewatch starts, books, book reads. Importing an opt-out removes the quick-add entries it excludes.
 A category is only imported when its CSV file is present in the archive.
 
 - **append** — insert everything as-is, no deduplication.
@@ -226,6 +252,8 @@ A category is only imported when its CSV file is present in the archive.
   - Notifications: `(tmdbId, type)`.
   - Quick add: `(tmdbId, seasonNumber, episodeNumber)`.
   - Opt-outs: `(tmdbId, seasonNumber, episodeNumber)`.
+  - Rewatch starts: per series, the most recent start is kept (append behaves
+    the same).
   - Lists: behaves the same as append; duplicates are resolved by
     `(tmdbId, type, listName)`.
   - Books: `(source, sourceId)`; the local book keeps its metadata and takes the
