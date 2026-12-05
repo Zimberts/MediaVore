@@ -4923,6 +4923,60 @@ abstract class AppLocalizations {
   /// **'Invalid ISBN'**
   String get manualBookIsbnInvalid;
 
+  /// Tooltip of the ISBN lookup button of the manual book form.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the book by ISBN'**
+  String get manualBookIsbnLookupTooltip;
+
+  /// Tooltip of the barcode scan button of the manual book form.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the barcode'**
+  String get manualBookIsbnScanTooltip;
+
+  /// Title of the camera sheet that scans a book barcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the barcode'**
+  String get manualBookScanTitle;
+
+  /// Hint shown in the barcode scan sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the barcode on the back of the book'**
+  String get manualBookScanHint;
+
+  /// Message when the ISBN lookup returns no book.
+  ///
+  /// In en, this message translates to:
+  /// **'No book found for this ISBN, fill the form by hand'**
+  String get manualBookIsbnNotFound;
+
+  /// Message when the ISBN lookup fails because of a network or server error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not look up this ISBN. Check your connection and try again.'**
+  String get manualBookLookupError;
+
+  /// Dialog action adding the found book directly to the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this book'**
+  String get manualBookAddToLibrary;
+
+  /// Dialog action prefilling the form with the found book, keeping the manual save.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the form'**
+  String get manualBookFillForm;
+
+  /// Message when the found book is already in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your library'**
+  String get manualBookAlreadyInLibrary;
+
   /// No description provided for @homeUpdateBookPage.
   ///
   /// In en, this message translates to:

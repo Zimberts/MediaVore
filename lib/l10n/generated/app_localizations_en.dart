@@ -3219,6 +3219,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualBookIsbnInvalid => 'Invalid ISBN';
 
   @override
+  String get manualBookIsbnLookupTooltip => 'Search the book by ISBN';
+
+  @override
+  String get manualBookIsbnScanTooltip => 'Scan the barcode';
+
+  @override
+  String get manualBookScanTitle => 'Scan the barcode';
+
+  @override
+  String get manualBookScanHint =>
+      'Point the camera at the barcode on the back of the book';
+
+  @override
+  String get manualBookIsbnNotFound =>
+      'No book found for this ISBN, fill the form by hand';
+
+  @override
+  String get manualBookLookupError =>
+      'Could not look up this ISBN. Check your connection and try again.';
+
+  @override
+  String get manualBookAddToLibrary => 'Add this book';
+
+  @override
+  String get manualBookFillForm => 'Fill the form';
+
+  @override
+  String get manualBookAlreadyInLibrary => 'Already in your library';
+
+  @override
   String homeUpdateBookPage(String title) {
     return 'Update the page of $title';
   }

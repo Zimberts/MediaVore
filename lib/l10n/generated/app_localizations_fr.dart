@@ -3240,6 +3240,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get manualBookIsbnInvalid => 'ISBN invalide';
 
   @override
+  String get manualBookIsbnLookupTooltip => 'Rechercher le livre par ISBN';
+
+  @override
+  String get manualBookIsbnScanTooltip => 'Scanner le code-barres';
+
+  @override
+  String get manualBookScanTitle => 'Scanner le code-barres';
+
+  @override
+  String get manualBookScanHint => 'Visez le code-barres au dos du livre';
+
+  @override
+  String get manualBookIsbnNotFound =>
+      'Aucun livre trouvé pour cet ISBN, remplissez le formulaire à la main';
+
+  @override
+  String get manualBookLookupError =>
+      'Impossible de rechercher cet ISBN. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get manualBookAddToLibrary => 'Ajouter ce livre';
+
+  @override
+  String get manualBookFillForm => 'Remplir le formulaire';
+
+  @override
+  String get manualBookAlreadyInLibrary => 'Déjà dans votre bibliothèque';
+
+  @override
   String homeUpdateBookPage(String title) {
     return 'Mettre à jour la page de « $title »';
   }
