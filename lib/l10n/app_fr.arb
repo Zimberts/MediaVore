@@ -780,7 +780,26 @@
   "manualMediaKindTv": "Série",
   "manualMediaKindVideo": "Vidéo",
   "manualMediaKindVideoSeries": "Série de vidéos",
-  "manualMediaFillFromTitle": "Remplir depuis…",
+  "manualMediaFillTitle": "Remplir depuis un lien",
+  "manualMediaFillHint": "Remplissez les champs depuis un lien YouTube, Vimeo, Dailymotion ou tout autre lien.",
+  "manualMediaFillUrlLabel": "Lien de la vidéo (URL)",
+  "manualMediaFillButton": "Remplir",
+  "manualMediaFillDone": "Champs remplis depuis le lien",
+  "manualMediaFillErrorInvalid": "Ce lien n'est pas valide.",
+  "manualMediaFillErrorNotFound": "Aucune vidéo trouvée à ce lien.",
+  "manualMediaFillErrorNetwork": "Impossible de charger ce lien. Vérifiez votre connexion et réessayez.",
+  "manualMediaFillErrorNoMetadata": "Aucune information trouvée à ce lien.",
+  "manualMediaDuplicateTitle": "Déjà ajouté",
+  "manualMediaDuplicateMessage": "« {title} » est déjà ajouté depuis ce lien. Ouvrir ou remplir les champs quand même ?",
+  "@manualMediaDuplicateMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaDuplicateOpen": "Ouvrir",
+  "manualMediaDuplicateFill": "Remplir quand même",
   "manualMediaTitleLabel": "Titre *",
   "manualMediaTitleRequired": "Le titre est obligatoire",
   "manualMediaOriginalTitleLabel": "Titre original",

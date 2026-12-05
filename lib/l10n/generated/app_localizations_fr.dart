@@ -2987,7 +2987,48 @@ class AppLocalizationsFr extends AppLocalizations {
   String get manualMediaKindVideoSeries => 'Série de vidéos';
 
   @override
-  String get manualMediaFillFromTitle => 'Remplir depuis…';
+  String get manualMediaFillTitle => 'Remplir depuis un lien';
+
+  @override
+  String get manualMediaFillHint =>
+      'Remplissez les champs depuis un lien YouTube, Vimeo, Dailymotion ou tout autre lien.';
+
+  @override
+  String get manualMediaFillUrlLabel => 'Lien de la vidéo (URL)';
+
+  @override
+  String get manualMediaFillButton => 'Remplir';
+
+  @override
+  String get manualMediaFillDone => 'Champs remplis depuis le lien';
+
+  @override
+  String get manualMediaFillErrorInvalid => 'Ce lien n\'est pas valide.';
+
+  @override
+  String get manualMediaFillErrorNotFound => 'Aucune vidéo trouvée à ce lien.';
+
+  @override
+  String get manualMediaFillErrorNetwork =>
+      'Impossible de charger ce lien. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get manualMediaFillErrorNoMetadata =>
+      'Aucune information trouvée à ce lien.';
+
+  @override
+  String get manualMediaDuplicateTitle => 'Déjà ajouté';
+
+  @override
+  String manualMediaDuplicateMessage(String title) {
+    return '« $title » est déjà ajouté depuis ce lien. Ouvrir ou remplir les champs quand même ?';
+  }
+
+  @override
+  String get manualMediaDuplicateOpen => 'Ouvrir';
+
+  @override
+  String get manualMediaDuplicateFill => 'Remplir quand même';
 
   @override
   String get manualMediaTitleLabel => 'Titre *';
