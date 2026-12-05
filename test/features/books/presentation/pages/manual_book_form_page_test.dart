@@ -1,0 +1,393 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/error/exceptions.dart';
+import 'package:mediavore/core/widgets/app_message.dart';
+import 'package:mediavore/core/widgets/code_scanner_sheet.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/manual_book_form_page.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../helpers/mocks.dart';
+import '../../../../helpers/pump_app.dart';
+
+const _isbn13 = '9782070368228';
+
+const _stranger = Book(
+  title: "L'Étranger",
+  authors: ['Albert Camus'],
+  isbn: _isbn13,
+  pageCount: 168,
+);
+
+LibraryBook _libraryBook({required String source, required String sourceId}) {
+  return LibraryBook(
+    id: 1,
+    source: source,
+    sourceId: sourceId,
+    title: _stranger.title,
+    authors: _stranger.authors,
+    pageCount: _stranger.pageCount,
+    status: BookStatus.toRead,
+    currentPage: 0,
+    addedAt: DateTime.utc(2026),
+    updatedAt: DateTime.utc(2026),
+  );
+}
+
+void main() {
+  late MockBookLibraryRepository library;
+  late MockBookRepository bookRepo;
+
+  setUpAll(() {
+    registerFallbackValue(_stranger);
+    registerFallbackValue(BookStatus.toRead);
+  });
+
+  setUp(() {
+    library = MockBookLibraryRepository();
+    bookRepo = MockBookRepository();
+  });
+
+  tearDown(appMessageController.dismiss);
+
+  /// Pushes the form over a base page with injected repositories, so that
+  /// popping it can be observed.
+  Future<void> pumpForm(
+    WidgetTester tester, {
+    CodeScannerBuilder? scannerBuilder,
+  }) async {
+    await tester.pumpWidget(
+      testApp(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push<LibraryBook>(
+              MaterialPageRoute<LibraryBook>(
+                builder: (_) => ManualBookFormPage(
+                  repository: library,
+                  bookRepository: bookRepo,
+                  scannerBuilder: scannerBuilder,
+                ),
+              ),
+            ),
+            child: const Text('Open form'),
+          ),
+        ),
+        builder: (context, child) => AppMessageHost(child: child!),
+      ),
+    );
+    await tester.tap(find.text('Open form'));
+    await tester.pumpAndSettle();
+  }
+
+  void mockFindBySourceNull() {
+    when(
+      () => library.findBySource(any(), any()),
+    ).thenAnswer((_) async => null);
+  }
+
+  void mockAdd() {
+    when(
+      () => library.addBook(
+        any(),
+        source: any(named: 'source'),
+        sourceId: any(named: 'sourceId'),
+        status: any(named: 'status'),
+      ),
+    ).thenAnswer((invocation) async {
+      return _libraryBook(
+        source: invocation.namedArguments[#source] as String,
+        sourceId: invocation.namedArguments[#sourceId] as String,
+      );
+    });
+  }
+
+  Future<void> enterIsbn(WidgetTester tester, String isbn) async {
+    await tester.enterText(find.byKey(ManualBookFormPage.isbnFieldKey), isbn);
+  }
+
+  group('ISBN lookup', () {
+    testWidgets(
+      'should show the invalid ISBN error and not fetch when the ISBN is invalid',
+      (tester) async {
+        await pumpForm(tester);
+        await enterIsbn(tester, '12345');
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Invalid ISBN'), findsOneWidget);
+        verifyNever(() => bookRepo.fetchBookByIsbn(any()));
+        expect(find.byType(ManualBookFormPage), findsOneWidget);
+      },
+    );
+
+    testWidgets('should convert an ISBN-10 to ISBN-13 before fetching', (
+      tester,
+    ) async {
+      when(() => bookRepo.fetchBookByIsbn(any())).thenAnswer((_) async => null);
+      await pumpForm(tester);
+      await enterIsbn(tester, '207036822X');
+      await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+      await tester.pumpAndSettle();
+
+      verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(1);
+      expect(
+        find.text('No book found for this ISBN, fill the form by hand'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'should show a progress indicator and run a single lookup at a time',
+      (tester) async {
+        final pending = Completer<Book?>();
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenAnswer((_) => pending.future);
+        await pumpForm(tester);
+        await enterIsbn(tester, _isbn13);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pump();
+
+        // A second tap cannot start another lookup while the first runs.
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsNothing);
+        expect(find.byKey(ManualBookFormPage.isbnScanKey), findsNothing);
+        verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(1);
+
+        pending.complete(null);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('No book found for this ISBN, fill the form by hand'),
+          findsOneWidget,
+        );
+        // No second lookup ran: the buttons are back and the lookup stayed
+        // unique.
+        expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+        expect(find.byKey(ManualBookFormPage.isbnScanKey), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'should say no book was found and keep the form when nothing matches',
+      (tester) async {
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenAnswer((_) async => null);
+        await pumpForm(tester);
+        await enterIsbn(tester, _isbn13);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('No book found for this ISBN, fill the form by hand'),
+          findsOneWidget,
+        );
+        expect(find.byType(ManualBookFormPage), findsOneWidget);
+        verifyNever(
+          () => library.addBook(
+            any(),
+            source: any(named: 'source'),
+            sourceId: any(named: 'sourceId'),
+            status: any(named: 'status'),
+          ),
+        );
+      },
+    );
+
+    testWidgets(
+      'should show an error message and keep the form usable when the lookup fails',
+      (tester) async {
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenThrow(const NetworkException('offline'));
+        await pumpForm(tester);
+        await enterIsbn(tester, _isbn13);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'Could not look up this ISBN. Check your connection and try again.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(ManualBookFormPage), findsOneWidget);
+        // The lookup button is back, so the user can retry.
+        expect(find.byKey(ManualBookFormPage.isbnLookupKey), findsOneWidget);
+      },
+    );
+  });
+
+  group('found book', () {
+    testWidgets(
+      'should add the found book to the library and close when adding it',
+      (tester) async {
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenAnswer((_) async => _stranger);
+        mockFindBySourceNull();
+        mockAdd();
+        await pumpForm(tester);
+        await enterIsbn(tester, _isbn13);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+
+        // The dialog shows the title and the authors.
+        expect(find.text("L'Étranger"), findsOneWidget);
+        expect(find.text('Albert Camus'), findsOneWidget);
+
+        await tester.tap(find.text('Add this book'));
+        await tester.pumpAndSettle();
+
+        // Added like any Open Library result (source isbn, key is the ISBN).
+        verify(
+          () => library.addBook(
+            any(),
+            source: 'isbn',
+            sourceId: _isbn13,
+            status: BookStatus.toRead,
+          ),
+        ).called(1);
+        expect(find.byType(ManualBookFormPage), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should report and close with the existing book when it is already in the library',
+      (tester) async {
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenAnswer((_) async => _stranger);
+        when(() => library.findBySource(any(), any())).thenAnswer(
+          (_) async => _libraryBook(source: 'isbn', sourceId: _isbn13),
+        );
+        await pumpForm(tester);
+        await enterIsbn(tester, _isbn13);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Add this book'));
+        await tester.pumpAndSettle();
+
+        verify(() => library.findBySource('isbn', _isbn13)).called(1);
+        verifyNever(
+          () => library.addBook(
+            any(),
+            source: any(named: 'source'),
+            sourceId: any(named: 'sourceId'),
+            status: any(named: 'status'),
+          ),
+        );
+        expect(find.text('Already in your library'), findsOneWidget);
+        expect(find.byType(ManualBookFormPage), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'should fill the empty fields without saving when filling the form',
+      (tester) async {
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenAnswer((_) async => _stranger);
+        await pumpForm(tester);
+        await enterIsbn(tester, _isbn13);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Fill the form'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(ManualBookFormPage.titleFieldKey),
+              )
+              .controller!
+              .text,
+          "L'Étranger",
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(ManualBookFormPage.authorsFieldKey),
+              )
+              .controller!
+              .text,
+          'Albert Camus',
+        );
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(ManualBookFormPage.pagesFieldKey),
+              )
+              .controller!
+              .text,
+          '168',
+        );
+        verifyNever(
+          () => library.addBook(
+            any(),
+            source: any(named: 'source'),
+            sourceId: any(named: 'sourceId'),
+            status: any(named: 'status'),
+          ),
+        );
+        expect(find.byType(ManualBookFormPage), findsOneWidget);
+      },
+    );
+  });
+
+  group('barcode scan', () {
+    testWidgets(
+      'should fill and look up an ISBN barcode while ignoring other EAN codes',
+      (tester) async {
+        when(
+          () => bookRepo.fetchBookByIsbn(any()),
+        ).thenAnswer((_) async => _stranger);
+        await pumpForm(
+          tester,
+          scannerBuilder: (context, onCode) => Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton(
+                onPressed: () => onCode('3017620422003'),
+                child: const Text('scan other'),
+              ),
+              TextButton(
+                onPressed: () => onCode(_isbn13),
+                child: const Text('scan isbn'),
+              ),
+            ],
+          ),
+        );
+
+        await tester.tap(find.byKey(ManualBookFormPage.isbnScanKey));
+        await tester.pumpAndSettle();
+
+        // A non-ISBN EAN code keeps the sheet open and does not trigger a lookup.
+        await tester.tap(find.text('scan other'));
+        await tester.pumpAndSettle();
+        expect(find.text('scan isbn'), findsOneWidget);
+        verifyNever(() => bookRepo.fetchBookByIsbn('3017620422003'));
+
+        await tester.tap(find.text('scan isbn'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<TextFormField>(
+                find.byKey(ManualBookFormPage.isbnFieldKey),
+              )
+              .controller!
+              .text,
+          _isbn13,
+        );
+        verify(() => bookRepo.fetchBookByIsbn(_isbn13)).called(1);
+        expect(find.text("L'Étranger"), findsOneWidget);
+      },
+    );
+  });
+}

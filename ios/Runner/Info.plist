@@ -27,7 +27,7 @@
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>NSCameraUsageDescription</key>
-		<string>MediaVore uses the camera to scan the QR code of a shared list.</string>
+		<string>MediaVore uses the camera to scan the QR code of a shared list and the barcode of a book to find it by ISBN.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>MediaVore reads from your photo library only when you pick a file to import.</string>
 		<key>NSPhotoLibraryAddUsageDescription</key>
