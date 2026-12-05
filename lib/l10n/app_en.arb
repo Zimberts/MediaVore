@@ -2086,7 +2086,26 @@
   "manualMediaKindTv": "Series",
   "manualMediaKindVideo": "Video",
   "manualMediaKindVideoSeries": "Video series",
-  "manualMediaFillFromTitle": "Fill from…",
+  "manualMediaFillTitle": "Fill from a link",
+  "manualMediaFillHint": "Prefill the fields from a YouTube, Vimeo, Dailymotion or any other link.",
+  "manualMediaFillUrlLabel": "Video link (URL)",
+  "manualMediaFillButton": "Fill",
+  "manualMediaFillDone": "Fields filled from the link",
+  "manualMediaFillErrorInvalid": "This link is not valid.",
+  "manualMediaFillErrorNotFound": "No video found at this link.",
+  "manualMediaFillErrorNetwork": "Could not load this link. Check your connection and try again.",
+  "manualMediaFillErrorNoMetadata": "No information could be found at this link.",
+  "manualMediaDuplicateTitle": "Already added",
+  "manualMediaDuplicateMessage": "“{title}” is already added from this link. Open it or fill the fields anyway?",
+  "@manualMediaDuplicateMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaDuplicateOpen": "Open",
+  "manualMediaDuplicateFill": "Fill anyway",
   "manualMediaTitleLabel": "Title *",
   "manualMediaTitleRequired": "Title is required",
   "manualMediaOriginalTitleLabel": "Original title",

@@ -2967,7 +2967,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualMediaKindVideoSeries => 'Video series';
 
   @override
-  String get manualMediaFillFromTitle => 'Fill from…';
+  String get manualMediaFillTitle => 'Fill from a link';
+
+  @override
+  String get manualMediaFillHint =>
+      'Prefill the fields from a YouTube, Vimeo, Dailymotion or any other link.';
+
+  @override
+  String get manualMediaFillUrlLabel => 'Video link (URL)';
+
+  @override
+  String get manualMediaFillButton => 'Fill';
+
+  @override
+  String get manualMediaFillDone => 'Fields filled from the link';
+
+  @override
+  String get manualMediaFillErrorInvalid => 'This link is not valid.';
+
+  @override
+  String get manualMediaFillErrorNotFound => 'No video found at this link.';
+
+  @override
+  String get manualMediaFillErrorNetwork =>
+      'Could not load this link. Check your connection and try again.';
+
+  @override
+  String get manualMediaFillErrorNoMetadata =>
+      'No information could be found at this link.';
+
+  @override
+  String get manualMediaDuplicateTitle => 'Already added';
+
+  @override
+  String manualMediaDuplicateMessage(String title) {
+    return '“$title” is already added from this link. Open it or fill the fields anyway?';
+  }
+
+  @override
+  String get manualMediaDuplicateOpen => 'Open';
+
+  @override
+  String get manualMediaDuplicateFill => 'Fill anyway';
 
   @override
   String get manualMediaTitleLabel => 'Title *';
