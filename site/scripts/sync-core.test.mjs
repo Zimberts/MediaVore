@@ -5,9 +5,15 @@ import vm from 'node:vm';
 // sync-core.js is a classic browser script; importing it in Node (ESM) just executes
 // it and leaves globalThis.TrackingSyncCore set by its IIFE.
 await import(new URL('../public/tracking/sync-core.js', import.meta.url));
-const { mergeGitHubData } = globalThis.TrackingSyncCore;
+const {
+  compareSemver,
+  versionLabels,
+  currentVersion,
+  staleOpenCaseNumbers,
+  mergeGitHubData,
+} = globalThis.TrackingSyncCore;
 
-const { renderSnapshot } = await import('./fetch-snapshot.mjs');
+const { renderSnapshot, readReleasedVersion } = await import('./fetch-snapshot.mjs');
 
 function makeIssue(number, title, body, overrides = {}) {
   return {
@@ -129,29 +135,139 @@ describe('TrackingSyncCore.mergeGitHubData', () => {
   });
 });
 
+describe('TrackingSyncCore.compareSemver', () => {
+  it('should compare numeric components', () => {
+    assert.ok(compareSemver('1.4.5', '1.5.0') < 0);
+    assert.ok(compareSemver('1.5.0', '1.4.5') > 0);
+    assert.ok(compareSemver('1.10.0', '1.9.0') > 0);
+    assert.equal(compareSemver('1.5.0', '1.5.0'), 0);
+  });
+
+  it('should tolerate a leading v and missing components', () => {
+    assert.equal(compareSemver('v1.5.0', '1.5.0'), 0);
+    assert.ok(compareSemver('v1.11', '1.9.10') > 0);
+    assert.equal(compareSemver('1.5', '1.5.0'), 0);
+    assert.ok(compareSemver('v1.5.0', '2.0.0') < 0);
+  });
+});
+
+describe('TrackingSyncCore.versionLabels', () => {
+  it('should return the distinct version labels sorted newest first', () => {
+    const cases = [
+      { labels: ['v1.4.0', 'bug'] },
+      { labels: ['v1.6.0', 'v1.5.0'] },
+      { labels: ['v1.5.0', 'release'] },
+      { labels: ['PR Directe'] },
+      { labels: [] },
+    ];
+    assert.deepEqual(versionLabels(cases), ['v1.6.0', 'v1.5.0', 'v1.4.0']);
+  });
+
+  it('should return an empty array when there are no version labels', () => {
+    assert.deepEqual(versionLabels([]), []);
+    assert.deepEqual(versionLabels([{ labels: ['bug', 'release'] }]), []);
+    assert.deepEqual(versionLabels([{ labels: ['v2', '1.5', 'v1.5.0-beta'] }]), []);
+  });
+});
+
+describe('TrackingSyncCore.currentVersion', () => {
+  function openCase(num, labels) {
+    return { issueNumber: num, effectiveNumber: num, state: 'OPEN', labels };
+  }
+  function closedCase(num, labels) {
+    return { issueNumber: num, effectiveNumber: num, state: 'CLOSED', labels };
+  }
+
+  it('should pick the lowest version strictly above the released one with open cases', () => {
+    const cases = [
+      openCase(1, ['v1.5.0']),
+      openCase(2, ['v1.6.0']),
+      closedCase(3, ['v1.4.0']),
+    ];
+    assert.equal(currentVersion(cases, '1.4.5'), 'v1.5.0');
+  });
+
+  it('should skip a version whose cases are all closed', () => {
+    const cases = [
+      closedCase(1, ['v1.5.0']),
+      openCase(2, ['v1.6.0']),
+    ];
+    assert.equal(currentVersion(cases, '1.4.5'), 'v1.6.0');
+  });
+
+  it('should fall back to the highest label when nothing is above the released version', () => {
+    const cases = [openCase(1, ['v1.4.0']), openCase(2, ['v1.3.0'])];
+    assert.equal(currentVersion(cases, '1.4.5'), 'v1.4.0');
+  });
+
+  it('should return the highest label when the released version is unknown', () => {
+    const cases = [openCase(1, ['v1.5.0']), openCase(2, ['v1.6.0'])];
+    assert.equal(currentVersion(cases, null), 'v1.6.0');
+  });
+
+  it('should return null when there are no version labels', () => {
+    assert.equal(currentVersion([], '1.4.5'), null);
+    assert.equal(currentVersion([openCase(1, ['bug'])], '1.4.5'), null);
+  });
+});
+
+describe('TrackingSyncCore.staleOpenCaseNumbers', () => {
+  const cases = [
+    { id: 'issue-5', type: 'issue', issueNumber: 5, effectiveNumber: 5, state: 'OPEN', labels: [] },
+    { id: 'issue-6', type: 'issue', issueNumber: 6, effectiveNumber: 6, state: 'OPEN', labels: [] },
+    { id: 'issue-7', type: 'issue', issueNumber: 7, effectiveNumber: 7, state: 'CLOSED', labels: [] },
+    { id: 'pr-8', type: 'standalone_pr', prNumber: 8, effectiveNumber: 8, state: 'OPEN', labels: ['PR Directe'] },
+  ];
+
+  it('should return the open cases missing from the freshly fetched open lists', () => {
+    assert.deepEqual(staleOpenCaseNumbers(cases, [5, 6, 8]), []);
+    assert.deepEqual(staleOpenCaseNumbers(cases, [5, 8]), [6]);
+    assert.deepEqual(staleOpenCaseNumbers(cases, [5, 6, 7, 8]), []);
+    assert.deepEqual(staleOpenCaseNumbers(cases, []), [5, 6, 8]);
+  });
+
+  it('should ignore closed cases and accept numeric or string present numbers', () => {
+    const stale = staleOpenCaseNumbers(cases, ['6', 8]);
+    assert.deepEqual(stale, [5]);
+  });
+});
+
 describe('fetch-snapshot.mjs renderSnapshot', () => {
-  it('should emit a snapshot evaluable in a VM that defines both constants', () => {
+  it('should emit a snapshot evaluable in a VM that defines all three constants', () => {
     const cases = [{ id: 'issue-1', type: 'issue', effectiveNumber: 1, title: 'x' }];
     const standalonePrs = [{ number: 42, title: 'y' }];
-    const out = renderSnapshot(cases, standalonePrs, '2026-12-05T00:00:00.000Z');
+    const out = renderSnapshot(cases, standalonePrs, '2026-12-05T00:00:00.000Z', '1.4.5');
 
     assert.match(out, /^\/\/ Snapshot generated on 2026-12-05T00:00:00.000Z/);
-    const [gotCases, gotPrs] = vm.runInNewContext(
-      `${out}; [SNAPSHOT_CASES, SNAPSHOT_STANDALONE_PRS]`,
+    const [gotCases, gotPrs, gotVersion] = vm.runInNewContext(
+      `${out}; [SNAPSHOT_CASES, SNAPSHOT_STANDALONE_PRS, SNAPSHOT_RELEASED_VERSION]`,
       {},
     );
     // JSON comparison: the VM arrays come from a different realm, so prototypes differ.
     assert.equal(JSON.stringify(gotCases), JSON.stringify(cases));
     assert.equal(JSON.stringify(gotPrs), JSON.stringify(standalonePrs));
+    assert.equal(gotVersion, '1.4.5');
   });
 
-  it('should define both constants as empty arrays when given no data', () => {
+  it('should keep the empty-arrays fallback and write null for the released version by default', () => {
     const out = renderSnapshot([], [], '2026-12-05T00:00:00.000Z');
-    const [gotCases, gotPrs] = vm.runInNewContext(
-      `${out}; [SNAPSHOT_CASES, SNAPSHOT_STANDALONE_PRS]`,
+    const [gotCases, gotPrs, gotVersion] = vm.runInNewContext(
+      `${out}; [SNAPSHOT_CASES, SNAPSHOT_STANDALONE_PRS, SNAPSHOT_RELEASED_VERSION]`,
       {},
     );
     assert.equal(JSON.stringify(gotCases), '[]');
     assert.equal(JSON.stringify(gotPrs), '[]');
+    assert.equal(gotVersion, null);
+  });
+});
+
+describe('fetch-snapshot.mjs readReleasedVersion', () => {
+  it('should read the version key from the repo manifest', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const { fileURLToPath } = await import('node:url');
+    const manifestPath = new URL('../../.release-please-manifest.json', import.meta.url);
+    const expected = JSON.parse(await readFile(fileURLToPath(manifestPath), 'utf8'))['.'];
+    assert.equal(await readReleasedVersion(), expected);
+    assert.ok(typeof expected === 'string' && expected.length > 0);
   });
 });

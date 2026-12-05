@@ -2,12 +2,74 @@
 // snapshot generator (site/scripts/fetch-snapshot.mjs).
 //
 // This is a classic browser script with NO DOM access. It only defines
-//   globalThis.TrackingSyncCore = { mergeGitHubData }
+//   globalThis.TrackingSyncCore = { compareSemver, versionLabels, currentVersion,
+//                                    staleOpenCaseNumbers, mergeGitHubData }
 // so it can be loaded both as a plain <script> in index.html and, because the
 // package is "type": "module", through `await import(...)` from Node.
 
 (function () {
   'use strict';
+
+  // Compare two version strings (`"1.4.5"`, `"v1.5.0"`, ...) numerically,
+  // component by component. Returns a negative/zero/positive value like a
+  // standard comparator. Missing components count as 0 (`"v1.5" == "1.5.0"`).
+  function compareSemver(a, b) {
+    const pa = String(a == null ? '' : a).replace(/^v/i, '').split('.').map(s => parseInt(s, 10) || 0);
+    const pb = String(b == null ? '' : b).replace(/^v/i, '').split('.').map(s => parseInt(s, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const na = pa[i] || 0;
+      const nb = pb[i] || 0;
+      if (na !== nb) return na - nb;
+    }
+    return 0;
+  }
+
+  // Sorted (descending, newest first) list of the distinct version labels
+  // (`^v\d+\.\d+\.\d+$`) present on the given cases. Empty array when none.
+  function versionLabels(cases) {
+    const seen = {};
+    (cases || []).forEach(c => {
+      (c.labels || []).forEach(lbl => {
+        if (/^v\d+\.\d+\.\d+$/.test(lbl)) seen[lbl] = true;
+      });
+    });
+    return Object.keys(seen).sort((a, b) => compareSemver(b, a));
+  }
+
+  // The version currently "in progress": the lowest version label strictly
+  // greater than `releasedVersion` that has at least one OPEN case, else the
+  // highest version label, else `null` when there is no version label at all.
+  // `releasedVersion` is the last released version without a "v" prefix
+  // (e.g. `"1.4.5"` from .release-please-manifest.json); pass `null` when it
+  // is unknown, which simply skips the "strictly greater than released" test.
+  function currentVersion(cases, releasedVersion) {
+    const labels = versionLabels(cases);
+    if (labels.length === 0) return null;
+    const hasOpenCase = lbl => (cases || []).some(c => (c.labels || []).includes(lbl) && c.state === 'OPEN');
+    if (releasedVersion) {
+      const candidates = labels.filter(l => compareSemver(l, releasedVersion) > 0 && hasOpenCase(l));
+      if (candidates.length > 0) return candidates[candidates.length - 1]; // lowest of the candidates
+    }
+    return labels[0]; // highest version label
+  }
+
+  // Numbers of the cached cases whose state is still OPEN but that are absent
+  // from the freshly fetched open lists (`issues?state=open` + `pulls?state=open`,
+  // combined). Such cases must not stay "open" forever: the caller refreshes
+  // them individually (`/issues/<n>`, plus `/pulls/<n>` for PRs) or defers them
+  // to the next history load when there are too many.
+  function staleOpenCaseNumbers(cases, presentOpenNumbers) {
+    const present = new Set();
+    (presentOpenNumbers || []).forEach(n => present.add(String(n)));
+    const numbers = [];
+    (cases || []).forEach(c => {
+      const num = c.effectiveNumber != null ? c.effectiveNumber : (c.issueNumber != null ? c.issueNumber : c.prNumber);
+      if (num == null) return;
+      if (c.state === 'OPEN' && !present.has(String(num))) numbers.push(num);
+    });
+    return numbers;
+  }
 
   // Turn the raw `issues` and `pulls` arrays returned by the GitHub API into
   // dashboard "cases", mutating `cases` in place exactly like the original
@@ -59,10 +121,8 @@
           }
         });
 
-        // Milestone check
-        if (item.milestone && (item.milestone.title.includes('v1.5') || item.milestone.title.includes('1.5'))) {
-          if (!labels.includes('v1.5.0')) labels.push('v1.5.0');
-        }
+        // Milestone check removed: version labels come from GitHub labels only,
+        // never inferred from a hardcoded milestone string.
 
         // Track classification
         let track = 'Fonctionnalité';
@@ -224,5 +284,11 @@
     return { newIssuesCount, updatedCount };
   }
 
-  globalThis.TrackingSyncCore = { mergeGitHubData };
+  globalThis.TrackingSyncCore = {
+    compareSemver,
+    versionLabels,
+    currentVersion,
+    staleOpenCaseNumbers,
+    mergeGitHubData
+  };
 })();

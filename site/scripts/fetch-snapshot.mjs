@@ -7,7 +7,7 @@
 // Pure helpers (`renderSnapshot`, `buildStandalonePrs`) are exported for unit tests;
 // the fetch only happens when this file is executed directly.
 
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -25,6 +25,29 @@ export const snapshotPath = join(
   'tracking',
   'snapshot.js',
 );
+
+/** Absolute path of the repo's release manifest (two levels up from site/scripts). */
+const releaseManifestPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  '.release-please-manifest.json',
+);
+
+/**
+ * Read the last released version (`{".": "1.4.5"}`) from the repo root manifest.
+ * Returns `null` when the file is missing, unreadable or malformed.
+ */
+export async function readReleasedVersion() {
+  try {
+    const raw = await readFile(releaseManifestPath, 'utf8');
+    const manifest = JSON.parse(raw);
+    const version = manifest && manifest['.'];
+    return typeof version === 'string' && version.trim() ? version.trim() : null;
+  } catch {
+    return null;
+  }
+}
 
 function apiHeaders() {
   const headers = {
@@ -88,22 +111,30 @@ export function buildStandalonePrs(cases) {
 
 /**
  * Serialize a snapshot to the file content: one comment line (date + counts) then the
- * two globals consumed by index.html / app.js, `const` declarations as before.
+ * three globals consumed by index.html / app.js, `const` declarations as before.
+ * `releasedVersion` is the last released version (or `null` when unreadable).
  */
-export function renderSnapshot(cases, standalonePrs, date = new Date().toISOString()) {
+export function renderSnapshot(
+  cases,
+  standalonePrs,
+  date = new Date().toISOString(),
+  releasedVersion = null,
+) {
   const header =
     `// Snapshot generated on ${date} by scripts/fetch-snapshot.mjs ` +
     `(${cases.length} cases, ${standalonePrs.length} standalone PRs)`;
   return (
     `${header}\n` +
     `const SNAPSHOT_CASES = ${JSON.stringify(cases)};\n` +
-    `const SNAPSHOT_STANDALONE_PRS = ${JSON.stringify(standalonePrs)};\n`
+    `const SNAPSHOT_STANDALONE_PRS = ${JSON.stringify(standalonePrs)};\n` +
+    `const SNAPSHOT_RELEASED_VERSION = ${JSON.stringify(releasedVersion)};\n`
   );
 }
 
 async function main() {
   let cases = [];
   let standalonePrs = [];
+  const releasedVersion = await readReleasedVersion();
   try {
     // The core is a classic browser script; importing it in Node (ESM) just executes
     // it and leaves globalThis.TrackingSyncCore set by its IIFE.
@@ -125,15 +156,24 @@ async function main() {
     console.warn(`fetch-snapshot: GitHub sync failed (${err.message}); writing an empty snapshot.`);
   }
 
-  await writeFile(snapshotPath, renderSnapshot(cases, standalonePrs), 'utf8');
-  console.log(`fetch-snapshot: wrote ${snapshotPath} (${cases.length} cases, ${standalonePrs.length} standalone PRs).`);
+  await writeFile(
+    snapshotPath,
+    renderSnapshot(cases, standalonePrs, new Date().toISOString(), releasedVersion),
+    'utf8',
+  );
+  console.log(`fetch-snapshot: wrote ${snapshotPath} (${cases.length} cases, ${standalonePrs.length} standalone PRs, released ${releasedVersion}).`);
 }
 
 const isDirectRun = import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isDirectRun) {
-  main().catch(err => {
+  main().catch(async err => {
     // Last-resort guard: never let a snapshot problem fail the site build.
     console.warn(`fetch-snapshot: unexpected failure (${err.message}); writing an empty snapshot.`);
-    return writeFile(snapshotPath, renderSnapshot([], [], new Date().toISOString()), 'utf8');
+    const releasedVersion = await readReleasedVersion();
+    await writeFile(
+      snapshotPath,
+      renderSnapshot([], [], new Date().toISOString(), releasedVersion),
+      'utf8',
+    );
   });
 }
