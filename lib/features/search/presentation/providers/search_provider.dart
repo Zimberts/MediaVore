@@ -2111,6 +2111,9 @@ class SearchProvider
   Future<ManualMedia?> getManualMedia(int localId) =>
       repository.getManualMedia(localId);
 
+  Future<List<ManualMedia>> getAllManualMedia() =>
+      repository.getAllManualMedia();
+
   Future<void> deleteManualMedia(int localId) async {
     await repository.deleteManualMedia(localId);
     await _libraryProvider.init();
