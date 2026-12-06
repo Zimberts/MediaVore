@@ -87,6 +87,12 @@ class _AuthorPageState extends State<AuthorPage> {
   /// can reuse the book's manual links and cached adaptations.
   final Map<String, LibraryBook> _libraryBooksByKey = {};
 
+  /// Library books whose `authorIds` mention this author, whatever key their
+  /// work is stored under (a work `OL…W`, an edition `OL…M` or an ISBN). Their
+  /// manual links and cached adaptations are merged into the page without the
+  /// `adaptationWorkLimit` cap, which only bounds the remote works list.
+  final List<LibraryBook> _libraryBooksOfAuthor = [];
+
   bool _loading = true;
   bool _adaptationsLoading = false;
   bool _bioExpanded = false;
@@ -146,6 +152,7 @@ class _AuthorPageState extends State<AuthorPage> {
     try {
       final books = await repository.getBooks();
       if (!mounted) return;
+      final authorKey = BookSources.normalizeOpenLibraryKey(widget.authorKey);
       setState(() {
         _libraryKeys
           ..clear()
@@ -159,6 +166,16 @@ class _AuthorPageState extends State<AuthorPage> {
         _libraryBooksByKey
           ..clear()
           ..addAll({for (final b in books) '${b.source}:${b.sourceId}': b});
+        _libraryBooksOfAuthor
+          ..clear()
+          ..addAll([
+            if (authorKey != null)
+              for (final b in books)
+                if (b.authorIds.any(
+                  (id) => BookSources.normalizeOpenLibraryKey(id) == authorKey,
+                ))
+                  b,
+          ]);
       });
     } catch (error) {
       debugPrint('AuthorPage: library state failed: $error');
@@ -172,11 +189,14 @@ class _AuthorPageState extends State<AuthorPage> {
       for (final work in _works)
         if (work.openLibraryKey != null) work,
     ].take(AuthorPage.adaptationWorkLimit).toList();
-    if (candidates.isEmpty) return;
+    final libraryBooks = List<LibraryBook>.of(_libraryBooksOfAuthor);
+    if (candidates.isEmpty && libraryBooks.isEmpty) return;
     setState(() => _adaptationsLoading = true);
 
     final results = await Future.wait([
       for (final work in candidates) _adaptationsOf(repository, work),
+      for (final book in libraryBooks)
+        _adaptationsOfLibraryBook(repository, book),
     ]);
     if (!mounted) return;
 
@@ -229,6 +249,20 @@ class _AuthorPageState extends State<AuthorPage> {
     }
   }
 
+  Future<List<AdaptationLink>> _adaptationsOfLibraryBook(
+    AdaptationRepository repository,
+    LibraryBook book,
+  ) async {
+    try {
+      // Manual links win over the Wikidata cache, which is only read here:
+      // opening the page never triggers a live SPARQL request.
+      return await repository.adaptationsOfBook(book, onlyCached: true);
+    } catch (error) {
+      debugPrint('AuthorPage: adaptations failed for ${book.title}: $error');
+      return const [];
+    }
+  }
+
   LibraryBook? _libraryBookOf(Book work) {
     final key = BookSources.keyOf(work);
     if (key == null) return null;
@@ -264,6 +298,8 @@ class _AuthorPageState extends State<AuthorPage> {
     final author = _author;
     final name = author?.name.isNotEmpty == true ? author!.name : widget.name;
     final readCount = _works.where(_isRead).length;
+    final seenCount = _adaptations.where(_isSeen).length;
+    final progressTotal = _works.length + _adaptations.length;
 
     return Scaffold(
       appBar: AppBar(title: Text(name)),
@@ -281,9 +317,12 @@ class _AuthorPageState extends State<AuthorPage> {
                     photoUrl: author?.photoUrl,
                     birthDate: author?.birthDate,
                     deathDate: author?.deathDate,
-                    progressLabel: _works.isEmpty
+                    progressLabel: progressTotal == 0
                         ? null
-                        : l10n.authorProgressCount(readCount, _works.length),
+                        : l10n.authorProgressCount(
+                            readCount + seenCount,
+                            progressTotal,
+                          ),
                   ),
                   if (author?.bio != null &&
                       author!.bio!.trim().isNotEmpty) ...[
@@ -333,24 +372,7 @@ class _AuthorPageState extends State<AuthorPage> {
                       ),
                   if (_adaptationRepository != null) ...[
                     const SizedBox(height: 24),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SectionHeader(title: l10n.authorAdaptations),
-                        ),
-                        if (_adaptations.isNotEmpty)
-                          Text(
-                            l10n.authorProgressCount(
-                              _adaptations.where(_isSeen).length,
-                              _adaptations.length,
-                            ),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.text2,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                      ],
-                    ),
+                    SectionHeader(title: l10n.authorAdaptations),
                     if (_adaptationsLoading && _adaptations.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 16),

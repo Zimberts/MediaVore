@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/features/books/domain/entities/adaptation_link.dart';
@@ -203,10 +204,66 @@ void main() {
       expect(find.text('Adaptations'), findsOneWidget);
       expect(find.text('Dune'), findsWidgets);
       expect(find.text('Movie · Dune: Part Two (2024)'), findsOneWidget);
-      // Header badge (read count) and adaptations counter (seen count) share
-      // the merged key: none read, none seen, 2 works, 2 adaptations.
-      expect(find.text('0 of 2 seen or read'), findsNWidgets(2));
+      // One merged counter: nothing read, nothing seen, 2 works + 2
+      // adaptations = 4 entries shown.
+      expect(find.text('0 of 4 seen or read'), findsOneWidget);
     });
+
+    testWidgets(
+      'should show the manual adaptations of a library book whose key is not '
+      'in the works list',
+      (tester) async {
+        when(() => repository.fetchAuthorWorks('/authors/OL79034A')).thenAnswer(
+          (_) async => const [
+            Book(openLibraryKey: '/works/OL999W', title: 'Heretics of Dune'),
+          ],
+        );
+        when(() => libraryRepository.getBooks()).thenAnswer(
+          (_) async => [
+            // Stored under an ISBN and with the bare author key, so it is
+            // never matched by `source:sourceId` against the works list.
+            LibraryBook(
+              id: 7,
+              source: 'isbn',
+              sourceId: '9780441172719',
+              title: 'Children of Dune',
+              authorIds: ['OL79034A'],
+              status: BookStatus.read,
+              currentPage: 0,
+              addedAt: DateTime(2026),
+              updatedAt: DateTime(2026),
+              reads: [
+                BookRead(id: 1, bookId: 7, finishedAt: DateTime(2026, 6)),
+              ],
+              linkedMedia: ['438631:movie'],
+            ),
+          ],
+        );
+        when(
+          () => adaptationRepository.adaptationsOfBook(
+            any(),
+            onlyCached: any(named: 'onlyCached'),
+          ),
+        ).thenAnswer(
+          (_) async => const [
+            AdaptationLink(tmdbId: 438631, type: MediaType.movie, manual: true),
+          ],
+        );
+
+        await pumpPage(tester);
+
+        // "Children of Dune" is not among the listed works, yet its manual
+        // link shows in the adaptations section.
+        expect(find.text('Heretics of Dune'), findsWidgets);
+        expect(find.text('Children of Dune'), findsNothing);
+        expect(
+          find.byKey(const ValueKey('adaptation_438631:movie')),
+          findsOneWidget,
+        );
+        // Nothing read, nothing seen, 1 work + 1 adaptation.
+        expect(find.text('0 of 2 seen or read'), findsOneWidget);
+      },
+    );
 
     testWidgets('should show the empty message when no work has adaptations', (
       tester,
@@ -221,8 +278,7 @@ void main() {
 
       expect(find.text('Adaptations'), findsOneWidget);
       expect(find.text('No film or series linked yet.'), findsOneWidget);
-      // Only the header badge renders "0 of 1 seen or read": the adaptations
-      // header hides its counter while no adaptation is linked.
+      // Only the merged header badge renders "0 of 1 seen or read".
       expect(find.text('0 of 1 seen or read'), findsOneWidget);
     });
 
