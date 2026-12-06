@@ -2280,6 +2280,10 @@
   "manualBookPagesLabel": "Number of pages",
   "manualBookIsbnLabel": "ISBN",
   "manualBookIsbnInvalid": "Invalid ISBN",
+  "manualBookIsbnEmpty": "Enter an ISBN to look up",
+  "@manualBookIsbnEmpty": {
+    "description": "Hint when the ISBN lookup is triggered with an empty field."
+  },
   "manualBookIsbnLookupTooltip": "Search the book by ISBN",
   "@manualBookIsbnLookupTooltip": {
     "description": "Tooltip of the ISBN lookup button of the manual book form."
@@ -2311,6 +2315,10 @@
   "manualBookFillForm": "Fill the form",
   "@manualBookFillForm": {
     "description": "Dialog action prefilling the form with the found book, keeping the manual save."
+  },
+  "manualBookFoundInCatalogue": "This book is in the catalogue: add it directly or use it to fill the form.",
+  "@manualBookFoundInCatalogue": {
+    "description": "Message of the dialog on a found book, which can be added to the library directly or used to prefill the form."
   },
   "manualBookAlreadyInLibrary": "Already in your library",
   "@manualBookAlreadyInLibrary": {

@@ -3219,6 +3219,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualBookIsbnInvalid => 'Invalid ISBN';
 
   @override
+  String get manualBookIsbnEmpty => 'Enter an ISBN to look up';
+
+  @override
   String get manualBookIsbnLookupTooltip => 'Search the book by ISBN';
 
   @override
@@ -3244,6 +3247,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualBookFillForm => 'Fill the form';
+
+  @override
+  String get manualBookFoundInCatalogue =>
+      'This book is in the catalogue: add it directly or use it to fill the form.';
 
   @override
   String get manualBookAlreadyInLibrary => 'Already in your library';

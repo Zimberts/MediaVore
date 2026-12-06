@@ -4923,6 +4923,12 @@ abstract class AppLocalizations {
   /// **'Invalid ISBN'**
   String get manualBookIsbnInvalid;
 
+  /// Hint when the ISBN lookup is triggered with an empty field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an ISBN to look up'**
+  String get manualBookIsbnEmpty;
+
   /// Tooltip of the ISBN lookup button of the manual book form.
   ///
   /// In en, this message translates to:
@@ -4970,6 +4976,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fill the form'**
   String get manualBookFillForm;
+
+  /// Message of the dialog on a found book, which can be added to the library directly or used to prefill the form.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is in the catalogue: add it directly or use it to fill the form.'**
+  String get manualBookFoundInCatalogue;
 
   /// Message when the found book is already in the library.
   ///

@@ -69,6 +69,10 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
   final _authors = TextEditingController();
   final _pages = TextEditingController();
   final _isbn = TextEditingController();
+
+  /// Field error of the ISBN lookup (an invalid ISBN or an empty field).
+  /// Kept apart from the form validator, which would also flag the title.
+  String? _isbnError;
   bool _saving = false;
   bool _lookingUp = false;
 
@@ -116,11 +120,20 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
     if (_lookingUp) return;
     final isbn13 = scannedIsbn ?? Isbn.toIsbn13(_isbn.text);
     if (isbn13 == null) {
-      // Reuses the ISBN field validator, which shows the invalid ISBN error.
-      _formKey.currentState?.validate();
+      // Only the ISBN field is flagged: the whole-form validator would also
+      // complain about the missing title, and an empty field gets a hint
+      // instead of silently doing nothing.
+      setState(() {
+        _isbnError = _isbn.text.trim().isEmpty
+            ? context.l10n.manualBookIsbnEmpty
+            : context.l10n.manualBookIsbnInvalid;
+      });
       return;
     }
-    setState(() => _lookingUp = true);
+    setState(() {
+      _lookingUp = true;
+      _isbnError = null;
+    });
     final repository = widget.bookRepository ?? locator<BookRepository>();
     try {
       final book = await repository.fetchBookByIsbn(isbn13);
@@ -171,7 +184,8 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
     final action = await showAppDialog<_FoundBookAction>(
       context: context,
       title: book.title,
-      message: authors.isEmpty ? null : authors,
+      message: l10n.manualBookFoundInCatalogue,
+      content: authors.isEmpty ? null : Text(authors),
       actions: [
         AppDialogAction(
           label: l10n.manualBookFillForm,
@@ -294,6 +308,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
               decoration: InputDecoration(
                 labelText: l10n.manualBookIsbnLabel,
                 border: const OutlineInputBorder(),
+                errorText: _isbnError,
                 suffixIcon: _lookingUp
                     ? const Padding(
                         padding: EdgeInsets.all(12),
@@ -322,6 +337,9 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
                       ),
               ),
               textInputAction: TextInputAction.done,
+              onChanged: (_) {
+                if (_isbnError != null) setState(() => _isbnError = null);
+              },
               onFieldSubmitted: (_) => _save(),
               validator: (v) {
                 final text = v?.trim() ?? '';

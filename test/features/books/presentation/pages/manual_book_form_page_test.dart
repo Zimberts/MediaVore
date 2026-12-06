@@ -124,6 +124,19 @@ void main() {
       },
     );
 
+    testWidgets(
+      'should hint and not fetch when the lookup is tapped on an empty ISBN',
+      (tester) async {
+        await pumpForm(tester);
+        await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Enter an ISBN to look up'), findsOneWidget);
+        verifyNever(() => bookRepo.fetchBookByIsbn(any()));
+        expect(find.byType(ManualBookFormPage), findsOneWidget);
+      },
+    );
+
     testWidgets('should convert an ISBN-10 to ISBN-13 before fetching', (
       tester,
     ) async {
@@ -236,9 +249,17 @@ void main() {
         await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));
         await tester.pumpAndSettle();
 
-        // The dialog shows the title and the authors.
+        // The dialog explains that the book is in the catalogue, showing the
+        // title and the authors.
         expect(find.text("L'Étranger"), findsOneWidget);
         expect(find.text('Albert Camus'), findsOneWidget);
+        expect(
+          find.text(
+            'This book is in the catalogue: add it directly or use it to fill '
+            'the form.',
+          ),
+          findsOneWidget,
+        );
 
         await tester.tap(find.text('Add this book'));
         await tester.pumpAndSettle();
