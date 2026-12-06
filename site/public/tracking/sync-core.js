@@ -3,9 +3,9 @@
 //
 // This is a classic browser script with NO DOM access. It only defines
 //   globalThis.TrackingSyncCore = { compareSemver, versionLabels, currentVersion,
-//                                    staleOpenCaseNumbers, latestChecks,
-//                                    computeCiStatus, aggregateReviews,
-//                                    mergeGitHubData }
+//                                    staleOpenCaseNumbers, staleOpenPrNumbers,
+//                                    latestChecks, computeCiStatus,
+//                                    aggregateReviews, mergeGitHubData }
 // so it can be loaded both as a plain <script> in index.html and, because the
 // package is "type": "module", through `await import(...)` from Node.
 
@@ -81,6 +81,29 @@
       const num = c.effectiveNumber != null ? c.effectiveNumber : (c.issueNumber != null ? c.issueNumber : c.prNumber);
       if (num == null) return;
       if (c.state === 'OPEN' && !present.has(String(num))) numbers.push(num);
+    });
+    return numbers;
+  }
+
+  // Numbers of the linked PRs (an issue case's `prs[]`) whose state is still
+  // OPEN but that are absent from the freshly fetched open pulls list
+  // (`pulls?state=open`). A PR that merges or closes while its issue stays open
+  // leaves the open list without making the case itself stale, so only this
+  // helper catches its outdated `OPEN` state. The caller refreshes them
+  // individually (`/pulls/<n>`) or defers them to the next history load when
+  // there are too many. Standalone PR cases are excluded: their state is
+  // tracked at the case level by `staleOpenCaseNumbers` (avoiding duplicate
+  // `/pulls/<n>` fetches for the same PR).
+  function staleOpenPrNumbers(cases, presentOpenPullNumbers) {
+    const present = new Set();
+    (presentOpenPullNumbers || []).forEach(n => present.add(String(n)));
+    const numbers = [];
+    (cases || []).forEach(c => {
+      if (c.type === 'standalone_pr') return;
+      (c.prs || []).forEach(pr => {
+        if (pr.number == null) return;
+        if (pr.state === 'OPEN' && !present.has(String(pr.number))) numbers.push(pr.number);
+      });
     });
     return numbers;
   }
@@ -352,6 +375,7 @@
     currentVersion,
     activeTagChips,
     staleOpenCaseNumbers,
+    staleOpenPrNumbers,
     latestChecks,
     computeCiStatus,
     aggregateReviews,

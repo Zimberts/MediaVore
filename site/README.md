@@ -59,7 +59,7 @@ only, since the site is served under `/MediaVore/`).
 - `sync-core.js` is the shared pure merging core (GitHub issues/PRs → dashboard cases) used both
   by `app.js` at runtime and by `scripts/fetch-snapshot.mjs` at build time. It also holds the
   version helpers (`versionLabels`, `currentVersion`, `compareSemver`) and the stale-open
-  detection used by the incremental sync.
+  detection (whole cases and the linked PRs inside them) used by the incremental sync.
 - A GitHub token entered in the page's token modal (stored in `localStorage`) is optional and
   client-side only: it is sent only to `api.github.com`. Without it, the incremental sync still
   works within the unauthenticated API quota.

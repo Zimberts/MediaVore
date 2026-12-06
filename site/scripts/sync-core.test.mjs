@@ -11,6 +11,7 @@ const {
   currentVersion,
   activeTagChips,
   staleOpenCaseNumbers,
+  staleOpenPrNumbers,
   latestChecks,
   computeCiStatus,
   aggregateReviews,
@@ -233,6 +234,47 @@ describe('TrackingSyncCore.staleOpenCaseNumbers', () => {
   it('should ignore closed cases and accept numeric or string present numbers', () => {
     const stale = staleOpenCaseNumbers(cases, ['6', 8]);
     assert.deepEqual(stale, [5]);
+  });
+});
+
+describe('TrackingSyncCore.staleOpenPrNumbers', () => {
+  const cases = [
+    {
+      id: 'issue-1',
+      type: 'issue',
+      prs: [
+        { number: 10, state: 'OPEN' },   // missing from the fresh open pulls -> stale
+        { number: 11, state: 'OPEN' },   // present in the open pulls -> ok
+        { number: 12, state: 'MERGED' }, // no longer open -> ok
+      ],
+    },
+    { id: 'issue-2', type: 'issue', prs: [{ number: 13, state: 'CLOSED' }] },
+    {
+      // Standalone PR cases keep their stale state at the case level
+      // (staleOpenCaseNumbers handles them): their PR must not be listed here.
+      id: 'pr-14',
+      type: 'standalone_pr',
+      prNumber: 14,
+      effectiveNumber: 14,
+      prs: [{ number: 14, state: 'OPEN' }],
+    },
+    { id: 'issue-3', type: 'issue', prs: [] },
+  ];
+
+  it('should return the linked OPEN PRs missing from the fresh open pulls list', () => {
+    assert.deepEqual(staleOpenPrNumbers(cases, [11]), [10]);
+    assert.deepEqual(staleOpenPrNumbers(cases, [10, 11]), []);
+    assert.deepEqual(staleOpenPrNumbers(cases, []), [10, 11]);
+    // Standalone PR cases are excluded whatever the open pulls list contains.
+    assert.deepEqual(staleOpenPrNumbers(cases, [11, 14]), [10]);
+  });
+
+  it('should ignore missing PR numbers and accept string present numbers', () => {
+    const single = [{ id: 'issue-1', type: 'issue', prs: [{ number: 20, state: 'OPEN' }] }];
+    assert.deepEqual(staleOpenPrNumbers(single, ['20']), []);
+    assert.deepEqual(staleOpenPrNumbers(single, ['99']), [20]);
+    assert.deepEqual(staleOpenPrNumbers(single, []), [20]);
+    assert.deepEqual(staleOpenPrNumbers([{ id: 'issue-2', type: 'issue', prs: [] }], []), []);
   });
 });
 

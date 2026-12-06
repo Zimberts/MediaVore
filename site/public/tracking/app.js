@@ -1641,7 +1641,7 @@
       pr.ciSha = pr.headSha;
     }
 
-    // ---- Revues (open PRs) : dernier avis APPROVED / CHANGES_REQUESTED / DISMISSED de chaque relecteur ----
+    // ---- Reviews (open PRs): last APPROVED / CHANGES_REQUESTED / DISMISSED decision of each reviewer ----
     async function fetchReviews(pr) {
       const res = await fetch(`https://api.github.com/repos/Zimberts/MediaVore/pulls/${pr.number}/reviews?per_page=100`, { headers: gitHubHeaders() });
       countApiRequest();
@@ -1696,16 +1696,26 @@
         // 2. Pure merge (see sync-core.js) with the open lists.
         TrackingSyncCore.mergeGitHubData(currentCases, openItems.items, openPulls.items);
 
-        // 3. Cases open in the cache but missing from the open lists: they must
-        //    be re-checked one by one (otherwise they would stay "open" forever).
-        const presentNumbers = new Set();
-        openItems.items.forEach(i => presentNumbers.add(i.number));
-        openPulls.items.forEach(p => presentNumbers.add(p.number));
-        const stale = TrackingSyncCore.staleOpenCaseNumbers(currentCases, presentNumbers);
+        // 3. Items open in the cache but missing from the open lists must be
+        //    re-checked one by one (otherwise they would stay "open" forever).
+        //    This covers whole cases (issues + standalone PRs) AND the linked
+        //    PRs inside issue cases: a PR that merges or closes while its issue
+        //    stays open leaves `pulls?state=open` without making the case stale.
+        const presentNumberSet = new Set();
+        openItems.items.forEach(i => presentNumberSet.add(i.number));
+        const presentPullNumberSet = new Set();
+        openPulls.items.forEach(p => presentPullNumberSet.add(p.number));
+        const staleCases = TrackingSyncCore.staleOpenCaseNumbers(currentCases, presentNumberSet);
+        const stalePrs = TrackingSyncCore.staleOpenPrNumbers(currentCases, presentPullNumberSet);
         pendingStaleCount = 0;
         const MAX_STALE_FETCH = 10;
-        if (stale.length > 0 && stale.length <= MAX_STALE_FETCH) {
-          for (const num of stale) {
+        const staleTotal = staleCases.length + stalePrs.length;
+        if (staleTotal > 0 && staleTotal <= MAX_STALE_FETCH) {
+          const seen = new Set();
+          // Whole stale cases: `/issues/<n>` (plus `/pulls/<n>` when it is a PR).
+          for (const num of staleCases) {
+            if (seen.has(num)) continue;
+            seen.add(num);
             const isPrCase = currentCases.some(c =>
               c.type === 'standalone_pr' &&
               (c.prNumber === num || c.effectiveNumber === num));
@@ -1717,12 +1727,20 @@
             }
             TrackingSyncCore.mergeGitHubData(currentCases, [item], pull ? [pull] : []);
           }
-        } else if (stale.length > MAX_STALE_FETCH) {
-          pendingStaleCount = stale.length;
-          if (!silent) {
-            showToast(`${stale.length} case(s) restent à vérifier : utilisez « Charger l'historique ».`, '⏳');
+          // Stale linked PRs: `/pulls/<n>` only, merged by number.
+          for (const num of stalePrs) {
+            if (seen.has(num)) continue;
+            seen.add(num);
+            const pull = await gitHubFetch(`https://api.github.com/repos/Zimberts/MediaVore/pulls/${num}`);
+            if (!pull) continue; // 404: keep the cached value
+            TrackingSyncCore.mergeGitHubData(currentCases, [], [pull]);
           }
-          console.info(`[tracking] ${stale.length} open cases missing from the open lists: flagged for the next history load.`);
+        } else if (staleTotal > MAX_STALE_FETCH) {
+          pendingStaleCount = staleTotal;
+          if (!silent) {
+            showToast(`${staleTotal} case(s) restent à vérifier : utilisez « Charger l'historique ».`, '⏳');
+          }
+          console.info(`[tracking] ${staleTotal} open cases/PRs missing from the open lists: flagged for the next history load.`);
         }
         refreshHistoryButtonHint();
         bar.style.width = '75%';
@@ -1812,14 +1830,14 @@
       }
     }
 
-    // Report pending stale-open cases on the history button: fresh open lists
+    // Report pending stale-open items on the history button: fresh open lists
     // are fetched first, so until the user loads the history, these counts are
-    // the only signal that some cases still need verification.
+    // the only signal that some cases/PRs still need verification.
     function refreshHistoryButtonHint() {
       const historyBtn = document.getElementById('btn-history');
       if (!historyBtn) return;
       if (pendingStaleCount > 0) {
-        historyBtn.title = `${pendingStaleCount} case(s) ouverte(s) absente(s) des listes ouvertes — chargez l'historique pour les re-vérifier`;
+        historyBtn.title = `${pendingStaleCount} case(s)/PR(s) ouverte(s) absente(s) des listes ouvertes — chargez l'historique pour les re-vérifier`;
         historyBtn.innerHTML = `📚 Charger l'historique <span class="badge-stale">${pendingStaleCount}</span>`;
       } else {
         historyBtn.title = "Charger l'historique des issues/PR fermées et le statut CI rétroactif (10 PRs par clic)";
@@ -1837,7 +1855,11 @@
       }
       try {
         apiCallCount = 0;
-        // Timestamp of the last complete load (null = first load).
+        // Timestamp of the last complete load (null = first load). It is recorded
+        // BEFORE the requests start: an item closed or updated while they ran has
+        // an updated_at after this timestamp, so the next `since=` load still
+        // picks it up (no gap between two loads).
+        const fetchedAt = new Date().toISOString();
         const closedSince = historySince;
         const issuesUrl = 'https://api.github.com/repos/Zimberts/MediaVore/issues?state=closed'
           + (closedSince ? '&since=' + encodeURIComponent(closedSince) : '');
@@ -1854,7 +1876,7 @@
         // `since` is only reliable when everything was received (short last page),
         // otherwise later loads would miss some older items.
         if (!closedItems.truncated) {
-          historySince = new Date().toISOString();
+          historySince = fetchedAt;
           try {
             localStorage.setItem('mediavore_tracking_history_since', historySince);
           } catch (e) {}
