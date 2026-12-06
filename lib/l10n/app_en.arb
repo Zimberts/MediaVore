@@ -2500,23 +2500,11 @@
   "@authorAdaptations": {
     "description": "Title of the adaptations section of an author page."
   },
-  "authorReadCount": "{read} of {total} read",
-  "@authorReadCount": {
-    "description": "Number of the author's books read, over the number shown.",
+  "authorProgressCount": "{count} of {total} seen or read",
+  "@authorProgressCount": {
+    "description": "Number of an author's works that were read, and adaptations that were seen, over the total shown.",
     "placeholders": {
-      "read": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "authorSeenCount": "{seen} of {total} seen",
-  "@authorSeenCount": {
-    "description": "Number of the author's adaptations seen, over the number shown.",
-    "placeholders": {
-      "seen": {
+      "count": {
         "type": "int"
       },
       "total": {

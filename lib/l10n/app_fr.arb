@@ -931,8 +931,7 @@
   "authorBiography": "Biographie",
   "authorBibliography": "Bibliographie",
   "authorAdaptations": "Adaptations",
-  "authorReadCount": "{read} sur {total} lus",
-  "authorSeenCount": "{seen} sur {total} vus",
+  "authorProgressCount": "{count} sur {total} vus ou lus",
   "authorNoWorks": "Aucune œuvre trouvée pour cet auteur.",
   "authorLoadFailed": "Impossible de charger cet auteur."
 }

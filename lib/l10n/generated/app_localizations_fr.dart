@@ -3553,13 +3553,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get authorAdaptations => 'Adaptations';
 
   @override
-  String authorReadCount(int read, int total) {
-    return '$read sur $total lus';
-  }
-
-  @override
-  String authorSeenCount(int seen, int total) {
-    return '$seen sur $total vus';
+  String authorProgressCount(int count, int total) {
+    return '$count sur $total vus ou lus';
   }
 
   @override

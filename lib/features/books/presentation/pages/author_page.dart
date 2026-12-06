@@ -10,10 +10,12 @@ import 'package:mediavore/features/books/domain/entities/adaptation_link.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_author.dart';
 import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/utils/adaptation_titles.dart';
 import 'package:mediavore/features/books/presentation/widgets/adaptation_list.dart';
 import 'package:mediavore/features/books/presentation/widgets/adaptation_navigation.dart';
 import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
@@ -48,8 +50,9 @@ class AuthorPage extends StatefulWidget {
   final BookLibraryRepository? libraryRepository;
   final MediaRepository? mediaRepository;
 
-  /// Number of works queried for adaptations: each one is a Wikidata request,
-  /// so the page stays polite with the endpoint.
+  /// Number of works queried for adaptations: each one reads the adaptation
+  /// cache, so this bounds the work while staying polite with the backing
+  /// services.
   static const int adaptationWorkLimit = 12;
 
   static Future<void> show(
@@ -79,6 +82,10 @@ class _AuthorPageState extends State<AuthorPage> {
   List<AdaptationLink> _adaptations = const [];
   final Set<String> _libraryKeys = {};
   final Set<String> _readKeys = {};
+
+  /// Library entries by their `source:sourceId` key, so works of the author
+  /// can reuse the book's manual links and cached adaptations.
+  final Map<String, LibraryBook> _libraryBooksByKey = {};
 
   bool _loading = true;
   bool _adaptationsLoading = false;
@@ -149,6 +156,9 @@ class _AuthorPageState extends State<AuthorPage> {
             for (final b in books)
               if (b.readCount > 0) '${b.source}:${b.sourceId}',
           ]);
+        _libraryBooksByKey
+          ..clear()
+          ..addAll({for (final b in books) '${b.source}:${b.sourceId}': b});
       });
     } catch (error) {
       debugPrint('AuthorPage: library state failed: $error');
@@ -183,8 +193,13 @@ class _AuthorPageState extends State<AuthorPage> {
         if (yearA != yearB) return yearA.compareTo(yearB);
         return (a.title ?? '').compareTo(b.title ?? '');
       });
+    final mediaRepository = _mediaRepository;
+    final completed = mediaRepository == null
+        ? adaptations
+        : await completeAdaptationTitles(adaptations, mediaRepository);
+    if (!mounted) return;
     setState(() {
-      _adaptations = adaptations;
+      _adaptations = completed;
       _adaptationsLoading = false;
     });
   }
@@ -194,15 +209,30 @@ class _AuthorPageState extends State<AuthorPage> {
     Book work,
   ) async {
     try {
+      final book = _libraryBookOf(work);
+      if (book != null) {
+        // The book's manual links live in `LibraryBook.linkedMedia`; only
+        // the cache is read, so this passive page never queries Wikidata.
+        return await repository.adaptationsOfBook(book, onlyCached: true);
+      }
+      final key = BookSources.keyOf(work);
+      if (key == null) return const [];
       return await repository.adaptationsOfSource(
-        source: BookSources.openLibrary,
-        sourceId: work.openLibraryKey!,
+        source: key.$1,
+        sourceId: key.$2,
         isbn13: work.isbn,
+        onlyCached: true,
       );
     } catch (error) {
       debugPrint('AuthorPage: adaptations failed for ${work.title}: $error');
       return const [];
     }
+  }
+
+  LibraryBook? _libraryBookOf(Book work) {
+    final key = BookSources.keyOf(work);
+    if (key == null) return null;
+    return _libraryBooksByKey['${key.$1}:${key.$2}'];
   }
 
   bool _isRead(Book work) {
@@ -251,9 +281,9 @@ class _AuthorPageState extends State<AuthorPage> {
                     photoUrl: author?.photoUrl,
                     birthDate: author?.birthDate,
                     deathDate: author?.deathDate,
-                    readLabel: _works.isEmpty
+                    progressLabel: _works.isEmpty
                         ? null
-                        : l10n.authorReadCount(readCount, _works.length),
+                        : l10n.authorProgressCount(readCount, _works.length),
                   ),
                   if (author?.bio != null &&
                       author!.bio!.trim().isNotEmpty) ...[
@@ -310,7 +340,7 @@ class _AuthorPageState extends State<AuthorPage> {
                         ),
                         if (_adaptations.isNotEmpty)
                           Text(
-                            l10n.authorSeenCount(
+                            l10n.authorProgressCount(
                               _adaptations.where(_isSeen).length,
                               _adaptations.length,
                             ),
@@ -360,14 +390,14 @@ class _AuthorHeader extends StatelessWidget {
     required this.photoUrl,
     required this.birthDate,
     required this.deathDate,
-    required this.readLabel,
+    required this.progressLabel,
   });
 
   final String name;
   final String? photoUrl;
   final String? birthDate;
   final String? deathDate;
-  final String? readLabel;
+  final String? progressLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -393,7 +423,7 @@ class _AuthorHeader extends StatelessWidget {
                   ),
                 ),
               ],
-              if (readLabel != null) ...[
+              if (progressLabel != null) ...[
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -405,7 +435,7 @@ class _AuthorHeader extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                    readLabel!,
+                    progressLabel!,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colors.book,
                       fontWeight: FontWeight.bold,

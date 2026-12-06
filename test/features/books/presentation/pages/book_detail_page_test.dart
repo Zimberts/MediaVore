@@ -13,6 +13,7 @@ import 'package:mediavore/features/books/domain/repositories/adaptation_reposito
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
 import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
@@ -309,6 +310,7 @@ void main() {
     LibraryBook? initial,
     Book? remote,
     AdaptationRepository? adaptationRepository,
+    MediaRepository? mediaRepository,
   }) async {
     final key = initial != null
         ? (initial.source, initial.sourceId)
@@ -322,6 +324,7 @@ void main() {
           remote: remote,
           repository: library,
           adaptationRepository: adaptationRepository,
+          mediaRepository: mediaRepository,
         ),
         scaffold: false,
         builder: (context, child) => AppMessageHost(child: child!),
@@ -694,6 +697,113 @@ void main() {
         ).called(1);
         expect(find.text('Movie · Dune (1984)'), findsNothing);
         expect(find.text('No film or series linked yet.'), findsOneWidget);
+      });
+
+      testWidgets('should complete the title of an untitled manual link from '
+          'the media cache', (tester) async {
+        final mediaRepository = MockMediaRepository();
+        final book = await library.addBook(dune);
+        await library.addLinkedMedia(book.id, 841, MediaType.movie);
+        when(() => adaptationRepository.adaptationsOfBook(any())).thenAnswer(
+          (_) async => const [
+            AdaptationLink(tmdbId: 841, type: MediaType.movie, manual: true),
+          ],
+        );
+        when(
+          () => mediaRepository.getCachedMediaItems([(841, MediaType.movie)]),
+        ).thenAnswer(
+          (_) async => const [
+            MediaItem(
+              id: 841,
+              title: 'Dune',
+              overview: '',
+              releaseDate: '1984-12-14',
+            ),
+          ],
+        );
+
+        await pumpPage(
+          tester,
+          initial: library.byKey(BookSources.openLibrary, 'OL893415W'),
+          adaptationRepository: adaptationRepository,
+          mediaRepository: mediaRepository,
+        );
+
+        expect(find.text('Movie · Untitled'), findsNothing);
+        expect(find.text('Movie · Dune (1984)'), findsOneWidget);
+      });
+
+      testWidgets('should add a film with the picker and refresh the '
+          'adaptations', (tester) async {
+        final mediaRepository = MockMediaRepository();
+        final book = await library.addBook(dune);
+        when(() => adaptationRepository.adaptationsOfBook(any())).thenAnswer((
+          invocation,
+        ) async {
+          final current = invocation.positionalArguments.first as LibraryBook;
+          return current.linkedMedia.isEmpty
+              ? const <AdaptationLink>[]
+              : const [
+                  AdaptationLink(
+                    tmdbId: 841,
+                    type: MediaType.movie,
+                    title: 'Dune',
+                    year: 1984,
+                    manual: true,
+                  ),
+                ];
+        });
+        when(
+          () => mediaRepository.searchMedia('Dune', type: MediaType.movie),
+        ).thenAnswer(
+          (_) async => const [
+            MediaItem(
+              id: 841,
+              title: 'Dune',
+              overview: '',
+              releaseDate: '1984-12-14',
+            ),
+          ],
+        );
+        when(
+          () => mediaRepository.searchMedia('Dune', type: MediaType.tv),
+        ).thenAnswer((_) async => const <MediaItem>[]);
+        when(
+          () =>
+              adaptationRepository.addManualLink(book.id, 841, MediaType.movie),
+        ).thenAnswer(
+          (_) async => library.addLinkedMedia(book.id, 841, MediaType.movie),
+        );
+
+        await pumpPage(
+          tester,
+          initial: library.byKey(BookSources.openLibrary, 'OL893415W'),
+          adaptationRepository: adaptationRepository,
+          mediaRepository: mediaRepository,
+        );
+
+        expect(find.text('Adaptations'), findsOneWidget);
+        expect(find.text('No film or series linked yet.'), findsOneWidget);
+
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('adaptationSearchField')),
+          'Dune',
+        );
+        await tester.tap(find.byKey(const Key('adaptationSearchButton')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('adaptationResult_841_movie')),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () =>
+              adaptationRepository.addManualLink(book.id, 841, MediaType.movie),
+        ).called(1);
+        expect(find.text('Movie · Dune (1984)'), findsOneWidget);
       });
 
       testWidgets('should not ask for adaptations while the book is not in '

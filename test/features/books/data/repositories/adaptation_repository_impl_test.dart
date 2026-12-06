@@ -143,9 +143,7 @@ void main() {
       'should fall back to Wikidata for a book without manual links',
       () async {
         when(
-          () => wikidata.findAdaptations(
-            openLibraryWorkId: 'OL893415W',
-          ),
+          () => wikidata.findAdaptations(openLibraryWorkId: 'OL893415W'),
         ).thenAnswer(
           (_) async => const [
             WikidataAdaptation(tmdbId: 841, isTv: false, label: 'Dune'),
@@ -350,10 +348,7 @@ void main() {
           () => cache.readSourceBooks('wikidata_adaptation_media_movie_841'),
         ).thenReturn(null);
         when(
-          () => wikidata.findSourceBooks(
-            tmdbId: 841,
-            isTv: false,
-          ),
+          () => wikidata.findSourceBooks(tmdbId: 841, isTv: false),
         ).thenAnswer((_) async => const <WikidataBook>[]);
 
         final books = await repository.sourceBooksOfMedia(841, MediaType.movie);
@@ -387,10 +382,7 @@ void main() {
       when(
         () => cache.readSourceBooks('wikidata_adaptation_media_movie_841'),
       ).thenReturn(null);
-      when(
-        () =>
-            wikidata.findSourceBooks(tmdbId: 841, isTv: false),
-      ).thenAnswer(
+      when(() => wikidata.findSourceBooks(tmdbId: 841, isTv: false)).thenAnswer(
         (_) async => const [
           // Same work key as the library book: skipped.
           WikidataBook(label: 'Dune', openLibraryWorkId: 'OL893415W'),
@@ -426,19 +418,13 @@ void main() {
       // Library book known by its work key and ISBN.
       when(() => library.getBooks()).thenAnswer(
         (_) async => [
-          book(
-            isbn13: '9780441172719',
-            linkedMedia: ['841:movie'],
-          ),
+          book(isbn13: '9780441172719', linkedMedia: ['841:movie']),
         ],
       );
       when(
         () => cache.readSourceBooks('wikidata_adaptation_media_movie_841'),
       ).thenReturn(null);
-      when(
-        () =>
-            wikidata.findSourceBooks(tmdbId: 841, isTv: false),
-      ).thenAnswer(
+      when(() => wikidata.findSourceBooks(tmdbId: 841, isTv: false)).thenAnswer(
         (_) async => const [
           // Same edition, without a work key: skipped via the ISBN.
           WikidataBook(label: 'Dune', isbn13: '9780441172719'),

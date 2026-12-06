@@ -5421,17 +5421,11 @@ abstract class AppLocalizations {
   /// **'Adaptations'**
   String get authorAdaptations;
 
-  /// Number of the author's books read, over the number shown.
+  /// Number of an author's works that were read, and adaptations that were seen, over the total shown.
   ///
   /// In en, this message translates to:
-  /// **'{read} of {total} read'**
-  String authorReadCount(int read, int total);
-
-  /// Number of the author's adaptations seen, over the number shown.
-  ///
-  /// In en, this message translates to:
-  /// **'{seen} of {total} seen'**
-  String authorSeenCount(int seen, int total);
+  /// **'{count} of {total} seen or read'**
+  String authorProgressCount(int count, int total);
 
   /// Shown when Open Library has no work for an author.
   ///

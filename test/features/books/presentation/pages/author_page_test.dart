@@ -16,6 +16,22 @@ void main() {
   late MockAdaptationRepository adaptationRepository;
   late MockBookLibraryRepository libraryRepository;
 
+  setUpAll(() {
+    // `any()` in the adaptations stubs below needs a concrete [LibraryBook].
+    registerFallbackValue(
+      LibraryBook(
+        id: 0,
+        source: 'openlibrary',
+        sourceId: 'OL0W',
+        title: '',
+        status: BookStatus.toRead,
+        currentPage: 0,
+        addedAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      ),
+    );
+  });
+
   setUp(() {
     repository = MockBookRepository();
     adaptationRepository = MockAdaptationRepository();
@@ -29,11 +45,19 @@ void main() {
       () => repository.fetchAuthorWorks('/authors/OL79034A'),
     ).thenAnswer((_) async => const []);
     when(() => libraryRepository.getBooks()).thenAnswer((_) async => const []);
+    // The author page only reads the adaptation cache (`onlyCached: true`).
     when(
       () => adaptationRepository.adaptationsOfSource(
         source: any<String>(named: 'source'),
         sourceId: any<String>(named: 'sourceId'),
         isbn13: any<String?>(named: 'isbn13'),
+        onlyCached: any(named: 'onlyCached'),
+      ),
+    ).thenAnswer((_) async => const []);
+    when(
+      () => adaptationRepository.adaptationsOfBook(
+        any(),
+        onlyCached: any(named: 'onlyCached'),
       ),
     ).thenAnswer((_) async => const []);
   });
@@ -55,7 +79,9 @@ void main() {
   }
 
   group('AuthorPage', () {
-    testWidgets('shows the name, dates, bio and bibliography', (tester) async {
+    testWidgets('should show the name, dates, bio and bibliography', (
+      tester,
+    ) async {
       when(() => repository.fetchAuthor('/authors/OL79034A')).thenAnswer(
         (_) async => const BookAuthor(
           key: '/authors/OL79034A',
@@ -88,7 +114,7 @@ void main() {
       expect(find.text('1965'), findsOneWidget);
     });
 
-    testWidgets('shows which works are in the library and read', (
+    testWidgets('should show which works are in the library and read', (
       tester,
     ) async {
       when(() => repository.fetchAuthorWorks('/authors/OL79034A')).thenAnswer(
@@ -128,10 +154,10 @@ void main() {
       // Dune is in the library but not read; Dune Messiah is read.
       expect(find.text('To read'), findsOneWidget);
       expect(find.text('Read'), findsOneWidget);
-      expect(find.text('1 of 2 read'), findsOneWidget);
+      expect(find.text('1 of 2 seen or read'), findsOneWidget);
     });
 
-    testWidgets('shows the empty message when the author has no works', (
+    testWidgets('should show the empty message when the author has no works', (
       tester,
     ) async {
       await pumpPage(tester);
@@ -139,7 +165,7 @@ void main() {
       expect(find.text('No work found for this author.'), findsOneWidget);
     });
 
-    testWidgets('shows the adaptations of the works with a seen count', (
+    testWidgets('should show the adaptations of the works with a seen count', (
       tester,
     ) async {
       when(() => repository.fetchAuthorWorks('/authors/OL79034A')).thenAnswer(
@@ -153,6 +179,7 @@ void main() {
           source: any<String>(named: 'source'),
           sourceId: any<String>(named: 'sourceId'),
           isbn13: any<String?>(named: 'isbn13'),
+          onlyCached: any(named: 'onlyCached'),
         ),
       ).thenAnswer(
         (_) async => [
@@ -176,10 +203,12 @@ void main() {
       expect(find.text('Adaptations'), findsOneWidget);
       expect(find.text('Dune'), findsWidgets);
       expect(find.text('Movie · Dune: Part Two (2024)'), findsOneWidget);
-      expect(find.text('0 of 2 seen'), findsOneWidget);
+      // Header badge (read count) and adaptations counter (seen count) share
+      // the merged key: none read, none seen, 2 works, 2 adaptations.
+      expect(find.text('0 of 2 seen or read'), findsNWidgets(2));
     });
 
-    testWidgets('shows the empty message when no work has adaptations', (
+    testWidgets('should show the empty message when no work has adaptations', (
       tester,
     ) async {
       when(() => repository.fetchAuthorWorks('/authors/OL79034A')).thenAnswer(
@@ -192,10 +221,14 @@ void main() {
 
       expect(find.text('Adaptations'), findsOneWidget);
       expect(find.text('No film or series linked yet.'), findsOneWidget);
-      expect(find.text('0 of 1 seen'), findsNothing);
+      // Only the header badge renders "0 of 1 seen or read": the adaptations
+      // header hides its counter while no adaptation is linked.
+      expect(find.text('0 of 1 seen or read'), findsOneWidget);
     });
 
-    testWidgets('shows the error state and recovers on retry', (tester) async {
+    testWidgets('should show the error state and recovers on retry', (
+      tester,
+    ) async {
       when(
         () => repository.fetchAuthor('/authors/OL79034A'),
       ).thenThrow(Exception('offline'));
@@ -223,8 +256,8 @@ void main() {
       expect(find.text('No work found for this author.'), findsOneWidget);
     });
 
-    testWidgets('shows the initials placeholder instead of a network photo in '
-        'tests', (tester) async {
+    testWidgets('should show the initials placeholder instead of a network '
+        'photo in tests', (tester) async {
       when(() => repository.fetchAuthor('/authors/OL79034A')).thenAnswer(
         (_) async => const BookAuthor(
           key: '/authors/OL79034A',

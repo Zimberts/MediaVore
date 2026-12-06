@@ -26,6 +26,7 @@ import 'package:mediavore/features/books/domain/repositories/book_library_reposi
 import 'package:mediavore/features/books/domain/services/book_progress_rules.dart';
 import 'package:mediavore/features/books/presentation/pages/author_page.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
+import 'package:mediavore/features/books/presentation/utils/adaptation_titles.dart';
 import 'package:mediavore/features/books/presentation/widgets/adaptation_list.dart';
 import 'package:mediavore/features/books/presentation/widgets/adaptation_media_picker.dart';
 import 'package:mediavore/features/books/presentation/widgets/adaptation_navigation.dart';
@@ -581,6 +582,15 @@ class _BookDetailPageState extends State<BookDetailPage> {
 
   // ------------------------------------------------------------ adaptations
 
+  /// Completes the titles of manual links from the media cache (with live
+  /// details as a fallback); untitled links are left as they are.
+  Future<List<AdaptationLink>> _withTitles(List<AdaptationLink> links) async {
+    final mediaRepository =
+        widget.mediaRepository ?? locateOrNull<MediaRepository>();
+    if (mediaRepository == null) return links;
+    return completeAdaptationTitles(links, mediaRepository);
+  }
+
   Future<void> _loadAdaptations() async {
     final book = _book;
     final repository = _adaptationRepository;
@@ -589,8 +599,10 @@ class _BookDetailPageState extends State<BookDetailPage> {
     try {
       final links = await repository.adaptationsOfBook(book);
       if (!mounted) return;
+      final completed = await _withTitles(links);
+      if (!mounted) return;
       setState(() {
-        _adaptations = links;
+        _adaptations = completed;
         _adaptationsLoading = false;
         _adaptationsLoaded = true;
       });
@@ -621,8 +633,10 @@ class _BookDetailPageState extends State<BookDetailPage> {
       if (!mounted) return;
       final links = await repository.adaptationsOfBook(updated);
       if (!mounted) return;
+      final completed = await _withTitles(links);
+      if (!mounted) return;
       setState(() {
-        _adaptations = links;
+        _adaptations = completed;
         _adaptationsLoaded = true;
         _knownLinkedMedia = updated.linkedMedia;
       });
@@ -645,8 +659,10 @@ class _BookDetailPageState extends State<BookDetailPage> {
       if (!mounted) return;
       final links = await repository.adaptationsOfBook(updated);
       if (!mounted) return;
+      final completed = await _withTitles(links);
+      if (!mounted) return;
       setState(() {
-        _adaptations = links;
+        _adaptations = completed;
         _knownLinkedMedia = updated.linkedMedia;
       });
     } catch (error) {
