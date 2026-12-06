@@ -133,59 +133,71 @@ void main() {
     expect(find.byType(ListIntersectionPage), findsOneWidget);
   });
 
-  testWidgets('cannot import under an empty name: falls back to the shared '
-      'name', (tester) async {
-    const payload = ListSharePayload(
-      name: 'Alice List',
-      entries: [SharedMediaEntry(1, MediaType.movie)],
+  group('showIncomingListOptionsSheet import', () {
+    testWidgets(
+      'should fall back to the shared name when the chosen name is empty',
+      (tester) async {
+        const payload = ListSharePayload(
+          name: 'Alice List',
+          entries: [SharedMediaEntry(1, MediaType.movie)],
+        );
+
+        await tester.pumpWidget(buildTestWidget(payload));
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await importFromSheet(tester, '  ');
+
+        verify(() => repo.createList('Alice List')).called(1);
+        verify(() => repo.addAllToList(any(), 'Alice List')).called(1);
+      },
     );
 
-    await tester.pumpWidget(buildTestWidget(payload));
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await importFromSheet(tester, '  ');
+    testWidgets(
+      'should fall back to the default name of an incoming list when the '
+      'shared name is empty too',
+      (tester) async {
+        const payload = ListSharePayload(
+          name: '',
+          entries: [SharedMediaEntry(1, MediaType.movie)],
+        );
 
-    verify(() => repo.createList('Alice List')).called(1);
-    verify(() => repo.addAllToList(any(), 'Alice List')).called(1);
-  });
+        await tester.pumpWidget(buildTestWidget(payload));
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await importFromSheet(tester, '');
 
-  testWidgets('cannot import under an empty name when the shared name is '
-      'empty too: falls back to the default name of an incoming list', (
-    tester,
-  ) async {
-    const payload = ListSharePayload(
-      name: '',
-      entries: [SharedMediaEntry(1, MediaType.movie)],
+        verify(() => repo.createList('Shared List Received')).called(1);
+        verify(
+          () => repo.addAllToList(any(), 'Shared List Received'),
+        ).called(1);
+      },
     );
 
-    await tester.pumpWidget(buildTestWidget(payload));
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await importFromSheet(tester, '');
+    testWidgets(
+      'should show the conflict dialog when importing under an existing name',
+      (tester) async {
+        const payload = ListSharePayload(
+          name: 'Weekend',
+          entries: [SharedMediaEntry(1, MediaType.movie)],
+        );
 
-    verify(() => repo.createList('Shared List Received')).called(1);
-    verify(() => repo.addAllToList(any(), 'Shared List Received')).called(1);
-  });
+        await tester.pumpWidget(
+          buildTestWidget(payload, listNames: const ['watchlist', 'Weekend']),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await importFromSheet(tester, 'Weekend');
 
-  testWidgets('importing under an existing name shows the conflict dialog', (
-    tester,
-  ) async {
-    const payload = ListSharePayload(
-      name: 'Weekend',
-      entries: [SharedMediaEntry(1, MediaType.movie)],
+        // The conflict dialog took over: import under the taken name did not
+        // run.
+        expect(
+          find.text('A list with this name already exists'),
+          findsOneWidget,
+        );
+        expect(find.text('Merge into “Weekend”'), findsOneWidget);
+        expect(find.text('Create a new list'), findsOneWidget);
+        verifyNever(() => repo.addAllToList(any(), any()));
+      },
     );
-
-    await tester.pumpWidget(
-      buildTestWidget(payload, listNames: const ['watchlist', 'Weekend']),
-    );
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await importFromSheet(tester, 'Weekend');
-
-    // The conflict dialog took over: import under the taken name did not run.
-    expect(find.text('A list with this name already exists'), findsOneWidget);
-    expect(find.text('Merge into “Weekend”'), findsOneWidget);
-    expect(find.text('Create a new list'), findsOneWidget);
-    verifyNever(() => repo.addAllToList(any(), any()));
   });
 }
