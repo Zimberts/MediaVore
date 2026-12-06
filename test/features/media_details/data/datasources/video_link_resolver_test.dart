@@ -56,7 +56,19 @@ void main() {
       );
       expect(
         VideoLinkResolver.normalizeVideoUrl(
+          'https://youtu.be/dQw4w9WgXcQ?si=abc123&t=45s',
+        ),
+        expected,
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl(
           'https://m.youtube.com/watch?v=dQw4w9WgXcQ',
+        ),
+        expected,
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl(
+          'https://music.youtube.com/watch?v=dQw4w9WgXcQ',
         ),
         expected,
       );
@@ -68,10 +80,45 @@ void main() {
       );
       expect(
         VideoLinkResolver.normalizeVideoUrl(
+          'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123&si=abc',
+        ),
+        expected,
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl(
           'https://www.youtube.com/embed/dQw4w9WgXcQ',
         ),
         expected,
       );
+    });
+
+    test('should add https:// and normalize links without a scheme', () {
+      expect(
+        VideoLinkResolver.normalizeVideoUrl('youtube.com/watch?v=dQw4w9WgXcQ'),
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl('youtu.be/dQw4w9WgXcQ?si=abc'),
+        'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl('vimeo.com/76979871'),
+        'https://vimeo.com/76979871',
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl('player.vimeo.com/video/76979871'),
+        'https://vimeo.com/76979871',
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl('dai.ly/x378hbb'),
+        'https://www.dailymotion.com/video/x378hbb',
+      );
+      expect(
+        VideoLinkResolver.normalizeVideoUrl('www.example.org/video'),
+        'https://www.example.org/video',
+      );
+      // Not a link: left untouched so resolve() can reject it as invalid.
+      expect(VideoLinkResolver.normalizeVideoUrl('not a url'), 'not a url');
     });
 
     test('should normalize Vimeo links to vimeo.com/<id>', () {
@@ -272,14 +319,17 @@ void main() {
 
     test('should resolve a web link from its Open Graph tags', () async {
       when(
-        () => mockDio.get<String>(
+        () => mockDio.get<ResponseBody>(
           'https://example.org/video',
           options: any(named: 'options'),
         ),
       ).thenAnswer(
-        (_) async => Response<String>(
+        (_) async => Response<ResponseBody>(
           requestOptions: RequestOptions(),
-          data: fixture('video_links/web_og.html'),
+          data: ResponseBody.fromBytes(
+            fixtureBytes('video_links/web_og.html'),
+            200,
+          ),
           statusCode: 200,
         ),
       );
@@ -295,6 +345,40 @@ void main() {
       expect(draft.sourceUrl, 'https://example.org/video');
       expect(draft.sourceProvider, VideoLinkProvider.web);
     });
+
+    test(
+      'should fetch web pages with a desktop user agent and stream them',
+      () async {
+        when(
+          () => mockDio.get<ResponseBody>(
+            'https://example.org/video',
+            options: any(named: 'options'),
+          ),
+        ).thenAnswer(
+          (_) async => Response<ResponseBody>(
+            requestOptions: RequestOptions(),
+            data: ResponseBody.fromBytes(
+              fixtureBytes('video_links/web_og.html'),
+              200,
+            ),
+            statusCode: 200,
+          ),
+        );
+
+        await resolver.resolve('https://example.org/video');
+
+        final options =
+            verify(
+                  () => mockDio.get<ResponseBody>(
+                    'https://example.org/video',
+                    options: captureAny(named: 'options'),
+                  ),
+                ).captured.single
+                as Options;
+        expect(options.responseType, ResponseType.stream);
+        expect(options.headers?['User-Agent'], contains('Mozilla'));
+      },
+    );
 
     test('should throw invalidUrl for a link that is not a URL', () async {
       await expectLater(
@@ -372,14 +456,17 @@ void main() {
 
     test('should throw noMetadata when a web page has no og tags', () async {
       when(
-        () => mockDio.get<String>(
+        () => mockDio.get<ResponseBody>(
           'https://example.org/bare',
           options: any(named: 'options'),
         ),
       ).thenAnswer(
-        (_) async => Response<String>(
+        (_) async => Response<ResponseBody>(
           requestOptions: RequestOptions(),
-          data: fixture('video_links/web_no_meta.html'),
+          data: ResponseBody.fromBytes(
+            fixtureBytes('video_links/web_no_meta.html'),
+            200,
+          ),
           statusCode: 200,
         ),
       );

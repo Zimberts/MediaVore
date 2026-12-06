@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:injectable/injectable.dart';
@@ -73,19 +75,33 @@ class VideoLinkResolver {
   /// duplicate detection: a `youtu.be`, `youtube.com/watch`, `shorts`,
   /// `embed` or `live` link becomes `https://www.youtube.com/watch?v=<id>`, a
   /// Vimeo link becomes `https://vimeo.com/<id>` and a Dailymotion link
-  /// becomes `https://www.dailymotion.com/video/<id>`. Unrecognized links are
-  /// returned trimmed unchanged.
+  /// becomes `https://www.dailymotion.com/video/<id>`. A `https://` scheme is
+  /// added when missing (typed or copied links such as
+  /// `youtube.com/watch?v=…` or `vimeo.com/123`). Unrecognized links are
+  /// returned trimmed, with their scheme completed when one was missing.
   static String normalizeVideoUrl(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return trimmed;
-    final uri = Uri.tryParse(trimmed);
+    final candidate = _withHttpsScheme(trimmed);
+    final uri = Uri.tryParse(candidate);
     if (uri == null || uri.host.isEmpty) return trimmed;
-    return switch (detectVideoProvider(trimmed)) {
+    return switch (detectVideoProvider(candidate)) {
       VideoLinkProvider.youtube => _normalizeYouTube(uri),
       VideoLinkProvider.vimeo => _normalizeVimeo(uri),
       VideoLinkProvider.dailymotion => _normalizeDailymotion(uri),
-      VideoLinkProvider.web => trimmed,
+      VideoLinkProvider.web => candidate,
     };
+  }
+
+  /// Completes [input] with `https://` when it has no scheme. Inputs carrying
+  /// whitespace are left unchanged: `Uri` would otherwise parse a made-up
+  /// host out of `https://not a url`, turning garbage into a "valid" link
+  /// that [resolve] would only reject after a network call.
+  static String _withHttpsScheme(String input) {
+    final parsed = Uri.tryParse(input);
+    if (parsed != null && parsed.hasScheme) return input;
+    if (input.contains(RegExp(r'\s'))) return input;
+    return 'https://$input';
   }
 
   /// Detects the video platform of [url] from its host name.
@@ -280,17 +296,24 @@ class VideoLinkResolver {
     );
   }
 
+  /// Desktop-like `User-Agent` so sites serve their full Open Graph tags
+  /// instead of a mobile or bot-blocked page (a bare `Dart/x (dart:io)`
+  /// header turns many pages into 403s or tag-less shells).
+  static const String _desktopUserAgent =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
+      'AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/124.0.0.0 Safari/537.36';
+
+  /// Read cap for Open Graph pages: `og:*` tags live in `<head>`, far below
+  /// this limit, and unbounded bodies must never be buffered in full.
+  static const int _maxHtmlBytes = 1024 * 1024;
+
+  /// ASCII marker that ends the head of an HTML page; reading stops at it.
+  static const String _headMarker = '</head>';
+
   Future<VideoLinkDraft> _resolveFromWeb(String sourceUrl) async {
-    final Response<String> response;
-    try {
-      response = await dio.get<String>(
-        sourceUrl,
-        options: Options(responseType: ResponseType.plain),
-      );
-    } on DioException catch (e) {
-      throw _mapDioException(e);
-    }
-    final og = parseOpenGraph(response.data ?? '');
+    final html = await _fetchOpenGraphPage(sourceUrl);
+    final og = parseOpenGraph(html);
     final title = og['og:title'] ?? og['twitter:title'];
     if (title == null || title.isEmpty) {
       throw const VideoLinkException(
@@ -311,6 +334,46 @@ class VideoLinkResolver {
       sourceUrl: sourceUrl,
       sourceProvider: VideoLinkProvider.web,
     );
+  }
+
+  /// Streams [sourceUrl] and decodes the HTML, stopping as soon as the full
+  /// `<head>` has been read or the response exceeds [_maxHtmlBytes].
+  Future<String> _fetchOpenGraphPage(String sourceUrl) async {
+    try {
+      final response = await dio.get<ResponseBody>(
+        sourceUrl,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: const {'User-Agent': _desktopUserAgent},
+        ),
+      );
+      final body = response.data;
+      if (body == null) return '';
+      final bytes = <int>[];
+      // A few trailing bytes from the previous chunk, so a `</head>` marker
+      // split across two chunks is still found without re-decoding the whole
+      // (bounded) body on every iteration.
+      var tail = const <int>[];
+      await for (final chunk in body.stream) {
+        bytes.addAll(chunk);
+        if (bytes.length >= _maxHtmlBytes) break;
+        final window = <int>[...tail, ...chunk];
+        // Latin-1 maps bytes 1:1 to code units: the ASCII marker is
+        // searchable before the stream ends.
+        if (latin1
+            .decode(window, allowInvalid: true)
+            .toLowerCase()
+            .contains(_headMarker)) {
+          break;
+        }
+        tail = chunk.length > _headMarker.length
+            ? chunk.sublist(chunk.length - _headMarker.length)
+            : chunk;
+      }
+      return utf8.decode(bytes, allowMalformed: true);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
   }
 
   Future<Object?> _fetchJson(String url, Map<String, dynamic> query) async {

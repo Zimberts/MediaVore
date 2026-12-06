@@ -337,5 +337,56 @@ void main() {
         videoDraft.title,
       );
     });
+
+    testWidgets('should not propose the item being edited as a duplicate', (
+      tester,
+    ) async {
+      when(
+        () => mockResolver.resolve('https://youtu.be/dQw4w9WgXcQ'),
+      ).thenAnswer((_) async => videoDraft);
+      final edited = ManualMedia(
+        localId: -7,
+        kind: ManualMediaKind.video,
+        title: 'My own video',
+        sourceUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        createdAt: DateTime.utc(2025),
+        updatedAt: DateTime.utc(2025),
+      );
+      when(
+        () => mockRepo.getAllManualMedia(),
+      ).thenAnswer((_) async => [edited]);
+
+      await tester.pumpWidget(buildPage(initialMedia: edited));
+
+      await tester.enterText(
+        find.byKey(ManualMediaFormPage.fillUrlFieldKey),
+        'https://youtu.be/dQw4w9WgXcQ',
+      );
+      await tester.ensureVisible(find.byKey(ManualMediaFormPage.fillButtonKey));
+      await tester.tap(find.byKey(ManualMediaFormPage.fillButtonKey));
+      await tester.pumpAndSettle();
+
+      // No "Already added" dialog: the only match is the item being edited.
+      expect(find.text('Already added'), findsNothing);
+      // The user-typed title is kept, empty fields are prefilled.
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(ManualMediaFormPage.titleFieldKey),
+            )
+            .controller
+            ?.text,
+        'My own video',
+      );
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(ManualMediaFormPage.runtimeFieldKey),
+            )
+            .controller
+            ?.text,
+        '3',
+      );
+    });
   });
 }

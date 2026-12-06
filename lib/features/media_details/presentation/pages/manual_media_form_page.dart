@@ -295,8 +295,12 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
       if (!mounted) return;
       final provider = context.read<SearchProvider>();
       final normalized = VideoLinkResolver.normalizeVideoUrl(link);
+      // Exclude the item being edited: filling from its own link is a refresh,
+      // not a duplicate.
+      final currentId = widget.initialMedia?.localId;
       final existing = (await provider.getAllManualMedia()).where(
         (m) =>
+            m.localId != currentId &&
             m.sourceUrl != null &&
             VideoLinkResolver.normalizeVideoUrl(m.sourceUrl!) == normalized,
       );
@@ -379,12 +383,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
       final navigator = Navigator.of(context);
       navigator.pop();
       unawaited(
-        navigator.push<void>(
-          MaterialPageRoute<void>(
-            settings: const RouteSettings(name: MediaDetailPage.routeName),
-            builder: (context) => MediaDetailPage(item: existing.toMediaItem()),
-          ),
-        ),
+        MediaDetailPage.show(navigator.context, existing.toMediaItem()),
       );
     } else {
       _applyDraft(draft);
