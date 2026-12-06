@@ -662,6 +662,18 @@ abstract class AppLocalizations {
   /// **'This will check your seen history and fetch any missing runtimes or genres from TMDb. This might take a while.'**
   String get dataRefetchMessage;
 
+  /// No description provided for @dataRefetchDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing data refetched.'**
+  String get dataRefetchDone;
+
+  /// No description provided for @dataRefetchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refetch missing data: {reason}'**
+  String dataRefetchFailed(String reason);
+
   /// No description provided for @dataExportAll.
   ///
   /// In en, this message translates to:

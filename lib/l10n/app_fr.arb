@@ -94,6 +94,15 @@
   "dataRefetchRuntimesSubtitle": "Récupérer les durées et genres manquants de votre historique.",
   "dataRefetchTitle": "Récupérer les données",
   "dataRefetchMessage": "Votre historique sera analysé et les durées ou genres manquants seront récupérés depuis TMDb. Cela peut prendre un moment.",
+  "dataRefetchDone": "Données manquantes récupérées.",
+  "dataRefetchFailed": "Impossible de récupérer les données manquantes : {reason}",
+  "@dataRefetchFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "dataExportAll": "Exporter toutes les données",
   "dataExportAllSubtitle": "Exporter vus, favoris, notifications et listes dans un seul fichier MDV.",
   "dataSaveToDevice": "Enregistrer sur l'appareil",

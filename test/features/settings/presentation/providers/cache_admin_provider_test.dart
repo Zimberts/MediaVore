@@ -72,27 +72,24 @@ void main() {
       ).thenAnswer((_) async {});
     }
 
-    test(
-      'importAllData reports failure when the repository import throws',
-      () async {
-        when(
-          () => mockRepository.importAllData(
-            any(),
-            mode: any(named: 'mode'),
-            onProgress: any(named: 'onProgress'),
-          ),
-        ).thenThrow(Exception('import boom'));
+    test('should report failure when the repository import throws', () async {
+      when(
+        () => mockRepository.importAllData(
+          any(),
+          mode: any(named: 'mode'),
+          onProgress: any(named: 'onProgress'),
+        ),
+      ).thenThrow(Exception('import boom'));
 
-        await provider.importAllData([1, 2, 3]);
+      await provider.importAllData([1, 2, 3]);
 
-        expect(provider.lastOperationResult, StorageOperationResult.failure);
-        expect(provider.lastOperationError, contains('import boom'));
-        expect(provider.importStatus, contains('import boom'));
-        expect(provider.isImporting, isFalse);
-      },
-    );
+      expect(provider.lastOperationResult, StorageOperationResult.failure);
+      expect(provider.lastOperationError, contains('import boom'));
+      expect(provider.importStatus, contains('import boom'));
+      expect(provider.isImporting, isFalse);
+    });
 
-    test('importAllData reports failure when onImported throws', () async {
+    test('should report failure when onImported throws', () async {
       stubImport();
 
       await provider.importAllData([
@@ -106,68 +103,57 @@ void main() {
       expect(provider.isImporting, isFalse);
     });
 
-    test(
-      'importAllData reports success only after onImported completes',
-      () async {
-        stubImport();
-        String? statusWhileReloading;
-        var onImportedCompleted = false;
+    test('should report success only after onImported completes', () async {
+      stubImport();
+      String? statusWhileReloading;
+      var onImportedCompleted = false;
 
-        await provider.importAllData(
-          [1, 2, 3],
-          onImported: () async {
-            statusWhileReloading = provider.importStatus;
-            expect(
-              provider.lastOperationResult,
-              StorageOperationResult.none,
-              reason: 'Result must not be success before onImported finishes',
-            );
-            onImportedCompleted = true;
-          },
-        );
+      await provider.importAllData(
+        [1, 2, 3],
+        onImported: () async {
+          statusWhileReloading = provider.importStatus;
+          expect(
+            provider.lastOperationResult,
+            StorageOperationResult.none,
+            reason: 'Result must not be success before onImported finishes',
+          );
+          onImportedCompleted = true;
+        },
+      );
 
-        expect(
-          statusWhileReloading,
-          fallbackLocalizations.progressReloadingCache,
-        );
-        expect(onImportedCompleted, isTrue);
-        expect(provider.lastOperationResult, StorageOperationResult.success);
-        expect(provider.lastOperationError, isNull);
-        expect(provider.importStatus, fallbackLocalizations.progressDone);
-        expect(provider.isImporting, isFalse);
-      },
-    );
+      expect(
+        statusWhileReloading,
+        fallbackLocalizations.progressReloadingCache,
+      );
+      expect(onImportedCompleted, isTrue);
+      expect(provider.lastOperationResult, StorageOperationResult.success);
+      expect(provider.lastOperationError, isNull);
+      expect(provider.importStatus, fallbackLocalizations.progressDone);
+      expect(provider.isImporting, isFalse);
+    });
   });
 
   group('CacheAdminProvider refetch results', () {
-    test(
-      'refetchMissingData reports success when nothing is refetched',
-      () async {
-        when(() => mockRepository.getSeenItems()).thenAnswer((_) async => []);
+    test('should report success when nothing is refetched', () async {
+      when(() => mockRepository.getSeenItems()).thenAnswer((_) async => []);
 
-        await provider.refetchMissingData();
+      await provider.refetchMissingData();
 
-        expect(provider.lastOperationResult, StorageOperationResult.success);
-        expect(provider.lastOperationError, isNull);
-        expect(provider.importStatus, fallbackLocalizations.progressDone);
-        expect(provider.isImporting, isFalse);
-      },
-    );
+      expect(provider.lastOperationResult, StorageOperationResult.success);
+      expect(provider.lastOperationError, isNull);
+      expect(provider.importStatus, fallbackLocalizations.progressDone);
+      expect(provider.isImporting, isFalse);
+    });
 
-    test(
-      'refetchMissingData reports failure when seen items cannot load',
-      () async {
-        when(
-          () => mockRepository.getSeenItems(),
-        ).thenThrow(Exception('db boom'));
+    test('should report failure when seen items cannot load', () async {
+      when(() => mockRepository.getSeenItems()).thenThrow(Exception('db boom'));
 
-        await provider.refetchMissingData();
+      await provider.refetchMissingData();
 
-        expect(provider.lastOperationResult, StorageOperationResult.failure);
-        expect(provider.lastOperationError, contains('db boom'));
-        expect(provider.importStatus, contains('db boom'));
-        expect(provider.isImporting, isFalse);
-      },
-    );
+      expect(provider.lastOperationResult, StorageOperationResult.failure);
+      expect(provider.lastOperationError, contains('db boom'));
+      expect(provider.importStatus, contains('db boom'));
+      expect(provider.isImporting, isFalse);
+    });
   });
 }

@@ -285,6 +285,43 @@ void main() {
       );
     });
 
+    testWidgets('should show an error snack bar when the refetch fails', (
+      tester,
+    ) async {
+      when(
+        () => search.lastOperationResult,
+      ).thenReturn(StorageOperationResult.failure);
+      when(() => search.lastOperationError).thenReturn('network down');
+      await pumpPage(tester);
+
+      await tester.tap(find.byIcon(Icons.update));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(fallbackLocalizations.dataRefetchFailed('network down')),
+        findsOneWidget,
+      );
+      expect(find.text(fallbackLocalizations.dataRefetchDone), findsNothing);
+    });
+
+    testWidgets('should show a done snack bar when the refetch succeeds', (
+      tester,
+    ) async {
+      when(
+        () => search.lastOperationResult,
+      ).thenReturn(StorageOperationResult.success);
+      await pumpPage(tester);
+
+      await tester.tap(find.byIcon(Icons.update));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextButton).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(fallbackLocalizations.dataRefetchDone), findsOneWidget);
+    });
+
     testWidgets('should disable every action tile while a storage operation '
         'runs', (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 2400));

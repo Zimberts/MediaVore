@@ -325,6 +325,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre historique sera analysé et les durées ou genres manquants seront récupérés depuis TMDb. Cela peut prendre un moment.';
 
   @override
+  String get dataRefetchDone => 'Données manquantes récupérées.';
+
+  @override
+  String dataRefetchFailed(String reason) {
+    return 'Impossible de récupérer les données manquantes : $reason';
+  }
+
+  @override
   String get dataExportAll => 'Exporter toutes les données';
 
   @override

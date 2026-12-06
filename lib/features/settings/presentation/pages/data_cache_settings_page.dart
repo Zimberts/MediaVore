@@ -182,7 +182,24 @@ class _DataCacheSettingsPageState extends State<DataCacheSettingsPage> {
                   context,
                   title: context.l10n.dataRefetchTitle,
                   message: context.l10n.dataRefetchMessage,
-                  action: userData.refetchMissingData,
+                  action: () async {
+                    await userData.refetchMissingData();
+                    if (!context.mounted) return;
+                    final message = switch (userData.lastOperationResult) {
+                      StorageOperationResult.failure =>
+                        context.l10n.dataRefetchFailed(
+                          userData.lastOperationError ?? '',
+                        ),
+                      StorageOperationResult.success =>
+                        context.l10n.dataRefetchDone,
+                      StorageOperationResult.none => null,
+                    };
+                    if (message != null) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(message)));
+                    }
+                  },
                 ),
               ),
               ListTile(
