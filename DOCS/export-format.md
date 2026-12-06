@@ -237,7 +237,8 @@ without its books.
 ## Import semantics
 
 Imports are processed in a fixed order: manual media, seen, likes, notifications, quick
-add, lists, opt-outs, rewatch starts, books, book reads. Importing an opt-out removes the quick-add entries it excludes.
+add, lists, opt-outs, books, book reads, then rewatch starts, which are applied after the
+database import (outside its transaction). Importing an opt-out removes the quick-add entries it excludes.
 A category is only imported when its CSV file is present in the archive.
 
 - **append** — insert everything as-is, no deduplication.
