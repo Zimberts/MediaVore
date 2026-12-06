@@ -235,7 +235,7 @@ class ListShareCodec {
     return entries;
   }
 
-  /// Decodes a share [Uri], resolving either v2 (`d=...`) or v1 (`items=...`).
+  /// Decodes a share [Uri]: v3 or v2 (`d=...`, chosen by `v`) or v1 (`items=...`).
   static ListSharePayload? decodeUri(Uri uri) {
     final name = uri.queryParameters['name'] ?? '';
     final versionStr = uri.queryParameters['v'];
