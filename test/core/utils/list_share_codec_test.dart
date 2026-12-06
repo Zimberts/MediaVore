@@ -93,6 +93,23 @@ void main() {
       );
     });
 
+    test('should still decode a v2 link built by an older app version', () {
+      // Frozen output of the v2 encoder shipped before v3 links existed.
+      const oldUrl =
+          'https://mediavore.app/share?v=2&name=Old%20list&d=eJxjus3y6jwj43cuABKVA54';
+
+      final payload = ListShareCodec.decodeUri(Uri.parse(oldUrl));
+
+      expect(payload, isNotNull);
+      expect(payload!.name, 'Old list');
+      expect(payload.version, 2);
+      expect(payload.entries.toSet(), {
+        const SharedMediaEntry(603, MediaType.movie),
+        const SharedMediaEntry(1399, MediaType.tv),
+        const SharedMediaEntry(27205, MediaType.movie),
+      });
+    });
+
     test('decodeUri decodes a v3 URL in order with the real version', () {
       const entries = [
         SharedMediaEntry(500, MediaType.movie),
