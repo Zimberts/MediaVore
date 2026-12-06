@@ -95,4 +95,20 @@ void main() {
       );
     });
   });
+
+  group('bookSlotDue', () {
+    test('should be due only once a full step of media titles has passed', () {
+      expect(bookSlotDue(0), isFalse);
+      expect(bookSlotDue(2), isFalse);
+      expect(bookSlotDue(3), isTrue);
+      expect(bookSlotDue(5), isTrue);
+    });
+
+    test('should honour a custom step', () {
+      expect(bookSlotDue(1, every: 2), isFalse);
+      expect(bookSlotDue(2, every: 2), isTrue);
+      expect(bookSlotDue(4), isTrue);
+      expect(bookSlotDue(4, every: 5), isFalse);
+    });
+  });
 }

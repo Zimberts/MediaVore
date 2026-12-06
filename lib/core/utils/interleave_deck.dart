@@ -23,3 +23,13 @@ List<T> interleaveDeck<T>(List<T> media, List<T> books, {int every = 3}) {
   }
   return deck;
 }
+
+/// Whether a book slot is due after [mediaSinceBook] titles have been shown
+/// since the last book.
+///
+/// This is the step [interleaveDeck] applies when building a mixed deck, made
+/// available for streaming decks that insert books one at a time: the deck
+/// starts with media, so the first book appears once [every] titles have
+/// passed (the counter starts at 0).
+bool bookSlotDue(int mediaSinceBook, {int every = 3}) =>
+    mediaSinceBook >= every;

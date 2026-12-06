@@ -411,14 +411,15 @@ const Map<String, String> embeddedTextFixtures = {
 ''',
   'openlibrary/subject_works.json': r'''{
   "name": "Science fiction",
-  "work_count": 4,
+  "work_count": 5,
   "works": [
     {
       "key": "/works/OL893415W",
       "title": "Dune",
-      "author_name": ["Frank Herbert"],
-      "author_key": ["OL79034A"],
-      "cover_i": 11481354,
+      "authors": [
+        {"key": "/authors/OL79034A", "name": "Frank Herbert"}
+      ],
+      "cover_id": 11481354,
       "first_publish_year": 1965,
       "number_of_pages_median": 412,
       "subject": ["Science fiction"]
@@ -426,8 +427,9 @@ const Map<String, String> embeddedTextFixtures = {
     {
       "key": "/works/OL9113816M",
       "title": "Foundation",
-      "author_name": ["Isaac Asimov"],
-      "author_key": ["OL34265A"],
+      "authors": [
+        {"key": "/authors/OL34265A", "name": "Isaac Asimov"}
+      ],
       "cover_id": 1234567,
       "first_publish_date": "August 1951",
       "number_of_pages": 255,
@@ -436,13 +438,25 @@ const Map<String, String> embeddedTextFixtures = {
     {
       "key": "/works/OL20000002W",
       "title": "Untitled Work",
-      "author_name": ["Some Author"],
-      "author_key": ["OL1000000A"]
+      "authors": [
+        {"key": "/authors/OL1000000A"}
+      ]
+    },
+    {
+      "key": "/works/OL20000004W",
+      "title": "Array Author Book",
+      "authors": [
+        {"key": "OL7777777A", "name": "Structured Author"},
+        {"key": "/authors/OL8888888A", "name": ""}
+      ],
+      "author_name": ["Flattened Author"]
     },
     {
       "key": "/works/OL20000003W",
       "title": "",
-      "author_key": ["OL1000000A"]
+      "authors": [
+        {"key": "/authors/OL1000000A"}
+      ]
     }
   ]
 }

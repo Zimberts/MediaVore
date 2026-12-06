@@ -36,6 +36,18 @@ void main() {
     authors: ['Author Three'],
     publishYear: 2003,
   );
+  const tBook4 = Book(
+    openLibraryKey: '/works/OL4W',
+    title: 'Book Four',
+    authors: ['Author Four'],
+    publishYear: 2004,
+  );
+  const tBook5 = Book(
+    openLibraryKey: '/works/OL5W',
+    title: 'Book Five',
+    authors: ['Author Five'],
+    publishYear: 2005,
+  );
 
   final tLibraryBook = LibraryBook(
     id: 1,
@@ -283,6 +295,24 @@ void main() {
         ),
       ).called(1);
       expect(provider.sessionDiscardedCount, 1);
+    });
+
+    test('should not re-offer books discarded during the session', () async {
+      seedTrending([tBook1, tBook2, tBook3, tBook4, tBook5]);
+
+      await provider.init(filter: MediaKind.book);
+      expect(provider.candidates, hasLength(4));
+
+      // Discarding two cards refills the deck from the same trending list;
+      // the discarded books must not come back.
+      await provider.swipeLeft();
+      await provider.swipeLeft();
+      await pumpEventQueue();
+
+      final titles = provider.candidates.map((c) => c.title).toList();
+      expect(titles, isNot(contains('Book One')));
+      expect(titles, isNot(contains('Book Two')));
+      expect(titles, contains('Book Five'));
     });
 
     test('undoLastDecision after adding a book should restore the card and '

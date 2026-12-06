@@ -112,8 +112,10 @@ class _TogetherPageState extends State<TogetherPage> {
               .toList()
         : const <String>[];
 
+    // A book session shares only the « À lire » work ids: the host's
+    // watchlist and other lists are irrelevant to « Un livre ».
     final hostUrls = ListShareCodec.createTogetherUrls(
-      entries: hostListEntries,
+      entries: session.isBookSession ? const [] : hostListEntries,
       bookWorkIds: hostBookWorkIds,
     );
 

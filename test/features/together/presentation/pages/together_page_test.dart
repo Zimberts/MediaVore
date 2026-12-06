@@ -313,5 +313,54 @@ void main() {
         expect(find.text('1 titre'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      '« Un livre » QR never encodes the host list, even a large one',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final toRead = LibraryBook(
+          id: 1,
+          source: BookSources.openLibrary,
+          sourceId: 'OL893415W',
+          title: "L'Étranger",
+          authors: const ['Albert Camus'],
+          firstPublishYear: 1942,
+          status: BookStatus.toRead,
+          currentPage: 0,
+          addedAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+        when(
+          () => bookRepo.watchBooks(),
+        ).thenAnswer((_) => Stream.value([toRead]));
+        bookProvider = BookLibraryProvider(bookRepo);
+
+        // A watchlist big enough to be chunked (160 > 150): a buggy « Un
+        // livre » QR that also encoded the list would show two parts.
+        when(
+          () => repo.getWatchlistEntries(),
+        ).thenAnswer((_) async => [for (var i = 1; i <= 160; i++) '$i:movie']);
+        await searchProvider.loadWatchlist();
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        // « Un livre »: the QR holds only the work ids, a single URL.
+        await tester.tap(find.text('Un livre'));
+        await tester.pumpAndSettle();
+        expect(sessionProvider.sessionType, TogetherSessionType.book);
+        expect(find.byIcon(Icons.chevron_right), findsNothing);
+        expect(find.text('Partie 1 sur 2'), findsNothing);
+
+        // Back to the default session, the same host watchlist is chunked
+        // into two QR parts on the same page.
+        sessionProvider.setSessionType(TogetherSessionType.any);
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+        expect(find.text('Partie 1 sur 2'), findsOneWidget);
+      },
+    );
   });
 }

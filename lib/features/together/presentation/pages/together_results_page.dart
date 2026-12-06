@@ -15,6 +15,7 @@ import 'package:mediavore/core/widgets/section_header.dart';
 import 'package:mediavore/features/books/domain/entities/book_sources.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
@@ -140,10 +141,12 @@ class _TogetherResultsPageState extends State<TogetherResultsPage> {
       return;
     }
     if (!mounted) return;
+    // The repository is captured before navigation: « Annuler » may fire after
+    // this page was replaced by [BookDetailPage], so no [context] access here.
     showAppMessage(
       l10n.bookStatusChanged(l10n.bookStatusReading),
       actionLabel: l10n.commonUndo,
-      onAction: () => unawaited(_undoStartBook(book.id, snapshot)),
+      onAction: () => unawaited(_undoStartBook(repository, book.id, snapshot)),
     );
     session.reset();
     Navigator.of(context).pushReplacement(
@@ -158,11 +161,12 @@ class _TogetherResultsPageState extends State<TogetherResultsPage> {
   }
 
   Future<void> _undoStartBook(
+    BookLibraryRepository repository,
     int bookId,
     ({BookStatus status, int page, DateTime at}) snapshot,
   ) async {
     try {
-      await context.read<BookLibraryProvider>().repository.restoreProgress(
+      await repository.restoreProgress(
         bookId,
         status: snapshot.status,
         currentPage: snapshot.page,

@@ -7,9 +7,11 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
+import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/features/books/domain/entities/book_sources.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
@@ -30,6 +32,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(MediaType.movie);
+    registerFallbackValue(BookStatus.reading);
   });
 
   setUp(() async {
@@ -109,6 +112,7 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: const [Locale('fr'), Locale('en')],
+        builder: (context, child) => AppMessageHost(child: child!),
         home: const TogetherResultsPage(),
       ),
     );
@@ -379,6 +383,74 @@ void main() {
         );
         // A « presque » work the host does not own shows its bare work id
         expect(find.text('OL45804W'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '« On le commence » moves the host book and « Annuler » restores its '
+      'previous status after navigation',
+      (tester) async {
+        final hostBook = makeBook(1, 'OL893415W', "L'Étranger");
+        when(
+          () => bookRepo.watchBooks(),
+        ).thenAnswer((_) => Stream.value([hostBook]));
+        bookProvider = BookLibraryProvider(bookRepo);
+        when(
+          () => bookRepo.setStatus(
+            any(),
+            any(),
+            finishedAt: any(named: 'finishedAt'),
+          ),
+        ).thenAnswer((_) async => hostBook);
+        when(
+          () => bookRepo.restoreProgress(
+            any(),
+            status: any(named: 'status'),
+            currentPage: any(named: 'currentPage'),
+            updatedAt: any(named: 'updatedAt'),
+          ),
+        ).thenAnswer((_) async => hostBook);
+
+        sessionProvider.setSessionType(TogetherSessionType.book);
+        sessionProvider.addParticipant(
+          const TogetherParticipant(name: 'Alice', bookWorkIds: ['OL893415W']),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        // The host book tile offers « On le commence ».
+        expect(find.byIcon(Icons.menu_book), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.menu_book));
+        await tester.pumpAndSettle();
+
+        // Book moved to « En cours ».
+        verify(
+          () => bookRepo.setStatus(
+            1,
+            BookStatus.reading,
+            finishedAt: any(named: 'finishedAt'),
+          ),
+        ).called(1);
+
+        // Message bar offers « Annuler », the page was replaced by the book
+        // details and the session reset.
+        expect(find.text('Passé en « En cours »'), findsOneWidget);
+        expect(find.text('Annuler'), findsOneWidget);
+        expect(find.byType(BookDetailPage), findsOneWidget);
+        expect(sessionProvider.hasSession, isFalse);
+
+        // « Annuler » restores the previous status (« À lire »).
+        await tester.tap(find.text('Annuler'));
+        await tester.pumpAndSettle();
+        verify(
+          () => bookRepo.restoreProgress(
+            1,
+            status: BookStatus.toRead,
+            currentPage: 0,
+            updatedAt: DateTime(2026),
+          ),
+        ).called(1);
       },
     );
   });

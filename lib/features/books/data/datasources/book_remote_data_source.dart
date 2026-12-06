@@ -405,11 +405,26 @@ class BookRemoteDataSource {
     final key = doc['key'];
     final openLibraryKey = key is String && key.isNotEmpty ? key : null;
 
-    final authors = _extractStringList(doc['author_name']);
-    final authorKeys = [
-      for (final key in _extractStringList(doc['author_key']))
-        key.startsWith('/authors/') ? key : '/authors/$key',
-    ];
+    final authors = <String>[];
+    final authorKeys = <String>[];
+    // The subject API documents carry `authors: [{key, name}]`; the search,
+    // author and trending sub-APIs also expose the flattened `author_name` /
+    // `author_key` fields. Prefer the structured array when present.
+    for (final author in jsonObjectList(doc['authors'])) {
+      final name = author['name'];
+      if (name is String && name.isNotEmpty) authors.add(name);
+      final key = author['key'];
+      if (key is String && key.isNotEmpty) {
+        authorKeys.add(key.startsWith('/authors/') ? key : '/authors/$key');
+      }
+    }
+    if (authors.isEmpty) authors.addAll(_extractStringList(doc['author_name']));
+    if (authorKeys.isEmpty) {
+      authorKeys.addAll([
+        for (final key in _extractStringList(doc['author_key']))
+          key.startsWith('/authors/') ? key : '/authors/$key',
+      ]);
+    }
 
     int? coverId =
         (doc['cover_i'] as num?)?.toInt() ?? (doc['cover_id'] as num?)?.toInt();

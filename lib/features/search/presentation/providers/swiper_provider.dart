@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/utils/interleave_deck.dart';
 import 'package:mediavore/core/utils/saga_sort.dart';
 import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
@@ -360,7 +361,11 @@ class SwiperProvider extends ChangeNotifier {
     if (candidate.isBook) {
       final book = candidate.book!;
       final key = BookSources.keyOf(book);
-      if (key != null) _libraryBookKeys.add('${key.$1}:${key.$2}');
+      if (key != null) {
+        final bookKey = '${key.$1}:${key.$2}';
+        _libraryBookKeys.add(bookKey);
+        _decidedBookKeys.add(bookKey);
+      }
       _sessionAddedCount++;
       notifyListeners();
       _checkPrefetch();
@@ -546,6 +551,9 @@ class SwiperProvider extends ChangeNotifier {
     if (candidate.isBook) {
       final book = candidate.book!;
       final key = BookSources.keyOf(book);
+      // A discarded book must not be proposed again: keep it out via
+      // [_decidedBookKeys] just like [swipeRight] does.
+      if (key != null) _decidedBookKeys.add('${key.$1}:${key.$2}');
       _sessionDiscardedCount++;
       notifyListeners();
       _checkPrefetch();
@@ -746,7 +754,7 @@ class SwiperProvider extends ChangeNotifier {
         }
 
         // In "All", a book follows every three movies or series.
-        if (kind == null && _mediaSinceBook >= 3) {
+        if (kind == null && bookSlotDue(_mediaSinceBook)) {
           final bookCandidate = await _takeBookCandidate();
           if (generation != _loadGeneration) return;
           _mediaSinceBook = 0;

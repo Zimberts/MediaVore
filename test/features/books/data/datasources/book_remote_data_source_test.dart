@@ -574,9 +574,11 @@ void main() {
 
       final books = await dataSource.fetchSubjectBooks('Science fiction');
 
-      expect(books, hasLength(3));
+      expect(books, hasLength(4));
       expect(books[0].openLibraryKey, '/works/OL893415W');
       expect(books[0].title, 'Dune');
+      // Authors come from the `authors: [{key, name}]` array of the subject
+      // API, normalized to `/authors/<key>`.
       expect(books[0].authors, ['Frank Herbert']);
       expect(books[0].authorKeys, ['/authors/OL79034A']);
       expect(books[0].coverUrl, BookRemoteDataSource.coverUrlFromId(11481354));
@@ -591,8 +593,18 @@ void main() {
       expect(books[1].publishYear, 1951);
       expect(books[1].pageCount, 255);
       expect(books[1].subjects, ['Science fiction']);
-      // A work without an author name still parses.
+      // A work whose `authors` entry has no name still parses.
       expect(books[2].title, 'Untitled Work');
+      expect(books[2].authors, isEmpty);
+      expect(books[2].authorKeys, ['/authors/OL1000000A']);
+      // The structured `authors` array wins over `author_name`, and bare or
+      // suffixed keys are normalized the same way.
+      expect(books[3].title, 'Array Author Book');
+      expect(books[3].authors, ['Structured Author']);
+      expect(books[3].authorKeys, [
+        '/authors/OL7777777A',
+        '/authors/OL8888888A',
+      ]);
       // A doc with an empty title is dropped.
     });
 
