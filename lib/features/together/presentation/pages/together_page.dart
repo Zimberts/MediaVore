@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/section_header.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/library/presentation/widgets/list_dialogs.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/together/presentation/pages/together_results_page.dart';
@@ -48,6 +50,7 @@ class _TogetherPageState extends State<TogetherPage> {
       part: payload.part,
       totalParts: payload.totalParts,
       entries: payload.entries,
+      bookWorkIds: payload.bookWorkIds,
       reservedNames: {l10n.togetherYouHost},
     );
 
@@ -91,14 +94,27 @@ class _TogetherPageState extends State<TogetherPage> {
     final colors = context.appColors;
     final theme = Theme.of(context);
     final searchProvider = context.watch<SearchProvider>();
+    final bookLibrary = context.watch<BookLibraryProvider>();
     final session = context.watch<TogetherSessionProvider>();
 
     final hostListEntries = ListShareCodec.parseEntries(
       searchProvider.listEntries[session.selectedListName] ?? const [],
     );
 
+    // « Un livre » sessions share the host's « À lire » books by Open Library
+    // work id; books without a work id cannot be matched across phones and
+    // are skipped.
+    final hostBookWorkIds = session.isBookSession
+        ? bookLibrary
+              .ofStatus(BookStatus.toRead)
+              .map(BookSources.workIdOf)
+              .whereType<String>()
+              .toList()
+        : const <String>[];
+
     final hostUrls = ListShareCodec.createTogetherUrls(
       entries: hostListEntries,
+      bookWorkIds: hostBookWorkIds,
     );
 
     if (_currentQrIndex >= hostUrls.length) {
@@ -134,65 +150,92 @@ class _TogetherPageState extends State<TogetherPage> {
             ),
           ),
           const SizedBox(height: 8),
-          SegmentedButton<MediaType?>(
+          SegmentedButton<TogetherSessionType>(
             key: const Key('together_type_segmented_button'),
             segments: [
-              ButtonSegment<MediaType?>(
-                value: null,
+              ButtonSegment<TogetherSessionType>(
+                value: TogetherSessionType.any,
                 label: Text(l10n.togetherChoiceAny),
               ),
-              ButtonSegment<MediaType?>(
-                value: MediaType.movie,
+              ButtonSegment<TogetherSessionType>(
+                value: TogetherSessionType.movie,
                 label: Text(l10n.togetherChoiceMovie),
               ),
-              ButtonSegment<MediaType?>(
-                value: MediaType.tv,
+              ButtonSegment<TogetherSessionType>(
+                value: TogetherSessionType.tv,
                 label: Text(l10n.togetherChoiceTv),
               ),
+              ButtonSegment<TogetherSessionType>(
+                value: TogetherSessionType.book,
+                label: Text(l10n.togetherChoiceBook),
+              ),
             ],
-            selected: {session.selectedType},
+            selected: {session.sessionType},
             onSelectionChanged: (selection) {
-              session.setSelectedType(selection.first);
+              session.setSessionType(selection.first);
+              setState(() => _currentQrIndex = 0);
             },
           ),
           const SizedBox(height: 16),
 
-          // 2. "Ma liste" dropdown selector
-          Row(
-            children: [
-              Text(
-                l10n.togetherMyListLabel,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
+          // 2. "Ma liste" dropdown selector, or the fixed « À lire » list for
+          // book sessions (no list picker: a book session is always about the
+          // host's « À lire » books).
+          if (session.isBookSession)
+            Row(
+              children: [
+                Text(
+                  l10n.togetherMyListLabel,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DropdownButton<String>(
-                  key: const Key('together_list_dropdown'),
-                  value: availableLists.contains(session.selectedListName)
-                      ? session.selectedListName
-                      : 'watchlist',
-                  isExpanded: true,
-                  items: availableLists.map((name) {
-                    final displayName = name == 'watchlist'
-                        ? l10n.listsWatchlist
-                        : name;
-                    return DropdownMenuItem<String>(
-                      value: name,
-                      child: Text(displayName),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      session.setSelectedListName(value);
-                      setState(() => _currentQrIndex = 0);
-                    }
-                  },
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    l10n.bookStatusToRead,
+                    style: theme.textTheme.bodyLarge,
+                    key: const Key('together_fixed_list_label'),
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                Text(
+                  l10n.togetherMyListLabel,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButton<String>(
+                    key: const Key('together_list_dropdown'),
+                    value: availableLists.contains(session.selectedListName)
+                        ? session.selectedListName
+                        : 'watchlist',
+                    isExpanded: true,
+                    items: availableLists.map((name) {
+                      final displayName = name == 'watchlist'
+                          ? l10n.listsWatchlist
+                          : name;
+                      return DropdownMenuItem<String>(
+                        value: name,
+                        child: Text(displayName),
+                      );
+                    }).toList(),
+                    onChanged: (value) {
+                      if (value != null) {
+                        session.setSelectedListName(value);
+                        setState(() => _currentQrIndex = 0);
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: 16),
 
           // 3. Host QR code card
@@ -327,7 +370,13 @@ class _TogetherPageState extends State<TogetherPage> {
               l10n.togetherYouHost,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-            subtitle: Text(l10n.togetherItemsCount(hostListEntries.length)),
+            subtitle: Text(
+              l10n.togetherItemsCount(
+                session.isBookSession
+                    ? hostBookWorkIds.length
+                    : hostListEntries.length,
+              ),
+            ),
           ),
 
           // Scanned friends entries

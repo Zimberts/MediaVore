@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/features/books/data/datasources/book_remote_data_source.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../helpers/fixture_reader.dart';
 import '../../../../helpers/mocks.dart';
 
 void main() {
@@ -53,6 +56,15 @@ void main() {
         'Map description',
       );
       expect(BookRemoteDataSource.parseDescription(123), isNull);
+    });
+
+    test('should slugify a subject for the Open Library path', () {
+      expect(
+        BookRemoteDataSource.subjectSlug('Science fiction'),
+        'science_fiction',
+      );
+      expect(BookRemoteDataSource.subjectSlug('  Sci-Fi  '), 'sci-fi');
+      expect(BookRemoteDataSource.subjectSlug('   '), '');
     });
   });
 
@@ -545,6 +557,128 @@ void main() {
         dataSource.searchBooks('Dune'),
         throwsA(isA<NetworkException>()),
       );
+    });
+  });
+
+  group('fetchSubjectBooks', () {
+    test('should parse the works of the subject fixture', () async {
+      when(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/subjects/science_fiction.json',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            okResponse(jsonDecode(fixture('openlibrary/subject_works.json'))),
+      );
+
+      final books = await dataSource.fetchSubjectBooks('Science fiction');
+
+      expect(books, hasLength(3));
+      expect(books[0].openLibraryKey, '/works/OL893415W');
+      expect(books[0].title, 'Dune');
+      expect(books[0].authors, ['Frank Herbert']);
+      expect(books[0].authorKeys, ['/authors/OL79034A']);
+      expect(books[0].coverUrl, BookRemoteDataSource.coverUrlFromId(11481354));
+      expect(books[0].publishYear, 1965);
+      expect(books[0].pageCount, 412);
+      expect(books[0].subjects, ['Science fiction']);
+      // `cover_id` and `first_publish_date` are accepted too.
+      expect(books[1].openLibraryKey, '/works/OL9113816M');
+      expect(books[1].title, 'Foundation');
+      expect(books[1].authors, ['Isaac Asimov']);
+      expect(books[1].coverUrl, BookRemoteDataSource.coverUrlFromId(1234567));
+      expect(books[1].publishYear, 1951);
+      expect(books[1].pageCount, 255);
+      expect(books[1].subjects, ['Science fiction']);
+      // A work without an author name still parses.
+      expect(books[2].title, 'Untitled Work');
+      // A doc with an empty title is dropped.
+    });
+
+    test(
+      'should return empty without a network call when subject is blank',
+      () async {
+        expect(await dataSource.fetchSubjectBooks('   '), isEmpty);
+        verifyNever(
+          () => mockDio.get<dynamic>(
+            any(),
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        );
+      },
+    );
+  });
+
+  group('fetchAuthorWorks', () {
+    test(
+      'should parse the entries of the author fixture and fill the name',
+      () async {
+        when(
+          () => mockDio.get<dynamic>(
+            'https://openlibrary.org/authors/OL79034A/works.json',
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              okResponse(jsonDecode(fixture('openlibrary/author_works.json'))),
+        );
+        when(
+          () => mockDio.get<dynamic>(
+            'https://openlibrary.org/authors/OL79034A.json',
+          ),
+        ).thenAnswer((_) async => okResponse({'name': 'Frank Herbert'}));
+
+        final books = await dataSource.fetchAuthorWorks('OL79034A');
+
+        expect(books, hasLength(2));
+        expect(books[0].openLibraryKey, '/works/OL893415W');
+        expect(books[0].title, 'Dune');
+        // The author name comes from the author record.
+        expect(books[0].authors, ['Frank Herbert']);
+        expect(books[1].title, 'Dune Messiah');
+        expect(books[1].publishYear, 1969);
+        expect(books[1].pageCount, 256);
+      },
+    );
+
+    test(
+      'should return empty without a network call when key is blank',
+      () async {
+        expect(await dataSource.fetchAuthorWorks('   '), isEmpty);
+        verifyNever(
+          () => mockDio.get<dynamic>(
+            any(),
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        );
+      },
+    );
+  });
+
+  group('fetchTrendingBooks', () {
+    test('should parse the works of the trending fixture', () async {
+      when(
+        () => mockDio.get<dynamic>(
+          'https://openlibrary.org/trending/weekly.json',
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            okResponse(jsonDecode(fixture('openlibrary/trending_weekly.json'))),
+      );
+
+      final books = await dataSource.fetchTrendingBooks();
+
+      expect(books, hasLength(2));
+      expect(books[0].title, 'The Housemaid');
+      expect(books[0].authors, ['Freida McFadden']);
+      expect(books[0].publishYear, 2022);
+      expect(books[0].pageCount, 352);
+      expect(books[0].subjects, ['Thrillers (Fiction)']);
+      expect(books[1].title, 'Tomorrow, and Tomorrow, and Tomorrow');
+      expect(books[1].publishYear, 2022);
+      expect(books[1].pageCount, 401);
     });
   });
 }

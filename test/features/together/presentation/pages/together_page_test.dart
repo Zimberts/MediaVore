@@ -6,6 +6,10 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/together/presentation/pages/together_page.dart';
 import 'package:mediavore/features/together/presentation/pages/together_results_page.dart';
@@ -19,6 +23,8 @@ void main() {
   late MockMediaRepository repo;
   late SearchProvider searchProvider;
   late TogetherSessionProvider sessionProvider;
+  late MockBookLibraryRepository bookRepo;
+  late BookLibraryProvider bookProvider;
 
   setUp(() async {
     repo = MockMediaRepository();
@@ -46,6 +52,15 @@ void main() {
     await searchProvider.loadLists();
 
     sessionProvider = TogetherSessionProvider();
+
+    bookRepo = MockBookLibraryRepository();
+    when(
+      () => bookRepo.watchBooks(),
+    ).thenAnswer((_) => Stream.value(const <LibraryBook>[]));
+    when(
+      () => bookRepo.watchBook(any(), any()),
+    ).thenAnswer((_) => const Stream.empty());
+    bookProvider = BookLibraryProvider(bookRepo);
   });
 
   Widget buildSubject({
@@ -55,6 +70,7 @@ void main() {
       providers: [
         ChangeNotifierProvider.value(value: searchProvider),
         ChangeNotifierProvider.value(value: sessionProvider),
+        ChangeNotifierProvider.value(value: bookProvider),
       ],
       child: MaterialApp(
         theme: AppPalette.ink.toThemeData(),
@@ -236,5 +252,66 @@ void main() {
       expect(sessionProvider.participants, isEmpty);
       expect(sessionProvider.hasSession, isFalse);
     });
+
+    testWidgets(
+      '« Un livre » session: fixed « À lire » list and book QR payload',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final toRead = LibraryBook(
+          id: 1,
+          source: BookSources.openLibrary,
+          sourceId: 'OL893415W',
+          title: "L'Étranger",
+          authors: const ['Albert Camus'],
+          firstPublishYear: 1942,
+          status: BookStatus.toRead,
+          currentPage: 0,
+          addedAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+        final reading = LibraryBook(
+          id: 2,
+          source: BookSources.openLibrary,
+          sourceId: 'OL45804W',
+          title: 'Halfway through',
+          status: BookStatus.reading,
+          currentPage: 10,
+          addedAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+        when(
+          () => bookRepo.watchBooks(),
+        ).thenAnswer((_) => Stream.value([toRead, reading]));
+        bookProvider = BookLibraryProvider(bookRepo);
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        // Default: the list dropdown, no fixed list.
+        expect(find.byKey(const Key('together_list_dropdown')), findsOneWidget);
+        expect(
+          find.byKey(const Key('together_fixed_list_label')),
+          findsNothing,
+        );
+
+        // « Un livre »
+        await tester.tap(find.text('Un livre'));
+        await tester.pumpAndSettle();
+
+        expect(sessionProvider.sessionType, TogetherSessionType.book);
+        // No list picker anymore: the « À lire » list is fixed.
+        expect(find.byKey(const Key('together_list_dropdown')), findsNothing);
+        expect(
+          find.byKey(const Key('together_fixed_list_label')),
+          findsOneWidget,
+        );
+        expect(find.text('À lire'), findsOneWidget);
+
+        // Only the « À lire » book counts for the host subtitle.
+        expect(find.text('1 titre'), findsOneWidget);
+      },
+    );
   });
 }

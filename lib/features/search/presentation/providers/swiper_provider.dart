@@ -6,26 +6,54 @@ import 'package:flutter/foundation.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/utils/saga_sort.dart';
+import 'package:mediavore/core/widgets/media_kind.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/books/domain/services/book_suggestion_seeds.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 
 /// Represents a candidate presented on the Swiper screen.
-/// Can be a standalone movie or an entire saga/collection.
+/// Can be a standalone movie, an entire saga/collection, or a book.
 class SwipeCardCandidate {
   final MediaItem item;
   final int? collectionId;
   final String? collectionName;
   final List<MediaItem> sagaItems;
 
+  /// Remote book metadata, when this card is a book. [item] then only carries
+  /// the title for the legacy card plumbing.
+  final Book? book;
+
   const SwipeCardCandidate({
     required this.item,
     this.collectionId,
     this.collectionName,
     this.sagaItems = const [],
+    this.book,
   });
 
+  /// Book card; [item] holds a placeholder so the card keeps one type.
+  factory SwipeCardCandidate.forBook(Book book) => SwipeCardCandidate(
+    item: MediaItem(
+      id: 0,
+      title: book.title,
+      overview: book.description ?? '',
+      releaseDate: book.publishYear?.toString() ?? '',
+    ),
+    book: book,
+  );
+
   bool get isSaga => collectionId != null && sagaItems.isNotEmpty;
+
+  bool get isBook => book != null;
+
+  String get title => book?.title ?? item.title;
 }
 
 /// Result of an undo operation.
@@ -45,8 +73,16 @@ class SwiperProvider extends ChangeNotifier {
   final MediaRepository repository;
   LibraryProvider? libraryProvider;
   SearchProvider? searchProvider;
+  BookRepository? bookRepository;
+  BookLibraryRepository? bookLibraryRepository;
 
-  SwiperProvider(this.repository, {this.libraryProvider, this.searchProvider});
+  SwiperProvider(
+    this.repository, {
+    this.libraryProvider,
+    this.searchProvider,
+    this.bookRepository,
+    this.bookLibraryRepository,
+  });
 
   final List<SwipeCardCandidate> _candidates = [];
   final List<({SwipeCardCandidate candidate, Set<int> markedSeenIds})>
@@ -64,6 +100,16 @@ class SwiperProvider extends ChangeNotifier {
   /// Items of the fetched discover pages not examined yet: a page can hold
   /// more titles than the deck needs, the rest is kept for the next load.
   final Queue<MediaItem> _pendingItems = Queue();
+
+  /// Fetched book suggestions not shown yet.
+  final Queue<Book> _pendingBooks = Queue();
+  bool _hasMoreBooks = true;
+  int _mediaSinceBook = 0;
+  List<LibraryBook> _libraryBooks = const [];
+  final Set<String> _libraryBookKeys = {};
+  final Set<String> _decidedBookKeys = {};
+
+  MediaKind? _filter;
 
   int _sessionAddedCount = 0;
   int _sessionSeenCount = 0;
@@ -85,8 +131,23 @@ class SwiperProvider extends ChangeNotifier {
       _candidates.isNotEmpty ? _candidates.first : null;
 
   SearchFilters get filters => _filters;
+
+  /// Kind of title the deck shows; `null` shows movies, series and books.
+  MediaKind? get filter => _filter;
+
   bool get isLoading => _isLoading;
-  bool get hasMore => _hasMore || _pendingItems.isNotEmpty;
+  bool get hasMore {
+    final canOfferBooks = bookRepository != null;
+    if (_filter == MediaKind.book) {
+      return canOfferBooks && (_hasMoreBooks || _pendingBooks.isNotEmpty);
+    }
+    return _hasMore ||
+        _pendingItems.isNotEmpty ||
+        (_filter == null &&
+            canOfferBooks &&
+            (_hasMoreBooks || _pendingBooks.isNotEmpty));
+  }
+
   bool get canUndo => _historyStack.isNotEmpty;
 
   int get sessionAddedCount => _sessionAddedCount;
@@ -98,12 +159,14 @@ class SwiperProvider extends ChangeNotifier {
     Set<int> existingListIds = const {},
     Set<int> seenIds = const {},
     SearchFilters? filters,
+    MediaKind? filter,
   }) async {
     _existingListIds = Set.from(existingListIds);
     _seenIds = Set.from(seenIds);
     if (filters != null) {
       _filters = filters;
     }
+    _filter = filter;
 
     _loadGeneration++;
     final generation = _loadGeneration;
@@ -125,6 +188,9 @@ class SwiperProvider extends ChangeNotifier {
       _currentPage = 1;
       _hasMore = true;
       _pendingItems.clear();
+      _pendingBooks.clear();
+      _hasMoreBooks = true;
+      _mediaSinceBook = 0;
 
       await _loadCandidatesUntilThreshold();
     } finally {
@@ -146,11 +212,42 @@ class SwiperProvider extends ChangeNotifier {
 
     final pastDecisions = await repository.getSwipeDecisions();
     _seenSagaCollectionIds.clear();
+    _decidedBookKeys.clear();
     for (final d in pastDecisions) {
       if (d.collectionId != null) {
         _seenSagaCollectionIds.add(d.collectionId!);
       }
+      final key = _decisionBookKey(d);
+      if (key != null) _decidedBookKeys.add(key);
     }
+
+    final library = bookLibraryRepository;
+    if (library != null) {
+      try {
+        _libraryBooks = await library.getBooks();
+      } catch (_) {
+        _libraryBooks = const [];
+      }
+      _libraryBookKeys
+        ..clear()
+        ..addAll(_libraryBooks.map(_libraryBookKey).whereType<String>());
+    }
+  }
+
+  static String? _decisionBookKey(SwipeDecisionModel decision) {
+    if (decision.mediaType != 'book') return null;
+    final source = decision.source;
+    final sourceId = decision.sourceId;
+    if (source == null || sourceId == null) return null;
+    return '$source:$sourceId';
+  }
+
+  static String? _libraryBookKey(LibraryBook book) =>
+      '${book.source}:${book.sourceId}';
+
+  static String? _bookKey(Book book) {
+    final key = BookSources.keyOf(book);
+    return key == null ? null : '${key.$1}:${key.$2}';
   }
 
   /// Applies new discovery [newFilters] and reloads the deck from page 1,
@@ -188,7 +285,43 @@ class SwiperProvider extends ChangeNotifier {
     }
   }
 
-  /// Updates the external filters (e.g. if the user marks something seen elsewhere).
+  /// Shows only [kind] of title (`null`: movies, series and books) and
+  /// reloads the deck, preserving session decisions and undo history.
+  Future<void> setFilter(MediaKind? kind) async {
+    if (_filter == kind) return;
+    _filter = kind;
+    _loadGeneration++;
+    final generation = _loadGeneration;
+
+    _candidates.clear();
+    _pendingItems.clear();
+    _currentPage = 1;
+    _hasMore = true;
+    _hasMoreBooks = true;
+    _mediaSinceBook = 0;
+    _isFetchingMore = false;
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final pendingDecisions = _pastDecisionsLoad;
+      if (pendingDecisions != null) {
+        try {
+          await pendingDecisions;
+        } catch (_) {
+          // init reports the failure; build the deck with what is known.
+        }
+        if (generation != _loadGeneration) return;
+      }
+      await _loadCandidatesUntilThreshold();
+    } finally {
+      if (generation == _loadGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
   void updateFilters({Set<int>? existingListIds, Set<int>? seenIds}) {
     if (existingListIds != null) _existingListIds = Set.from(existingListIds);
     if (seenIds != null) _seenIds = Set.from(seenIds);
@@ -223,6 +356,40 @@ class SwiperProvider extends ChangeNotifier {
     final candidate = _candidates.removeAt(0);
     _historyStack.add((candidate: candidate, markedSeenIds: const {}));
     final now = DateTime.now();
+
+    if (candidate.isBook) {
+      final book = candidate.book!;
+      final key = BookSources.keyOf(book);
+      if (key != null) _libraryBookKeys.add('${key.$1}:${key.$2}');
+      _sessionAddedCount++;
+      notifyListeners();
+      _checkPrefetch();
+
+      await _enqueueMutation(() async {
+        final library = bookLibraryRepository;
+        if (library != null) {
+          await library.addBook(
+            book,
+            source: key?.$1,
+            sourceId: key?.$2,
+            status: BookStatus.toRead,
+          );
+        }
+        await repository.recordSwipeDecision(
+          SwipeDecisionModel(
+            tmdbId: 0,
+            mediaType: 'book',
+            title: book.title,
+            posterPath: book.coverUrl,
+            decision: 'added',
+            decidedAt: now,
+            source: key?.$1,
+            sourceId: key?.$2,
+          ),
+        );
+      });
+      return;
+    }
 
     final toAdd = <MediaItem>[];
     final decisions = <SwipeDecisionModel>[];
@@ -294,6 +461,8 @@ class SwiperProvider extends ChangeNotifier {
   /// Marks the current movie (or all unseen parts of a saga) as seen.
   Future<void> swipeSeen({DateTime? seenDate}) async {
     if (_candidates.isEmpty) return;
+    // Books have no "seen" action: the card hides it.
+    if (_candidates.first.isBook) return swipeLeft();
 
     final candidate = _candidates.removeAt(0);
     final now = DateTime.now();
@@ -374,6 +543,30 @@ class SwiperProvider extends ChangeNotifier {
     _historyStack.add((candidate: candidate, markedSeenIds: const {}));
     final now = DateTime.now();
 
+    if (candidate.isBook) {
+      final book = candidate.book!;
+      final key = BookSources.keyOf(book);
+      _sessionDiscardedCount++;
+      notifyListeners();
+      _checkPrefetch();
+
+      await _enqueueMutation(() async {
+        await repository.recordSwipeDecision(
+          SwipeDecisionModel(
+            tmdbId: 0,
+            mediaType: 'book',
+            title: book.title,
+            posterPath: book.coverUrl,
+            decision: 'discarded',
+            decidedAt: now,
+            source: key?.$1,
+            sourceId: key?.$2,
+          ),
+        );
+      });
+      return;
+    }
+
     final movies = candidate.isSaga ? candidate.sagaItems : [candidate.item];
     final decisions = <SwipeDecisionModel>[];
     for (final movie in movies) {
@@ -418,6 +611,33 @@ class SwiperProvider extends ChangeNotifier {
       final undone = await repository.undoLastSwipeDecision();
 
       if (undone != null) {
+        if (undone.mediaType == 'book') {
+          final source = undone.source;
+          final sourceId = undone.sourceId;
+          if (source != null && sourceId != null) {
+            final key = '$source:$sourceId';
+            _decidedBookKeys.remove(key);
+            if (undone.decision == 'added') {
+              _sessionAddedCount = max(0, _sessionAddedCount - 1);
+              _libraryBookKeys.remove(key);
+              final library = bookLibraryRepository;
+              if (library != null) {
+                final existing = await library.findBySource(source, sourceId);
+                if (existing != null) await library.removeBook(existing.id);
+              }
+            } else {
+              _sessionDiscardedCount = max(0, _sessionDiscardedCount - 1);
+            }
+          }
+          _candidates.insert(0, lastCandidate);
+          notifyListeners();
+          return UndoResult(
+            restoredCandidate: lastCandidate,
+            decision: undone.decision,
+            targetList: undone.targetList,
+          );
+        }
+
         if (undone.decision == 'added') {
           _sessionAddedCount = max(0, _sessionAddedCount - 1);
           if (undone.targetList != null) {
@@ -510,19 +730,64 @@ class SwiperProvider extends ChangeNotifier {
     _isFetchingMore = true;
     final generation = _loadGeneration;
     final activeFilters = _filters;
+    final kind = _filter;
+    final mediaType = kind?.mediaType;
 
     try {
       while (_candidates.length < targetCount) {
         if (generation != _loadGeneration) return;
+
+        if (kind == MediaKind.book) {
+          final bookCandidate = await _takeBookCandidate();
+          if (generation != _loadGeneration) return;
+          if (bookCandidate == null) break;
+          _candidates.add(bookCandidate);
+          continue;
+        }
+
+        // In "All", a book follows every three movies or series.
+        if (kind == null && _mediaSinceBook >= 3) {
+          final bookCandidate = await _takeBookCandidate();
+          if (generation != _loadGeneration) return;
+          _mediaSinceBook = 0;
+          if (bookCandidate != null) {
+            _candidates.add(bookCandidate);
+            continue;
+          }
+        }
+
         if (_pendingItems.isEmpty) {
-          if (!_hasMore) break;
+          if (!_hasMore) {
+            // Media is exhausted: keep filling the deck with books, if any.
+            if (kind == null) {
+              final bookCandidate = await _takeBookCandidate();
+              if (generation != _loadGeneration) return;
+              if (bookCandidate != null) {
+                _candidates.add(bookCandidate);
+                continue;
+              }
+            }
+            break;
+          }
           if (_currentPage > _maxPages) {
             _hasMore = false;
             break;
           }
-          final pageItems = activeFilters.isEmpty
-              ? await repository.discoverMedia(page: _currentPage)
+          final pageItems = mediaType == null
+              ? activeFilters.isEmpty
+                    ? await repository.discoverMedia(page: _currentPage)
+                    : await repository.discoverMedia(
+                        page: _currentPage,
+                        filters: activeFilters,
+                        genresMatchAny: true,
+                      )
+              : activeFilters.isEmpty
+              ? await repository.discoverMedia(
+                  type: mediaType,
+                  page: _currentPage,
+                )
               : await repository.discoverMedia(
+                  type: mediaType,
                   page: _currentPage,
                   filters: activeFilters,
                   genresMatchAny: true,
@@ -566,12 +831,15 @@ class SwiperProvider extends ChangeNotifier {
                 sagaItems: sagaSorted,
               ),
             );
+            if (kind == null) _mediaSinceBook++;
           } else {
             _candidates.add(SwipeCardCandidate(item: details.item));
+            if (kind == null) _mediaSinceBook++;
           }
         } catch (_) {
           if (generation != _loadGeneration) return;
           _candidates.add(SwipeCardCandidate(item: item));
+          if (kind == null) _mediaSinceBook++;
         }
       }
     } catch (_) {
@@ -581,6 +849,81 @@ class SwiperProvider extends ChangeNotifier {
         _isFetchingMore = false;
         notifyListeners();
       }
+    }
+  }
+
+  /// Takes the next book candidate: a fetched suggestion not in the library
+  /// and not decided yet, or `null` when the book deck is exhausted.
+  Future<SwipeCardCandidate?> _takeBookCandidate() async {
+    if (bookRepository == null) return null;
+    while (true) {
+      if (_pendingBooks.isEmpty) {
+        if (!_hasMoreBooks) return null;
+        await _fetchBooks();
+        if (_pendingBooks.isEmpty) return null;
+      }
+      final book = _pendingBooks.removeFirst();
+      final key = _bookKey(book);
+      if (key == null) continue;
+      if (_decidedBookKeys.contains(key) || _libraryBookKeys.contains(key)) {
+        continue;
+      }
+      if (_candidates.any((c) => c.isBook && _bookKey(c.book!) == key)) {
+        continue;
+      }
+      return SwipeCardCandidate.forBook(book);
+    }
+  }
+
+  /// Fills [_pendingBooks] from the subjects and authors of the library, or
+  /// from Open Library's trending works when the library gives no seed.
+  Future<void> _fetchBooks() async {
+    final repository = bookRepository;
+    if (repository == null) {
+      _hasMoreBooks = false;
+      return;
+    }
+    final books = <Book>[];
+    try {
+      final seeds = bookSuggestionSeeds(_libraryBooks);
+      for (final subject in seeds.subjects) {
+        books.addAll(await repository.fetchSubjectBooks(subject));
+      }
+      for (final authorId in seeds.authorIds) {
+        books.addAll(await repository.fetchAuthorWorks(authorId));
+      }
+      if (_isOfferable(books)) {
+        _addFetchedBooks(books);
+        return;
+      }
+      final trending = await repository.fetchTrendingBooks();
+      _addFetchedBooks(trending);
+    } catch (_) {
+      // Open Library is optional: keep the media deck usable when it fails.
+    } finally {
+      if (_pendingBooks.isEmpty) _hasMoreBooks = false;
+    }
+  }
+
+  /// Whether [book] can still join the deck: it has a key, is not decided,
+  /// is not in the library, is not already queued and is not shown already.
+  bool _isBookNew(Book book) {
+    final key = _bookKey(book);
+    if (key == null) return false;
+    if (_decidedBookKeys.contains(key) || _libraryBookKeys.contains(key)) {
+      return false;
+    }
+    if (_candidates.any((c) => c.isBook && _bookKey(c.book!) == key)) {
+      return false;
+    }
+    return !_pendingBooks.any((b) => _bookKey(b) == key);
+  }
+
+  bool _isOfferable(Iterable<Book> books) => books.any(_isBookNew);
+
+  void _addFetchedBooks(Iterable<Book> books) {
+    for (final book in books) {
+      if (_isBookNew(book)) _pendingBooks.add(book);
     }
   }
 }

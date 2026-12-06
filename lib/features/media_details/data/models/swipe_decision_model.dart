@@ -21,6 +21,14 @@ class SwipeDecisionModel {
   final int? collectionId;
   final String? collectionName;
 
+  /// Data source of a non-TMDB decision (books: `openlibrary`); `null` for
+  /// TMDB titles.
+  final String? source;
+
+  /// Identifier of the decision within [source] (books: the Open Library
+  /// work key); `null` for TMDB titles.
+  final String? sourceId;
+
   SwipeDecisionModel({
     this.isarId,
     required this.tmdbId,
@@ -32,5 +40,7 @@ class SwipeDecisionModel {
     this.targetList,
     this.collectionId,
     this.collectionName,
+    this.source,
+    this.sourceId,
   });
 }

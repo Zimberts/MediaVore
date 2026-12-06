@@ -4359,6 +4359,24 @@ abstract class AppLocalizations {
   /// **'Enjoy watching {title}!'**
   String togetherWatchingToast(String title);
 
+  /// Session type selector: vote on books. Each participant's list is their "To read" books.
+  ///
+  /// In en, this message translates to:
+  /// **'A Book'**
+  String get togetherChoiceBook;
+
+  /// Prompt shown on a book vote card, asking whether to read the book.
+  ///
+  /// In en, this message translates to:
+  /// **'Want to read it?'**
+  String get togetherVotePromptBook;
+
+  /// Winner action of a book Together session: move the book to Reading.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s start it'**
+  String get togetherStartBook;
+
   /// No description provided for @swiperDiscardedCount.
   ///
   /// In en, this message translates to:

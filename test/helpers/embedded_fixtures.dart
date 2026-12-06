@@ -388,6 +388,88 @@ const Map<String, String> embeddedTextFixtures = {
   "total_results": 10000
 }
 ''',
+  'openlibrary/author_works.json': r'''{
+  "size": 2,
+  "entries": [
+    {
+      "key": "/works/OL893415W",
+      "title": "Dune",
+      "author_key": ["OL79034A"],
+      "cover_i": 11481354,
+      "first_publish_year": 1965,
+      "subject": ["Science fiction"]
+    },
+    {
+      "key": "/works/OL893512W",
+      "title": "Dune Messiah",
+      "author_key": ["OL79034A"],
+      "first_publish_date": "1969",
+      "number_of_pages_median": 256
+    }
+  ]
+}
+''',
+  'openlibrary/subject_works.json': r'''{
+  "name": "Science fiction",
+  "work_count": 4,
+  "works": [
+    {
+      "key": "/works/OL893415W",
+      "title": "Dune",
+      "author_name": ["Frank Herbert"],
+      "author_key": ["OL79034A"],
+      "cover_i": 11481354,
+      "first_publish_year": 1965,
+      "number_of_pages_median": 412,
+      "subject": ["Science fiction"]
+    },
+    {
+      "key": "/works/OL9113816M",
+      "title": "Foundation",
+      "author_name": ["Isaac Asimov"],
+      "author_key": ["OL34265A"],
+      "cover_id": 1234567,
+      "first_publish_date": "August 1951",
+      "number_of_pages": 255,
+      "subjects": ["Science fiction"]
+    },
+    {
+      "key": "/works/OL20000002W",
+      "title": "Untitled Work",
+      "author_name": ["Some Author"],
+      "author_key": ["OL1000000A"]
+    },
+    {
+      "key": "/works/OL20000003W",
+      "title": "",
+      "author_key": ["OL1000000A"]
+    }
+  ]
+}
+''',
+  'openlibrary/trending_weekly.json': r'''{
+  "works": [
+    {
+      "key": "/works/OL25000001W",
+      "title": "The Housemaid",
+      "author_name": ["Freida McFadden"],
+      "author_key": ["OL8500000A"],
+      "cover_i": 14100000,
+      "first_publish_year": 2022,
+      "number_of_pages_median": 352,
+      "subject": ["Thrillers (Fiction)"]
+    },
+    {
+      "key": "/works/OL26000002W",
+      "title": "Tomorrow, and Tomorrow, and Tomorrow",
+      "author_name": ["Gabrielle Zevin"],
+      "author_key": ["OL7300000A"],
+      "first_publish_date": "July 2022",
+      "number_of_pages": 401
+    }
+  ]
+}
+''',
 };
 
 const Map<String, String> embeddedBinaryFixturesBase64 = {

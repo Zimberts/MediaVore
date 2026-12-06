@@ -177,15 +177,17 @@ class FakeTmdb implements HttpClientAdapter {
     try {
       if (latency > Duration.zero) await Future<void>.delayed(latency);
       final failure = _failure;
-      // The book search (Open Library) runs next to TMDB: it finds nothing,
-      // and goes down with TMDB when every request fails.
-      if (uri.host == openLibraryHost && uri.path == '/search.json') {
+      // The book endpoints (Open Library) run next to TMDB: they find
+      // nothing, and go down with TMDB when every request fails.
+      if (uri.host == openLibraryHost) {
         if (failure != null &&
             _failurePrefix == null &&
             _failuresLeft == null) {
           return _failWith(failure, options);
         }
-        return _json({'docs': <Object>[]}, 200);
+        final body = _openLibraryRoute(uri);
+        if (body == null) return _unhandled(uri);
+        return _json(body, 200);
       }
       if (uri.host != tmdbApiHost || uri.pathSegments.firstOrNull != '3') {
         return _unhandled(uri);
@@ -272,6 +274,33 @@ class FakeTmdb implements HttpClientAdapter {
   static String _kind(List<String> s, List<String> append) {
     final base = s.length <= 2 ? s[0] : '${s[0]}/${s.skip(2).join('/')}';
     return append.isEmpty ? base : '$base+${append.length}';
+  }
+
+  /// Body of an Open Library request, or null when no route covers it.
+  static Object? _openLibraryRoute(Uri uri) {
+    final segments = uri.pathSegments;
+    return switch (uri.path) {
+      // Book search, subject works and this week's trending works.
+      '/search.json' => {'docs': <Object>[]},
+      '/trending/weekly.json' => {'works': <Object>[]},
+      _
+          when segments.length == 3 &&
+              segments.first == 'authors' &&
+              segments.last == 'works.json' =>
+        {'entries': <Object>[]},
+      _
+          when segments.length == 2 &&
+              segments.first == 'subjects' &&
+              uri.path.endsWith('.json') =>
+        {'works': <Object>[]},
+      // An author's own record, for its display name.
+      _
+          when segments.length == 2 &&
+              segments.first == 'authors' &&
+              uri.path.endsWith('.json') =>
+        {'name': segments.last},
+      _ => null,
+    };
   }
 
   /// Body of the request, or null when no route covers it.

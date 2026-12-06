@@ -5,6 +5,8 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/tmdb_image_utils.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/presentation/providers/swiper_provider.dart';
 
@@ -205,7 +207,7 @@ class _SwipeCardState extends State<SwipeCard>
     return Semantics(
       label: candidate.isSaga
           ? '${candidate.collectionName}, ${context.l10n.swiperSagaBadge(candidate.sagaItems.length)}'
-          : candidate.item.title,
+          : candidate.title,
       customSemanticsActions: {
         CustomSemanticsAction(label: context.l10n.swiperAdd): () =>
             widget.onSwipeRight(),
@@ -220,7 +222,9 @@ class _SwipeCardState extends State<SwipeCard>
         onHorizontalDragEnd: _onHorizontalDragEnd,
         onVerticalDragUpdate: _onVerticalDragUpdate,
         onVerticalDragEnd: _onVerticalDragEnd,
-        onTap: () => MediaDetailPage.show(context, candidate.item),
+        onTap: candidate.isBook
+            ? null
+            : () => MediaDetailPage.show(context, candidate.item),
         child: Transform.translate(
           offset: Offset(translationX, translationY),
           child: Transform.rotate(
@@ -244,9 +248,12 @@ class _SwipeCardState extends State<SwipeCard>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  candidate.isSaga
-                      ? _buildSagaContent(context, candidate)
-                      : _buildMovieContent(context, candidate.item),
+                  if (candidate.isBook)
+                    _buildBookContent(context, candidate.book!)
+                  else if (candidate.isSaga)
+                    _buildSagaContent(context, candidate)
+                  else
+                    _buildMovieContent(context, candidate.item),
 
                   // Swipe feedback overlays
                   if (acceptOpacity > 0)
@@ -406,6 +413,81 @@ class _SwipeCardState extends State<SwipeCard>
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildBookContent(BuildContext context, Book book) {
+    final theme = Theme.of(context);
+    final details = [
+      if (book.publishYear != null) '${book.publishYear}',
+      if (book.pageCount != null && book.pageCount! > 0)
+        context.l10n.bookPagesShort(book.pageCount!),
+    ].join(' · ');
+
+    return Container(
+      color: theme.colorScheme.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = (constraints.maxHeight * 2 / 3).clamp(
+                    0.0,
+                    constraints.maxWidth,
+                  );
+                  return Center(
+                    child: BookCover(
+                      title: book.title,
+                      coverUrl: book.coverUrl,
+                      width: width,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  book.title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (book.authors.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    book.authorsDisplay,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    details,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

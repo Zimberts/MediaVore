@@ -25,4 +25,24 @@ abstract class BookRepository {
     int limit = 20,
     String? language,
   });
+
+  /// Fetches the most popular works of an Open Library [subject]
+  /// (`GET /subjects/<subject>.json`).
+  ///
+  /// Returns an empty list when [subject] is blank; throws an [AppException]
+  /// on network, server, or parsing failures.
+  Future<List<Book>> fetchSubjectBooks(String subject, {int limit = 20});
+
+  /// Fetches the works of an Open Library author (bare `OL23919A` or
+  /// `/authors/OL23919A`).
+  ///
+  /// Returns an empty list when [authorKey] is blank; throws an [AppException]
+  /// on network, server, or parsing failures.
+  Future<List<Book>> fetchAuthorWorks(String authorKey, {int limit = 50});
+
+  /// Fetches the works trending on Open Library this week
+  /// (`GET /trending/weekly.json`).
+  ///
+  /// Throws an [AppException] on network, server, or parsing failures.
+  Future<List<Book>> fetchTrendingBooks({int limit = 20});
 }

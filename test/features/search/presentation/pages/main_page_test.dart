@@ -16,6 +16,8 @@ import 'package:mediavore/core/widgets/media_kind.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/discovery/presentation/pages/discovery_page.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
 import 'package:mediavore/features/home/presentation/pages/home_page.dart';
@@ -45,8 +47,9 @@ void main() {
   late SettingsProvider settingsProvider;
   late SwipeSessionProvider swipeSession;
   late TogetherSessionProvider togetherSession;
+  late MockBookLibraryRepository bookRepo;
+  late BookLibraryProvider bookProvider;
   late StreamController<List<Achievement>> achievements;
-
   setUpAll(() {
     registerFallbackValue(MediaType.movie);
     registerFallbackValue(<MediaItem>[]);
@@ -120,6 +123,15 @@ void main() {
       FakeTmdbCredentialStore('fake_api_key'),
     );
 
+    bookRepo = MockBookLibraryRepository();
+    when(
+      () => bookRepo.watchBooks(),
+    ).thenAnswer((_) => Stream.value(const <LibraryBook>[]));
+    when(
+      () => bookRepo.watchBook(any(), any()),
+    ).thenAnswer((_) => const Stream.empty());
+    bookProvider = BookLibraryProvider(bookRepo);
+
     if (locator.isRegistered<MediaRepository>()) {
       locator.unregister<MediaRepository>();
     }
@@ -150,6 +162,7 @@ void main() {
         ChangeNotifierProvider<TogetherSessionProvider>.value(
           value: togetherSession,
         ),
+        ChangeNotifierProvider<BookLibraryProvider>.value(value: bookProvider),
       ],
       child: MaterialApp(
         theme: const DefaultLightPalette().toThemeData(),
@@ -979,6 +992,9 @@ void main() {
             ),
             ChangeNotifierProvider<AchievementProvider>.value(
               value: mockAchievementProvider,
+            ),
+            ChangeNotifierProvider<BookLibraryProvider>.value(
+              value: bookProvider,
             ),
             ChangeNotifierProvider<SwipeSessionProvider>.value(
               value: swipeSession,

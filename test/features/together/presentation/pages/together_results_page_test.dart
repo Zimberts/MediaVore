@@ -7,6 +7,10 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -21,6 +25,8 @@ void main() {
   late MockMediaRepository repo;
   late SearchProvider searchProvider;
   late TogetherSessionProvider sessionProvider;
+  late MockBookLibraryRepository bookRepo;
+  late BookLibraryProvider bookProvider;
 
   setUpAll(() {
     registerFallbackValue(MediaType.movie);
@@ -75,6 +81,15 @@ void main() {
     await searchProvider.loadLists();
 
     sessionProvider = TogetherSessionProvider();
+
+    bookRepo = MockBookLibraryRepository();
+    when(
+      () => bookRepo.watchBooks(),
+    ).thenAnswer((_) => Stream.value(const <LibraryBook>[]));
+    when(
+      () => bookRepo.watchBook(any(), any()),
+    ).thenAnswer((_) => const Stream.empty());
+    bookProvider = BookLibraryProvider(bookRepo);
   });
 
   Widget buildSubject() {
@@ -82,6 +97,7 @@ void main() {
       providers: [
         ChangeNotifierProvider.value(value: searchProvider),
         ChangeNotifierProvider.value(value: sessionProvider),
+        ChangeNotifierProvider.value(value: bookProvider),
       ],
       child: MaterialApp(
         theme: AppPalette.ink.toThemeData(),
@@ -95,6 +111,21 @@ void main() {
         supportedLocales: const [Locale('fr'), Locale('en')],
         home: const TogetherResultsPage(),
       ),
+    );
+  }
+
+  LibraryBook makeBook(int id, String workId, String title) {
+    return LibraryBook(
+      id: id,
+      source: BookSources.openLibrary,
+      sourceId: workId,
+      title: title,
+      authors: const ['Albert Camus'],
+      firstPublishYear: 1942,
+      status: BookStatus.toRead,
+      currentPage: 0,
+      addedAt: DateTime(2026),
+      updatedAt: DateTime(2026),
     );
   }
 
@@ -281,6 +312,73 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Movie 101'), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      '« Un livre » session intersects by work id and shows the host book',
+      (tester) async {
+        final hostBook = makeBook(1, 'OL893415W', "L'Étranger");
+        when(
+          () => bookRepo.watchBooks(),
+        ).thenAnswer((_) => Stream.value([hostBook]));
+        bookProvider = BookLibraryProvider(bookRepo);
+
+        sessionProvider.setSessionType(TogetherSessionType.book);
+        // Alice's copy is another edition: same work id, different ISBN.
+        sessionProvider.addParticipant(
+          const TogetherParticipant(name: 'Alice', bookWorkIds: ['OL893415W']),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('en commun'), findsOneWidget);
+        expect(find.text("L'Étranger"), findsWidgets);
+        expect(find.text('Albert Camus'), findsOneWidget);
+        // No « cacher vu » chip for books
+        expect(find.byKey(const Key('together_hide_seen_chip')), findsNothing);
+        // « On le commence » is offered on the book tile
+        expect(find.byIcon(Icons.menu_book), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '« Un livre » session with 3 participants splits common and almost',
+      (tester) async {
+        final hostBook = makeBook(1, 'OL893415W', "L'Étranger");
+        when(
+          () => bookRepo.watchBooks(),
+        ).thenAnswer((_) => Stream.value([hostBook]));
+        bookProvider = BookLibraryProvider(bookRepo);
+
+        sessionProvider.setSessionType(TogetherSessionType.book);
+        // OL893415W in all 3 lists. OL45804W in Alice + Bob only: the host
+        // does not own it, so it lands in « presque » and shows its work id.
+        sessionProvider.addParticipant(
+          const TogetherParticipant(
+            name: 'Alice',
+            bookWorkIds: ['OL893415W', 'OL45804W'],
+          ),
+        );
+        sessionProvider.addParticipant(
+          const TogetherParticipant(
+            name: 'Bob',
+            bookWorkIds: ['OL893415W', 'OL45804W'],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('en commun'), findsOneWidget);
+        expect(find.text("L'Étranger"), findsWidgets);
+        expect(
+          find.textContaining('Presque : dans 2 listes sur 3'),
+          findsOneWidget,
+        );
+        // A « presque » work the host does not own shows its bare work id
+        expect(find.text('OL45804W'), findsOneWidget);
       },
     );
   });

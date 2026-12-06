@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
@@ -6,6 +8,12 @@ import 'package:mediavore/core/utils/tmdb_image_utils.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/section_header.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
+import 'package:mediavore/features/books/presentation/widgets/book_cover.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/together/presentation/models/together_vote_engine.dart';
 import 'package:mediavore/features/together/presentation/providers/together_session_provider.dart';
@@ -108,6 +116,60 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => MediaDetailPage(item: item)),
     );
+  }
+
+  /// « On le commence »: the winner book moves to « En cours », with an
+  /// « Annuler » that restores its previous status.
+  Future<void> _onStartBook(LibraryBook book) async {
+    final l10n = context.l10n;
+    final session = context.read<TogetherSessionProvider>();
+    final repository = context.read<BookLibraryProvider>().repository;
+    final snapshot = (
+      status: book.status,
+      page: book.currentPage,
+      at: book.updatedAt,
+    );
+    try {
+      await repository.setStatus(book.id, BookStatus.reading);
+    } catch (e) {
+      debugPrint('TogetherVotePage: moving book to reading failed: $e');
+      return;
+    }
+    if (!mounted) return;
+    // The repository is captured before navigation: « Annuler » may fire after
+    // this page was replaced by [BookDetailPage], so no [context] access here.
+    showAppMessage(
+      l10n.bookStatusChanged(l10n.bookStatusReading),
+      actionLabel: l10n.commonUndo,
+      onAction: () => unawaited(_undoStartBook(repository, book.id, snapshot)),
+    );
+    session.reset();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => BookDetailPage(
+          source: book.source,
+          sourceId: book.sourceId,
+          initial: book,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _undoStartBook(
+    BookLibraryRepository repository,
+    int bookId,
+    ({BookStatus status, int page, DateTime at}) snapshot,
+  ) async {
+    try {
+      await repository.restoreProgress(
+        bookId,
+        status: snapshot.status,
+        currentPage: snapshot.page,
+        updatedAt: snapshot.at,
+      );
+    } catch (e) {
+      debugPrint('TogetherVotePage: undo failed: $e');
+    }
   }
 
   void _onReviewList() {
@@ -241,11 +303,12 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
   }
 
   Widget _buildVotingCardView(BuildContext context) {
+    final candidate = _engine.currentCandidate;
+    if (candidate.isBook) return _buildBookVotingCardView(context, candidate);
     final l10n = context.l10n;
     final colors = context.appColors;
     final theme = Theme.of(context);
-    final candidate = _engine.currentCandidate;
-    final item = candidate.item;
+    final item = candidate.item!;
 
     return Column(
       children: [
@@ -417,6 +480,171 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
     );
   }
 
+  /// Book variant of the voting card: « Un livre » sessions show the cover,
+  /// title, authors and an « Envie de le lire ? » prompt.
+  Widget _buildBookVotingCardView(
+    BuildContext context,
+    TogetherVoteCandidate candidate,
+  ) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+    final book = candidate.book!;
+    final year = book.firstPublishYear;
+    final primaryColor = colors.book;
+
+    return Column(
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: GestureDetector(
+              onHorizontalDragUpdate: (details) {
+                setState(() => _dragDx += details.delta.dx);
+              },
+              onHorizontalDragEnd: (details) {
+                if (_dragDx > 80) {
+                  _engine.castVote(true);
+                } else if (_dragDx < -80) {
+                  _engine.castVote(false);
+                }
+                setState(() => _dragDx = 0.0);
+              },
+              child: Transform.translate(
+                offset: Offset(_dragDx, 0),
+                child: Card(
+                  elevation: 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: _dragDx > 40
+                          ? colors.success
+                          : _dragDx < -40
+                          ? colors.danger
+                          : colors.border,
+                      width: _dragDx.abs() > 40 ? 2 : 1,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Container(
+                          color: colors.surface2,
+                          alignment: Alignment.center,
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: BookCover(
+                              title: book.title,
+                              coverUrl: book.coverUrl,
+                              width: 160,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                book.title,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (book.authors.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  book.authors.join(', '),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.text2,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                              if (year != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  '$year',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.text2,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: primaryColor.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  l10n.togetherVotePromptBook,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: primaryColor,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+
+        // Oui / Non action buttons
+        Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 24),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              // Non button
+              FloatingActionButton.large(
+                key: const Key('together_vote_no'),
+                heroTag: 'together_vote_no',
+                tooltip: l10n.togetherVoteNo,
+                onPressed: () => _engine.castVote(false),
+                backgroundColor: colors.danger,
+                foregroundColor: contrastingForeground(colors.danger),
+                shape: const CircleBorder(),
+                child: const Icon(Icons.close, size: 36),
+              ),
+              const SizedBox(width: 32),
+              // Oui button
+              FloatingActionButton.large(
+                key: const Key('together_vote_yes'),
+                heroTag: 'together_vote_yes',
+                tooltip: l10n.togetherVoteYes,
+                onPressed: () => _engine.castVote(true),
+                backgroundColor: colors.success,
+                foregroundColor: contrastingForeground(colors.success),
+                shape: const CircleBorder(),
+                child: const Icon(Icons.check, size: 36),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildWinnerView(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.appColors;
@@ -431,6 +659,11 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
     final otherResults = results.skip(1).toList();
     final isUnanimous = _engine.isUnanimous(winner);
 
+    if (winner.candidate.isBook) {
+      return _buildBookWinnerView(context, winner, otherResults, isUnanimous);
+    }
+
+    final item = winner.candidate.item!;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
@@ -446,13 +679,12 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (winner.candidate.item.posterPath != null &&
-                  winner.candidate.item.posterPath!.isNotEmpty)
+              if (item.posterPath != null && item.posterPath!.isNotEmpty)
                 AspectRatio(
                   aspectRatio: 16 / 9,
                   child: Image.network(
                     TmdbImageUtils.buildUrl(
-                      winner.candidate.item.posterPath,
+                      item.posterPath,
                       size: TmdbImageSize.w780,
                     )!,
                     fit: BoxFit.cover,
@@ -523,10 +755,9 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
                           ),
                         ],
                         const Spacer(),
-                        if (winner.candidate.item.voteAverage != null &&
-                            winner.candidate.item.voteAverage! > 0)
+                        if (item.voteAverage != null && item.voteAverage! > 0)
                           Text(
-                            '★ ${winner.candidate.item.voteAverage!.toStringAsFixed(1)}',
+                            '★ ${item.voteAverage!.toStringAsFixed(1)}',
                             style: TextStyle(
                               color: colors.warning,
                               fontWeight: FontWeight.bold,
@@ -536,24 +767,24 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      winner.candidate.item.title,
+                      item.title,
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    if (winner.candidate.item.releaseDate.length >= 4) ...[
+                    if (item.releaseDate.length >= 4) ...[
                       const SizedBox(height: 4),
                       Text(
-                        winner.candidate.item.releaseDate.substring(0, 4),
+                        item.releaseDate.substring(0, 4),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.text2,
                         ),
                       ),
                     ],
-                    if (winner.candidate.item.overview.isNotEmpty) ...[
+                    if (item.overview.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(
-                        winner.candidate.item.overview,
+                        item.overview,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.text,
                         ),
@@ -572,13 +803,181 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
         // Action buttons
         ElevatedButton.icon(
           key: const Key('together_watch_this_button'),
-          onPressed: () => _onWatchThis(winner.candidate.item),
+          onPressed: () => _onWatchThis(item),
           icon: const Icon(Icons.play_circle_fill),
           label: Text(l10n.togetherWatchThis),
           style: ElevatedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 16),
             backgroundColor: colors.success,
             foregroundColor: contrastingForeground(colors.success),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          key: const Key('together_review_list_button'),
+          onPressed: _onReviewList,
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(l10n.togetherReviewList),
+        ),
+
+        // Other candidates ranked
+        if (otherResults.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          SectionHeader(title: l10n.togetherOtherTitles),
+          const SizedBox(height: 8),
+          for (var i = 0; i < otherResults.length; i++)
+            _buildRankedTile(
+              rank: i + 2,
+              result: otherResults[i],
+              colors: colors,
+              theme: theme,
+              l10n: l10n,
+            ),
+        ],
+      ],
+    );
+  }
+
+  /// « Un livre » winner: the chosen book, offered to start reading.
+  Widget _buildBookWinnerView(
+    BuildContext context,
+    TogetherVoteResultItem winner,
+    List<TogetherVoteResultItem> otherResults,
+    bool isUnanimous,
+  ) {
+    final l10n = context.l10n;
+    final colors = context.appColors;
+    final theme = Theme.of(context);
+    final book = winner.candidate.book!;
+    final year = book.firstPublishYear;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      children: [
+        // Top Winner Banner Card
+        Card(
+          elevation: 6,
+          color: colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: colors.book, width: 2),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: BookCover(
+                    title: book.title,
+                    coverUrl: book.coverUrl,
+                    width: 170,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    // Unanimous or vote count pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isUnanimous
+                            ? colors.warning
+                            : colors.book.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        isUnanimous
+                            ? l10n.togetherUnanimousVote
+                            : l10n.togetherVoteCountFraction(
+                                winner.approvalCount,
+                                _engine.participants.length,
+                              ),
+                        style: TextStyle(
+                          color: isUnanimous
+                              ? contrastingForeground(colors.warning)
+                              : colors.book,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    if (winner.isTied) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.duo.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          l10n.togetherTieBadge,
+                          style: TextStyle(
+                            color: colors.duo,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  book.title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                if (book.authors.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    book.authors.join(', '),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.text2,
+                    ),
+                  ),
+                ],
+                if (year != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '$year',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.text2,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // Action buttons
+        ElevatedButton.icon(
+          key: const Key('together_start_book_button'),
+          onPressed: () => unawaited(_onStartBook(book)),
+          icon: const Icon(Icons.menu_book),
+          label: Text(l10n.togetherStartBook),
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            backgroundColor: colors.book,
+            foregroundColor: contrastingForeground(colors.book),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -622,7 +1021,9 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
     required ThemeData theme,
     required AppLocalizations l10n,
   }) {
-    final item = result.candidate.item;
+    final candidate = result.candidate;
+    final item = candidate.item;
+    final book = candidate.book;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       color: colors.surface2,
@@ -640,31 +1041,43 @@ class _TogetherVotePageState extends State<TogetherVotePage> {
           ),
         ),
         title: Text(
-          item.title,
+          candidate.title,
           style: theme.textTheme.bodyMedium?.copyWith(
             fontWeight: FontWeight.bold,
           ),
         ),
-        subtitle: Row(
-          children: [
-            if (item.releaseDate.length >= 4)
-              Text(
-                item.releaseDate.substring(0, 4),
+        subtitle: book != null
+            ? Text(
+                [
+                  if (book.firstPublishYear != null) '${book.firstPublishYear}',
+                  if (book.authors.isNotEmpty) book.authors.join(', '),
+                ].join(' • '),
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.text2),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              )
+            : Row(
+                children: [
+                  if (item!.releaseDate.length >= 4)
+                    Text(
+                      item.releaseDate.substring(0, 4),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.text2,
+                      ),
+                    ),
+                  if (item.voteAverage != null && item.voteAverage! > 0) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      '★ ${item.voteAverage!.toStringAsFixed(1)}',
+                      style: TextStyle(
+                        color: colors.warning,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            if (item.voteAverage != null && item.voteAverage! > 0) ...[
-              const SizedBox(width: 8),
-              Text(
-                '★ ${item.voteAverage!.toStringAsFixed(1)}',
-                style: TextStyle(
-                  color: colors.warning,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ],
-        ),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(

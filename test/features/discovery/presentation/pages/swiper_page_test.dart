@@ -9,6 +9,8 @@ import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/empty_state.dart';
+import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/discovery/presentation/pages/swiper_page.dart';
 import 'package:mediavore/features/discovery/presentation/widgets/swipe_card.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
@@ -525,5 +527,64 @@ void main() {
       ),
     ).called(1);
     expect(find.text('Interstellar'), findsOneWidget);
+  });
+
+  group('books', () {
+    late MockBookRepository bookRepo;
+    late MockBookLibraryRepository bookLibrary;
+
+    const tBook = Book(
+      openLibraryKey: '/works/OL42W',
+      title: 'The Left Hand of Darkness',
+      authors: ['Ursula K. Le Guin'],
+      publishYear: 1969,
+    );
+
+    setUp(() {
+      bookRepo = MockBookRepository();
+      bookLibrary = MockBookLibraryRepository();
+
+      when(
+        () => bookLibrary.getBooks(),
+      ).thenAnswer((_) async => <LibraryBook>[]);
+      when(
+        () => bookRepo.fetchTrendingBooks(),
+      ).thenAnswer((_) async => [tBook]);
+
+      swiperProvider = SwiperProvider(
+        repo,
+        bookRepository: bookRepo,
+        bookLibraryRepository: bookLibrary,
+      );
+    });
+
+    testWidgets(
+      'selecting Books hides the target list selector and renders the book '
+      'card with title and author',
+      (tester) async {
+        await tester.pumpWidget(buildTestWidget());
+        await tester.pumpAndSettle();
+
+        // On the All filter the target list selector is visible.
+        expect(
+          find.byKey(const Key('swiper_target_list_dropdown')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Livres'));
+        await tester.pumpAndSettle();
+
+        // Books always go to "To read": no list selector, no Seen action.
+        expect(
+          find.byKey(const Key('swiper_target_list_dropdown')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('swiper_seen_button')), findsNothing);
+        expect(find.byType(SwipeCard), findsOneWidget);
+        // The title is on the card and on the cover placeholder.
+        expect(find.text('The Left Hand of Darkness'), findsWidgets);
+        expect(find.text('Ursula K. Le Guin'), findsOneWidget);
+      },
+    );
   });
 }

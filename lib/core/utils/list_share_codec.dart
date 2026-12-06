@@ -31,6 +31,10 @@ class SharedMediaEntry {
 class ListSharePayload {
   final String name;
   final List<SharedMediaEntry> entries;
+
+  /// Open Library work ids (e.g. `OL893415W`) shared by a book session:
+  /// each participant's « À lire » books. Empty for movie/series lists.
+  final List<String> bookWorkIds;
   final int version;
   final int part;
   final int totalParts;
@@ -38,10 +42,22 @@ class ListSharePayload {
   const ListSharePayload({
     required this.name,
     required this.entries,
+    this.bookWorkIds = const [],
     this.version = 2,
     this.part = 1,
     this.totalParts = 1,
   });
+}
+
+/// Decoded v2 payload: the media entries and the book work ids it carries.
+///
+/// [decodeV2] returns only the entries; this type carries the optional books
+/// section appended by newer encoders.
+class V2Payload {
+  final List<SharedMediaEntry> entries;
+  final List<String> bookWorkIds;
+
+  const V2Payload({required this.entries, required this.bookWorkIds});
 }
 
 /// Codec for encoding and decoding shared list URLs and QR payloads.
@@ -50,13 +66,23 @@ class ListSharePayload {
 /// - Version 1: plain query parameters (`items=id:type,id:type`).
 /// - Version 2: compact binary with delta + varint encoding, deflate compression,
 ///   and base64url (`v=2&name=...&d=<base64url>`).
+///
+/// The v2 binary has one section per kind of entry, read in order: movies,
+/// TV shows, then books (Open Library work ids, stored as their delta-encoded
+/// numeric part). The book section is optional for backward compatibility:
+/// readers that do not know it simply stop after the TV section.
 class ListShareCodec {
   static const int currentVersion = 2;
 
-  /// Encodes [entries] into a compact v2 base64url string.
+  /// Encodes [entries] and [bookWorkIds] into a compact v2 base64url string.
   ///
-  /// Manual media (`id < 0`) are excluded because they are local-only.
-  static String encodeV2(List<SharedMediaEntry> entries) {
+  /// Manual media (`id < 0`) are excluded because they are local-only. Book
+  /// work ids are de-duplicated, sorted and stored as their numeric part
+  /// (`OL893415W` → `893415`).
+  static String encodeV2(
+    List<SharedMediaEntry> entries, {
+    List<String> bookWorkIds = const [],
+  }) {
     final movieIds =
         entries
             .where((e) => e.id > 0 && e.type == MediaType.movie)
@@ -72,6 +98,9 @@ class ListShareCodec {
             .toSet()
             .toList()
           ..sort();
+
+    final bookNumbers =
+        bookWorkIds.map(_workIdToInt).whereType<int>().toSet().toList()..sort();
 
     final bytes = <int>[];
     _writeVarint(bytes, movieIds.length);
@@ -90,13 +119,33 @@ class ListShareCodec {
       prevTv = id;
     }
 
+    _writeVarint(bytes, bookNumbers.length);
+    var prevBook = 0;
+    for (final id in bookNumbers) {
+      final delta = id - prevBook;
+      _writeVarint(bytes, delta);
+      prevBook = id;
+    }
+
     final compressed = zlib.encode(bytes);
     return base64UrlEncode(compressed).replaceAll('=', '');
   }
 
-  /// Decodes a v2 base64url string into a list of [SharedMediaEntry].
-  static List<SharedMediaEntry> decodeV2(String encoded) {
-    if (encoded.trim().isEmpty) return const [];
+  /// Decodes a v2 base64url string into media entries (movies and TV shows).
+  ///
+  /// Book work ids carried by the payload are dropped: use
+  /// [decodeV2Payload] to read them too.
+  static List<SharedMediaEntry> decodeV2(String encoded) =>
+      decodeV2Payload(encoded).entries;
+
+  /// Decodes a v2 base64url string into its entries and book work ids.
+  ///
+  /// The book section is read only when bytes remain after the TV section, so
+  /// payloads written by older encoders (that never wrote one) still decode.
+  static V2Payload decodeV2Payload(String encoded) {
+    if (encoded.trim().isEmpty) {
+      return const V2Payload(entries: [], bookWorkIds: []);
+    }
     try {
       final normalized = base64.normalize(encoded.trim());
       final compressed = base64Url.decode(normalized);
@@ -122,10 +171,28 @@ class ListShareCodec {
         prevTv = id;
       }
 
-      return entries;
+      final bookWorkIds = <String>[];
+      if (offset[0] < raw.length) {
+        final bookCount = _readVarint(raw, offset);
+        var prevBook = 0;
+        for (var i = 0; i < bookCount; i++) {
+          final delta = _readVarint(raw, offset);
+          prevBook += delta;
+          bookWorkIds.add('OL${prevBook}W');
+        }
+      }
+
+      return V2Payload(entries: entries, bookWorkIds: bookWorkIds);
     } catch (_) {
-      return const [];
+      return const V2Payload(entries: [], bookWorkIds: []);
     }
+  }
+
+  /// `OL893415W` → `893415`; `null` for anything that is not a work id.
+  static int? _workIdToInt(String workId) {
+    final match = RegExp(r'^OL(\d+)W$').firstMatch(workId);
+    if (match == null) return null;
+    return int.tryParse(match.group(1)!);
   }
 
   /// Decodes entries from a string in v1 format: `"123:movie,456:tv"`.
@@ -179,10 +246,11 @@ class ListShareCodec {
 
     final d = uri.queryParameters['d'] ?? uri.queryParameters['data'];
     if (d != null && d.isNotEmpty) {
-      final entries = decodeV2(d);
+      final decoded = decodeV2Payload(d);
       return ListSharePayload(
         name: name,
-        entries: entries,
+        entries: decoded.entries,
+        bookWorkIds: decoded.bookWorkIds,
         part: part,
         totalParts: totalParts,
       );
@@ -211,30 +279,47 @@ class ListShareCodec {
   }
 
   /// Generates one or more `mediavore://together` URLs for sharing in a Together session.
-  /// If [entries] exceeds [chunkSize], multiple chunked URLs with `&part=i/n` are produced.
+  /// If [entries] (or [bookWorkIds]) exceeds [chunkSize], multiple chunked URLs with
+  /// `&part=i/n` are produced. Entries and book work ids are chunked together, so
+  /// each chunk carries the same slice of both.
   ///
   /// [name] is empty by default: the sender's own label ("Me (Host)") means
   /// nothing on the phone that scans it, which names the participant itself.
   static List<String> createTogetherUrls({
     String name = '',
     required List<SharedMediaEntry> entries,
+    List<String> bookWorkIds = const [],
     int chunkSize = 150,
   }) {
-    if (entries.isEmpty) {
+    if (entries.isEmpty && bookWorkIds.isEmpty) {
       final base = 'mediavore://together?v=2&name=${Uri.encodeComponent(name)}';
       return [base];
     }
 
-    final chunks = <List<SharedMediaEntry>>[];
-    for (var i = 0; i < entries.length; i += chunkSize) {
-      chunks.add(entries.sublist(i, math.min(i + chunkSize, entries.length)));
+    final total = math.max(entries.length, bookWorkIds.length);
+    final chunks = <int>[];
+    for (var i = 0; i < total; i += chunkSize) {
+      chunks.add(i);
     }
+    if (chunks.isEmpty) chunks.add(0);
 
-    final total = chunks.length;
     final urls = <String>[];
-    for (var i = 0; i < total; i++) {
-      final data = encodeV2(chunks[i]);
-      final partParam = total > 1 ? '&part=${i + 1}/$total' : '';
+    for (var i = 0; i < chunks.length; i++) {
+      final start = chunks[i];
+      final end = math.min(start + chunkSize, total);
+      final data = encodeV2(
+        entries.sublist(
+          math.min(start, entries.length),
+          math.min(end, entries.length),
+        ),
+        bookWorkIds: bookWorkIds.sublist(
+          math.min(start, bookWorkIds.length),
+          math.min(end, bookWorkIds.length),
+        ),
+      );
+      final partParam = chunks.length > 1
+          ? '&part=${i + 1}/${chunks.length}'
+          : '';
       urls.add(
         'mediavore://together?v=2&name=${Uri.encodeComponent(name)}$partParam&d=$data',
       );

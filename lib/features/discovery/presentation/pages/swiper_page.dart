@@ -4,7 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/widgets/app_segmented.dart';
 import 'package:mediavore/core/widgets/empty_state.dart';
+import 'package:mediavore/core/widgets/media_kind.dart';
+import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
+import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
 import 'package:mediavore/features/discovery/presentation/widgets/swipe_card.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/seen_manager.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
@@ -38,6 +43,8 @@ class _SwiperPageState extends State<SwiperPage> {
       _swiper.libraryProvider ??=
           context.read<LibraryProvider?>() ?? search?.libraryProvider;
       _swiper.searchProvider ??= search;
+      _swiper.bookRepository ??= _bookRepository();
+      _swiper.bookLibraryRepository ??= _bookLibraryRepository();
     } else {
       _ownsSwiper = true;
       final search = context.read<SearchProvider>();
@@ -50,6 +57,8 @@ class _SwiperPageState extends State<SwiperPage> {
         repo,
         libraryProvider: library,
         searchProvider: search,
+        bookRepository: _bookRepository(),
+        bookLibraryRepository: _bookLibraryRepository(),
       );
     }
 
@@ -81,7 +90,21 @@ class _SwiperPageState extends State<SwiperPage> {
       existingListIds: existingListIds,
       seenIds: seenIds,
       filters: settingsProvider.swiperFilters,
+      filter: context.read<SwipeSessionProvider?>()?.filter,
     );
+  }
+
+  BookRepository? _bookRepository() =>
+      locator.isRegistered<BookRepository>() ? locator<BookRepository>() : null;
+
+  BookLibraryRepository? _bookLibraryRepository() =>
+      locator.isRegistered<BookLibraryRepository>()
+      ? locator<BookLibraryRepository>()
+      : null;
+
+  void _setKind(MediaKind? kind) {
+    context.read<SwipeSessionProvider?>()?.setFilter(kind);
+    unawaited(_swiper.setFilter(kind));
   }
 
   void _applyFilters(SearchFilters newFilters) {
@@ -211,65 +234,97 @@ class _SwiperPageState extends State<SwiperPage> {
             ),
             body: Column(
               children: [
-                // Target list selector header
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.4,
-                    ),
-                    border: Border(
-                      bottom: BorderSide(color: theme.dividerColor),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.playlist_add, color: primary, size: 20),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          '${context.l10n.swiperAddTo} : ',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                // All / Movies / Series / Books deck filter.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: AppSegmented<MediaKind?>(
+                    key: const Key('swiper_kind_filter'),
+                    segments: [
+                      AppSegment(
+                        value: null,
+                        label: context.l10n.discoverTypeAll,
+                        icon: Icons.apps,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            key: const Key('swiper_target_list_dropdown'),
-                            value: targetList,
-                            isExpanded: true,
-                            items: myLists.map((name) {
-                              final label = name == 'watchlist'
-                                  ? context.l10n.listsWatchlist
-                                  : name;
-                              return DropdownMenuItem<String>(
-                                value: name,
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (newVal) {
-                              if (newVal != null && newVal != targetList) {
-                                settings.setSwipeTargetList(newVal);
-                              }
-                            },
-                          ),
-                        ),
+                      AppSegment(
+                        value: MediaKind.movie,
+                        label: context.l10n.discoverTypeFilms,
+                        icon: MediaKind.movie.icon,
+                      ),
+                      AppSegment(
+                        value: MediaKind.series,
+                        label: context.l10n.discoverTypeSeries,
+                        icon: MediaKind.series.icon,
+                      ),
+                      AppSegment(
+                        value: MediaKind.book,
+                        label: context.l10n.discoverTypeBooks,
+                        icon: MediaKind.book.icon,
                       ),
                     ],
+                    selected: swiper.filter,
+                    onChanged: _setKind,
                   ),
                 ),
+
+                // Target list selector header (books always go to "To read").
+                if (swiper.filter != MediaKind.book)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.4),
+                      border: Border(
+                        bottom: BorderSide(color: theme.dividerColor),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.playlist_add, color: primary, size: 20),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${context.l10n.swiperAddTo} : ',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              key: const Key('swiper_target_list_dropdown'),
+                              value: targetList,
+                              isExpanded: true,
+                              items: myLists.map((name) {
+                                final label = name == 'watchlist'
+                                    ? context.l10n.listsWatchlist
+                                    : name;
+                                return DropdownMenuItem<String>(
+                                  value: name,
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (newVal) {
+                                if (newVal != null && newVal != targetList) {
+                                  settings.setSwipeTargetList(newVal);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
                 // Active Filter Chips
                 ActiveFilterChips(
@@ -315,7 +370,9 @@ class _SwiperPageState extends State<SwiperPage> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                           child: SwipeCard(
                             key: ValueKey(
-                              candidate.isSaga
+                              candidate.isBook
+                                  ? 'book_${candidate.book!.openLibraryKey}'
+                                  : candidate.isSaga
                                   ? 'saga_${candidate.collectionId}'
                                   : 'movie_${candidate.item.id}',
                             ),
@@ -323,10 +380,12 @@ class _SwiperPageState extends State<SwiperPage> {
                             onSwipeRight: () =>
                                 _handleSwipeRight(candidate, targetList),
                             onSwipeLeft: () => _handleSwipeLeft(candidate),
-                            onSwipeUp: () => _handleSwipeSeen(
-                              candidate,
-                              settings.advancedTracking,
-                            ),
+                            onSwipeUp: candidate.isBook
+                                ? null
+                                : () => _handleSwipeSeen(
+                                    candidate,
+                                    settings.advancedTracking,
+                                  ),
                           ),
                         ),
                 ),
@@ -367,27 +426,28 @@ class _SwiperPageState extends State<SwiperPage> {
                           onPressed: swiper.canUndo ? _handleUndo : null,
                         ),
 
-                        // Mark as seen button
-                        IconButton.filledTonal(
-                          key: const Key('swiper_seen_button'),
-                          icon: const Icon(Icons.visibility_outlined),
-                          iconSize: 24,
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            backgroundColor: context.appColors.success
-                                .withValues(alpha: 0.15),
-                            foregroundColor: context.appColors.success,
+                        // Mark as seen button (books have no seen state)
+                        if (candidate?.isBook != true)
+                          IconButton.filledTonal(
+                            key: const Key('swiper_seen_button'),
+                            icon: const Icon(Icons.visibility_outlined),
+                            iconSize: 24,
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              backgroundColor: context.appColors.success
+                                  .withValues(alpha: 0.15),
+                              foregroundColor: context.appColors.success,
+                            ),
+                            tooltip: settings.advancedTracking
+                                ? context.l10n.commonMarkAsSeenWithDots
+                                : context.l10n.commonMarkAsSeen,
+                            onPressed: candidate != null
+                                ? () => _handleSwipeSeen(
+                                    candidate,
+                                    settings.advancedTracking,
+                                  )
+                                : null,
                           ),
-                          tooltip: settings.advancedTracking
-                              ? context.l10n.commonMarkAsSeenWithDots
-                              : context.l10n.commonMarkAsSeen,
-                          onPressed: candidate != null
-                              ? () => _handleSwipeSeen(
-                                  candidate,
-                                  settings.advancedTracking,
-                                )
-                              : null,
-                        ),
 
                         // Add button (right)
                         IconButton.filled(

@@ -2026,6 +2026,18 @@
       }
     }
   },
+  "togetherChoiceBook": "A Book",
+  "@togetherChoiceBook": {
+    "description": "Session type selector: vote on books. Each participant's list is their \"To read\" books."
+  },
+  "togetherVotePromptBook": "Want to read it?",
+  "@togetherVotePromptBook": {
+    "description": "Prompt shown on a book vote card, asking whether to read the book."
+  },
+  "togetherStartBook": "Let's start it",
+  "@togetherStartBook": {
+    "description": "Winner action of a book Together session: move the book to Reading."
+  },
   "swiperDiscardedCount": "{count, plural, =0{No discarded titles} =1{1 discarded title} other{{count} discarded titles}}",
   "@swiperDiscardedCount": {
     "placeholders": {
