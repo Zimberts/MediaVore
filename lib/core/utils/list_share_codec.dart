@@ -48,14 +48,21 @@ class ListSharePayload {
 ///
 /// Supports:
 /// - Version 1: plain query parameters (`items=id:type,id:type`).
-/// - Version 2: compact binary with delta + varint encoding, deflate compression,
-///   and base64url (`v=2&name=...&d=<base64url>`).
+/// - Version 2: compact binary with delta + varint encoding, media grouped by
+///   type and sorted by id (the manual order of a list is lost), deflate
+///   compression, and base64url (`v=2&name=...&d=<base64url>`).
+/// - Version 3: compact binary with delta + varint encoding that keeps the
+///   manual order of a list: entries are delta-encoded against the previous
+///   entry whatever its type, with the type folded into one bit, deflate
+///   compression, and base64url (`v=3&name=...&d=<base64url>`).
 class ListShareCodec {
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
 
   /// Encodes [entries] into a compact v2 base64url string.
   ///
-  /// Manual media (`id < 0`) are excluded because they are local-only.
+  /// Manual media (`id <= 0`) are excluded because they are local-only. The
+  /// entries are grouped by type and sorted by id: the manual order of a list
+  /// is lost.
   static String encodeV2(List<SharedMediaEntry> entries) {
     final movieIds =
         entries
@@ -128,6 +135,72 @@ class ListShareCodec {
     }
   }
 
+  /// Encodes [entries] into a compact v3 base64url string, keeping their order.
+  ///
+  /// Manual media (`id <= 0`) are excluded because they are local-only. Later
+  /// duplicates of an already-present entry are dropped (first occurrence
+  /// kept). Each entry is written as `varint((zigzag(id - previousId) << 1) |
+  /// typeBit)` where `typeBit` is `0` for a movie, `1` for a tv show, and
+  /// `previousId` is the id of the previous entry in the list (starting at 0),
+  /// whatever its type.
+  static String encodeV3(List<SharedMediaEntry> entries) {
+    final ordered = <SharedMediaEntry>[];
+    final seen = <SharedMediaEntry>{};
+    for (final entry in entries) {
+      if (entry.id <= 0) continue;
+      if (!seen.add(entry)) continue;
+      ordered.add(entry);
+    }
+
+    final bytes = <int>[];
+    _writeVarint(bytes, ordered.length);
+    var previousId = 0;
+    for (final entry in ordered) {
+      final zigzag = _zigzagEncode(entry.id - previousId);
+      final typeBit = entry.type == MediaType.tv ? 1 : 0;
+      _writeVarint(bytes, (zigzag << 1) | typeBit);
+      previousId = entry.id;
+    }
+
+    final compressed = zlib.encode(bytes);
+    return base64UrlEncode(compressed).replaceAll('=', '');
+  }
+
+  /// Decodes a v3 base64url string into a list of [SharedMediaEntry], in order.
+  static List<SharedMediaEntry> decodeV3(String encoded) {
+    if (encoded.trim().isEmpty) return const [];
+    try {
+      final normalized = base64.normalize(encoded.trim());
+      final compressed = base64Url.decode(normalized);
+      final raw = Uint8List.fromList(zlib.decode(compressed));
+      final offset = [0];
+
+      final count = _readVarint(raw, offset);
+      final entries = <SharedMediaEntry>[];
+      var previousId = 0;
+      for (var i = 0; i < count; i++) {
+        final value = _readVarint(raw, offset);
+        final typeBit = value & 1;
+        final id = previousId + _zigzagDecode(value >> 1);
+        entries.add(
+          SharedMediaEntry(id, typeBit == 1 ? MediaType.tv : MediaType.movie),
+        );
+        previousId = id;
+      }
+
+      return entries;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Zigzag encoding: `0 -> 0`, `-1 -> 1`, `1 -> 2`, `-2 -> 3`, `2 -> 4`, ...
+  static int _zigzagEncode(int value) =>
+      value >= 0 ? value * 2 : -value * 2 - 1;
+
+  /// Inverse of [_zigzagEncode].
+  static int _zigzagDecode(int zigzag) => (zigzag >> 1) ^ -(zigzag & 1);
+
   /// Decodes entries from a string in v1 format: `"123:movie,456:tv"`.
   static List<SharedMediaEntry> decodeV1(String itemsStr) {
     if (itemsStr.trim().isEmpty) return const [];
@@ -162,7 +235,7 @@ class ListShareCodec {
     return entries;
   }
 
-  /// Decodes a share [Uri], resolving either v2 (`d=...`) or v1 (`items=...`).
+  /// Decodes a share [Uri]: v3 or v2 (`d=...`, chosen by `v`) or v1 (`items=...`).
   static ListSharePayload? decodeUri(Uri uri) {
     final name = uri.queryParameters['name'] ?? '';
     final versionStr = uri.queryParameters['v'];
@@ -179,6 +252,16 @@ class ListShareCodec {
 
     final d = uri.queryParameters['d'] ?? uri.queryParameters['data'];
     if (d != null && d.isNotEmpty) {
+      if (v == 3) {
+        final entries = decodeV3(d);
+        return ListSharePayload(
+          name: name,
+          entries: entries,
+          version: 3,
+          part: part,
+          totalParts: totalParts,
+        );
+      }
       final entries = decodeV2(d);
       return ListSharePayload(
         name: name,
@@ -254,7 +337,10 @@ class ListShareCodec {
         : 'https://mediavore.app/share';
     final encodedName = Uri.encodeComponent(listName);
 
-    if (version == 2) {
+    if (version == 3) {
+      final encodedData = encodeV3(entries);
+      return '$base?v=3&name=$encodedName&d=$encodedData';
+    } else if (version == 2) {
       final encodedData = encodeV2(entries);
       return '$base?v=2&name=$encodedName&d=$encodedData';
     } else {
