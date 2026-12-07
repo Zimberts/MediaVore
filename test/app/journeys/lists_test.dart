@@ -436,6 +436,59 @@ void registerListsJourney() {
         ],
       ),
     );
+
+    testApp(
+      'should import a shared list under an existing name into a new list '
+      'when choosing Create a new list',
+      (tester, app) async {
+        // 1. Import the shared 'Weekend' link under its own name.
+        await goToTab(tester, AppTab.library);
+        final link = _search(tester).getShareLinkForList(listName);
+        await tester.tap(find.byKey(const Key('library_import_list')));
+        await pumpUntilSettled(tester);
+        await tester.tap(
+          find.descendant(of: _dialog, matching: find.byIcon(Icons.link)),
+        );
+        await pumpUntilSettled(tester);
+        await _typeInDialog(tester, link);
+        await _confirmDialog(tester);
+        // The name is prefilled with the shared name: confirm it as is.
+        await _confirmDialog(tester);
+
+        // 2. The name is taken: the conflict dialog asks what to do.
+        expect(
+          find.text('A list with this name already exists'),
+          findsOneWidget,
+        );
+        expect(find.text('Merge into “Weekend”'), findsOneWidget);
+        await tester.tap(find.text('Create a new list'));
+        await pumpUntilSettled(tester);
+
+        // 3. The prompt comes back prefilled with the first free name, and
+        // confirming imports under it, leaving the existing list untouched.
+        expect(find.widgetWithText(TextField, 'Weekend (2)'), findsOneWidget);
+        await _confirmDialog(tester);
+        await _until(
+          tester,
+          () async => appMessageController.current != null,
+          reason: 'the import is confirmed',
+        );
+        expect(_row('Weekend (2)'), findsOneWidget);
+        await _expectStored(
+          tester,
+          app,
+          'Weekend (2)',
+          unorderedEquals(_weekend),
+        );
+        await _expectStored(tester, app, listName, unorderedEquals(_weekend));
+      },
+      seed: AppSeed(
+        lists: {
+          listName: [_movie(101), _movie(102), _show],
+          'watchlist': [_movie(101)],
+        },
+      ),
+    );
   });
 }
 

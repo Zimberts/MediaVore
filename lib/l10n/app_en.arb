@@ -1126,6 +1126,32 @@
       }
     }
   },
+  "listsImportNameTakenTitle": "A list with this name already exists",
+  "@listsImportNameTakenTitle": {
+    "description": "Title of the dialog shown when importing a list under an existing list name"
+  },
+  "listsImportNameTakenMessage": "The titles will be added to the existing list “{name}”, or imported into a new list.",
+  "@listsImportNameTakenMessage": {
+    "description": "Asks what to do when importing a list under an existing list name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "listsImportMergeInto": "Merge into “{name}”",
+  "@listsImportMergeInto": {
+    "description": "Action adding the imported titles to the existing list {name}",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "listsImportCreateNew": "Create a new list",
+  "@listsImportCreateNew": {
+    "description": "Action importing the titles under a new, free list name"
+  },
   "profileActiveDays": "{count, plural, =0{No active days in the last 30 days} =1{1 active day in the last 30 days} other{{count} active days in the last 30 days}}",
   "@profileActiveDays": {
     "placeholders": {
