@@ -283,10 +283,13 @@ class VideoLinkResolver {
         'No metadata in Dailymotion response',
       );
     }
+    // The API returns requested sub-fields flat ("owner.screenname"); keep the
+    // nested shape as a fallback.
     final owner = jsonObject(json['owner']);
     return VideoLinkDraft(
       title: title,
-      author: _string(owner?['screenname']),
+      author:
+          _string(json['owner.screenname']) ?? _string(owner?['screenname']),
       thumbnailUrl: _string(json['thumbnail_720_url']),
       description: _string(json['description']),
       durationMinutes: _secondsToMinutes(json['duration']),

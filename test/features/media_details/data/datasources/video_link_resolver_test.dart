@@ -304,7 +304,7 @@ void main() {
       );
 
       expect(draft.title, 'The Dailymotion Video');
-      expect(draft.author, 'Vimeo420Girls');
+      expect(draft.author, 'Dailymotion Creator');
       expect(draft.thumbnailUrl, 'https://s2.dmcdn.net/v/CUkP21/x720');
       expect(
         draft.description,

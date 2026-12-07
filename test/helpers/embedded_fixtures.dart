@@ -388,18 +388,6 @@ const Map<String, String> embeddedTextFixtures = {
   "total_results": 10000
 }
 ''',
-  'video_links/dailymotion.json': r'''{
-  "id": "x378hbb",
-  "title": "The Dailymotion Video",
-  "description": "A video hosted on Dailymotion with a description.",
-  "thumbnail_720_url": "https://s2.dmcdn.net/v/CUkP21/x720",
-  "owner": {
-    "screenname": "Vimeo420Girls"
-  },
-  "duration": 213,
-  "created_time": 1577836800
-}
-''',
   'video_links/vimeo_oembed.json': r'''{
   "type": "video",
   "version": "1.0",
@@ -438,6 +426,16 @@ const Map<String, String> embeddedTextFixtures = {
   "thumbnail_width": 480,
   "thumbnail_url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
   "html": "<iframe width=\"480\" height=\"270\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" frameborder=\"0\" allowfullscreen></iframe>"
+}
+''',
+  'video_links/dailymotion.json': r'''{
+  "id": "x378hbb",
+  "title": "The Dailymotion Video",
+  "description": "A video hosted on Dailymotion with a description.",
+  "thumbnail_720_url": "https://s2.dmcdn.net/v/CUkP21/x720",
+  "owner.screenname": "Dailymotion Creator",
+  "duration": 213,
+  "created_time": 1577836800
 }
 ''',
 };
