@@ -2280,6 +2280,50 @@
   "manualBookPagesLabel": "Number of pages",
   "manualBookIsbnLabel": "ISBN",
   "manualBookIsbnInvalid": "Invalid ISBN",
+  "manualBookIsbnEmpty": "Enter an ISBN to look up",
+  "@manualBookIsbnEmpty": {
+    "description": "Hint when the ISBN lookup is triggered with an empty field."
+  },
+  "manualBookIsbnLookupTooltip": "Search the book by ISBN",
+  "@manualBookIsbnLookupTooltip": {
+    "description": "Tooltip of the ISBN lookup button of the manual book form."
+  },
+  "manualBookIsbnScanTooltip": "Scan the barcode",
+  "@manualBookIsbnScanTooltip": {
+    "description": "Tooltip of the barcode scan button of the manual book form."
+  },
+  "manualBookScanTitle": "Scan the barcode",
+  "@manualBookScanTitle": {
+    "description": "Title of the camera sheet that scans a book barcode."
+  },
+  "manualBookScanHint": "Point the camera at the barcode on the back of the book",
+  "@manualBookScanHint": {
+    "description": "Hint shown in the barcode scan sheet."
+  },
+  "manualBookIsbnNotFound": "No book found for this ISBN, fill the form by hand",
+  "@manualBookIsbnNotFound": {
+    "description": "Message when the ISBN lookup returns no book."
+  },
+  "manualBookLookupError": "Could not look up this ISBN. Check your connection and try again.",
+  "@manualBookLookupError": {
+    "description": "Message when the ISBN lookup fails because of a network or server error."
+  },
+  "manualBookAddToLibrary": "Add this book",
+  "@manualBookAddToLibrary": {
+    "description": "Dialog action adding the found book directly to the library."
+  },
+  "manualBookFillForm": "Fill the form",
+  "@manualBookFillForm": {
+    "description": "Dialog action prefilling the form with the found book, keeping the manual save."
+  },
+  "manualBookFoundInCatalogue": "This book is in the catalogue: add it directly or use it to fill the form.",
+  "@manualBookFoundInCatalogue": {
+    "description": "Message of the dialog on a found book, which can be added to the library directly or used to prefill the form."
+  },
+  "manualBookAlreadyInLibrary": "Already in your library",
+  "@manualBookAlreadyInLibrary": {
+    "description": "Message when the found book is already in the library."
+  },
   "homeUpdateBookPage": "Update the page of {title}",
   "@homeUpdateBookPage": {
     "placeholders": {

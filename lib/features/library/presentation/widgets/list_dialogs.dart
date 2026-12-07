@@ -3,9 +3,9 @@ import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
+import 'package:mediavore/core/widgets/code_scanner_sheet.dart';
 import 'package:mediavore/core/widgets/prompt_field.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 /// A list received through a share link or a QR code.
@@ -101,49 +101,13 @@ Future<String?> showListScanner(
   BuildContext context, {
   ListScannerBuilder? scannerBuilder,
 }) {
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) {
-      var done = false;
-      void onCode(String code) {
-        if (done || !isSharedListLink(code)) return;
-        done = true;
-        Navigator.pop(context, code);
-      }
-
-      return SizedBox(
-        height: MediaQuery.of(context).size.height * 0.8,
-        child: Column(
-          children: [
-            AppBar(
-              title: Text(context.l10n.listsScanTitle),
-              leading: IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: context.l10n.commonClose,
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-            Expanded(
-              child: scannerBuilder != null
-                  ? scannerBuilder(context, onCode)
-                  : MobileScanner(
-                      onDetect: (capture) {
-                        for (final barcode in capture.barcodes) {
-                          final code = barcode.rawValue;
-                          if (code != null) onCode(code);
-                        }
-                      },
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(context.l10n.listsScanHint),
-            ),
-          ],
-        ),
-      );
-    },
+  final l10n = context.l10n;
+  return showCodeScanner(
+    context,
+    title: l10n.listsScanTitle,
+    hint: l10n.listsScanHint,
+    accept: (code) => isSharedListLink(code) ? code : null,
+    builder: scannerBuilder,
   );
 }
 
