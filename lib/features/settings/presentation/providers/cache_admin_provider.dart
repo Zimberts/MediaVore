@@ -6,6 +6,9 @@ import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/l10n/generated/app_localizations.dart';
 
+/// Result of the last storage operation (data import or missing-data refetch).
+enum StorageOperationResult { none, success, failure }
+
 /// Cache and storage actions of the data settings page, offered by
 /// [CacheAdminProvider] and, as a facade over it, by `SearchProvider`.
 abstract interface class CacheAdminActions {
@@ -16,6 +19,8 @@ abstract interface class CacheAdminActions {
   bool get isImporting;
   double get importProgress;
   String get importStatus;
+  StorageOperationResult get lastOperationResult;
+  String? get lastOperationError;
   ValueListenable<CacheWarmupProgress?> get cacheWarmupProgress;
 
   Future<void> updateCacheSize();
@@ -44,6 +49,8 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
   bool _isImporting = false;
   double _importProgress = 0.0;
   String _importStatus = '';
+  StorageOperationResult _lastOperationResult = StorageOperationResult.none;
+  String? _lastOperationError;
 
   @override
   int get cacheSize => _cacheSize;
@@ -59,6 +66,10 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
   double get importProgress => _importProgress;
   @override
   String get importStatus => _importStatus;
+  @override
+  StorageOperationResult get lastOperationResult => _lastOperationResult;
+  @override
+  String? get lastOperationError => _lastOperationError;
   @override
   ValueListenable<CacheWarmupProgress?> get cacheWarmupProgress =>
       repository.cacheWarmupProgress;
@@ -127,7 +138,9 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
   }
 
   /// Imports [zipBytes]; [onImported] runs after a successful import, while
-  /// [isImporting] is still true.
+  /// [isImporting] is still true. [lastOperationResult] is `success` only once
+  /// [onImported] (the post-import cache reload) completed, `failure` when the
+  /// repository import or [onImported] threw.
   @override
   Future<void> importAllData(
     List<int> zipBytes, {
@@ -137,6 +150,8 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
     _isImporting = true;
     _importProgress = 0.0;
     _importStatus = _l10n.progressImportingAll;
+    _lastOperationResult = StorageOperationResult.none;
+    _lastOperationError = null;
     notifyListeners();
 
     try {
@@ -149,11 +164,18 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
           notifyListeners();
         },
       );
+      // The post-import cache reload is part of the import: keep reporting
+      // progress ("done" only once the reload finished).
+      _importStatus = _l10n.progressReloadingCache;
+      notifyListeners();
       await onImported?.call();
 
       _importProgress = 1.0;
       _importStatus = _l10n.progressDone;
+      _lastOperationResult = StorageOperationResult.success;
     } catch (e) {
+      _lastOperationResult = StorageOperationResult.failure;
+      _lastOperationError = '$e';
       _importStatus = _l10n.progressError('$e');
     } finally {
       await updateCacheSize();
@@ -168,6 +190,8 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
     _isImporting = true;
     _importProgress = 0.0;
     _importStatus = _l10n.progressRefetchingRuntimes;
+    _lastOperationResult = StorageOperationResult.none;
+    _lastOperationError = null;
     notifyListeners();
 
     try {
@@ -203,7 +227,10 @@ class CacheAdminProvider with ChangeNotifier implements CacheAdminActions {
 
       _importProgress = 1.0;
       _importStatus = _l10n.progressDone;
+      _lastOperationResult = StorageOperationResult.success;
     } catch (e) {
+      _lastOperationResult = StorageOperationResult.failure;
+      _lastOperationError = '$e';
       _importStatus = _l10n.progressError('$e');
     } finally {
       await updateSeenDbSize();

@@ -125,6 +125,15 @@
   "dataRefetchRuntimesSubtitle": "Fetch missing runtimes and genres for your history.",
   "dataRefetchTitle": "Refetch Data",
   "dataRefetchMessage": "This will check your seen history and fetch any missing runtimes or genres from TMDb. This might take a while.",
+  "dataRefetchDone": "Missing data refetched.",
+  "dataRefetchFailed": "Couldn't refetch missing data: {reason}",
+  "@dataRefetchFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "dataExportAll": "Export All Data",
   "dataExportAllSubtitle": "Export seen, likes, notifications and lists as a single MDV file.",
   "dataSaveToDevice": "Save to device",
@@ -819,6 +828,7 @@
   },
   "progressSavingEntries": "Saving entries...",
   "progressImportComplete": "Import complete",
+  "progressReloadingCache": "Reloading cache after import...",
   "mediaKindMovie": "Movie",
   "mediaKindSeries": "Series",
   "mediaKindBook": "Book",

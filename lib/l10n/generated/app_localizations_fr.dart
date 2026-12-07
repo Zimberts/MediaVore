@@ -325,6 +325,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre historique sera analysé et les durées ou genres manquants seront récupérés depuis TMDb. Cela peut prendre un moment.';
 
   @override
+  String get dataRefetchDone => 'Données manquantes récupérées.';
+
+  @override
+  String dataRefetchFailed(String reason) {
+    return 'Impossible de récupérer les données manquantes : $reason';
+  }
+
+  @override
   String get dataExportAll => 'Exporter toutes les données';
 
   @override
@@ -1334,6 +1342,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get progressImportComplete => 'Import terminé';
+
+  @override
+  String get progressReloadingCache =>
+      'Rechargement du cache après l\'import...';
 
   @override
   String get mediaKindMovie => 'Film';

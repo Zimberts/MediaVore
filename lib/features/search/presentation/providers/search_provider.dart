@@ -1717,6 +1717,13 @@ class SearchProvider
   Future<List<int>> exportAllData() => _cacheAdminProvider.exportAllData();
 
   @override
+  StorageOperationResult get lastOperationResult =>
+      _cacheAdminProvider.lastOperationResult;
+
+  @override
+  String? get lastOperationError => _cacheAdminProvider.lastOperationError;
+
+  @override
   Future<void> importAllData(
     List<int> zipBytes, {
     ImportMode mode = ImportMode.append,

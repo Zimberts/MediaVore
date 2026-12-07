@@ -325,6 +325,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'This will check your seen history and fetch any missing runtimes or genres from TMDb. This might take a while.';
 
   @override
+  String get dataRefetchDone => 'Missing data refetched.';
+
+  @override
+  String dataRefetchFailed(String reason) {
+    return 'Couldn\'t refetch missing data: $reason';
+  }
+
+  @override
   String get dataExportAll => 'Export All Data';
 
   @override
@@ -1310,6 +1318,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get progressImportComplete => 'Import complete';
+
+  @override
+  String get progressReloadingCache => 'Reloading cache after import...';
 
   @override
   String get mediaKindMovie => 'Movie';
