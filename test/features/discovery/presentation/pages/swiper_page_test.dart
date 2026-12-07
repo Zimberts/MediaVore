@@ -526,4 +526,83 @@ void main() {
     ).called(1);
     expect(find.text('Interstellar'), findsOneWidget);
   });
+
+  testWidgets(
+    'Add button icon uses onPrimary, not Colors.white, in dark theme',
+    (tester) async {
+      await tester.pumpWidget(buildTestWidget());
+      await tester.pumpAndSettle();
+
+      final iconFinder = find.descendant(
+        of: find.byKey(const Key('swiper_add_button')),
+        matching: find.byType(Icon),
+      );
+      final iconContext = tester.element(iconFinder);
+      final iconColor = IconTheme.of(iconContext).color;
+
+      expect(iconColor, isNot(Colors.white));
+      expect(iconColor, const DefaultDarkPalette().palette.onPrimary);
+      expect(iconColor, Theme.of(iconContext).colorScheme.onPrimary);
+    },
+  );
+
+  testWidgets('swipe Add badge uses onPrimary foreground on its fill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(SwipeCard), const Offset(80, 0));
+    await tester.pump();
+
+    final context = tester.element(find.byType(SwipeCard));
+    final badgeIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byType(SwipeCard),
+        matching: find.byIcon(Icons.check),
+      ),
+    );
+    expect(badgeIcon.color, isNot(Colors.white));
+    expect(badgeIcon.color, context.appColors.onPrimary);
+  });
+
+  testWidgets('swipe Dismiss badge uses onDanger foreground on its fill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(SwipeCard), const Offset(-80, 0));
+    await tester.pump();
+
+    final context = tester.element(find.byType(SwipeCard));
+    final badgeIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byType(SwipeCard),
+        matching: find.byIcon(Icons.close),
+      ),
+    );
+    expect(badgeIcon.color, isNot(Colors.white));
+    expect(badgeIcon.color, context.appColors.onDanger);
+  });
+
+  testWidgets('swipe Seen badge uses onSuccess foreground on its fill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestWidget());
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(SwipeCard), const Offset(0, -80));
+    await tester.pump();
+
+    final context = tester.element(find.byType(SwipeCard));
+    final badgeIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byType(SwipeCard),
+        matching: find.byIcon(Icons.visibility_outlined),
+      ),
+    );
+    expect(badgeIcon.color, isNot(Colors.white));
+    expect(badgeIcon.color, context.appColors.onSuccess);
+  });
 }
