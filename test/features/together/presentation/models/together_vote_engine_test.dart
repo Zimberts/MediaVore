@@ -57,7 +57,7 @@ void main() {
 
       final results = engine.getResults();
       expect(results, hasLength(6));
-      expect(results.first.candidate.item.id, isNotNull);
+      expect(results.first.candidate.item?.id, isNotNull);
     });
 
     test('breaks tie by TMDB vote average', () {
@@ -83,8 +83,8 @@ void main() {
       expect(engine.isFinished, isTrue);
 
       final results = engine.getResults();
-      expect(results[0].candidate.item.id, 2); // Higher rating wins tie
-      expect(results[1].candidate.item.id, 1);
+      expect(results[0].candidate.item?.id, 2); // Higher rating wins tie
+      expect(results[1].candidate.item?.id, 1);
       expect(results[0].isTied, isFalse);
       expect(engine.isUnanimous(results[0]), isTrue);
     });

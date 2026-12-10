@@ -1,0 +1,20 @@
+{
+  "size": 2,
+  "entries": [
+    {
+      "key": "/works/OL893415W",
+      "title": "Dune",
+      "author_key": ["OL79034A"],
+      "cover_i": 11481354,
+      "first_publish_year": 1965,
+      "subject": ["Science fiction"]
+    },
+    {
+      "key": "/works/OL893512W",
+      "title": "Dune Messiah",
+      "author_key": ["OL79034A"],
+      "first_publish_date": "1969",
+      "number_of_pages_median": 256
+    }
+  ]
+}

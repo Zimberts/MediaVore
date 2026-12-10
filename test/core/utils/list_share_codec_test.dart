@@ -193,6 +193,128 @@ void main() {
       expect(ListShareCodec.parse('not a valid url'), isNull);
     });
 
+    group('book work ids', () {
+      test('encodeV2/decodeV2Payload round trip with book work ids', () {
+        const entries = [
+          SharedMediaEntry(100, MediaType.movie),
+          SharedMediaEntry(200, MediaType.tv),
+        ];
+        // The section is delta-encoded, so ids come back sorted
+        // numerically, whatever the input order.
+        const bookWorkIds = ['OL45804W', 'OL893415W'];
+
+        final encoded = ListShareCodec.encodeV2(
+          entries,
+          bookWorkIds: bookWorkIds,
+        );
+        final payload = ListShareCodec.decodeV2Payload(encoded);
+
+        expect(payload.entries, entries);
+        expect(payload.bookWorkIds, bookWorkIds);
+      });
+
+      test('encodeV2 sorts, dedupes and filters book work ids', () {
+        final encoded = ListShareCodec.encodeV2(
+          const [],
+          bookWorkIds: [
+            'OL45804W',
+            'OL893415W',
+            'OL45804W',
+            'OL42W',
+            'not-a-work-id',
+            '',
+          ],
+        );
+        final payload = ListShareCodec.decodeV2Payload(encoded);
+
+        expect(payload.entries, isEmpty);
+        expect(payload.bookWorkIds, ['OL42W', 'OL45804W', 'OL893415W']);
+      });
+
+      test(
+        'backward compatible: old v2 reader ignores the trailing book section',
+        () {
+          const entries = [
+            SharedMediaEntry(55, MediaType.movie),
+            SharedMediaEntry(77, MediaType.tv),
+          ];
+          final withBooks = ListShareCodec.encodeV2(
+            entries,
+            bookWorkIds: const ['OL893415W', 'OL45804W'],
+          );
+          final withoutBooks = ListShareCodec.encodeV2(entries);
+
+          // decodeV2 (the pre-books reader) sees exactly the same movies/tv
+          // whether or not the payload carries a book section.
+          expect(ListShareCodec.decodeV2(withBooks), entries);
+          expect(
+            ListShareCodec.decodeV2(withBooks),
+            ListShareCodec.decodeV2(withoutBooks),
+          );
+
+          // A legacy payload (no book section) decodes to no book ids.
+          final legacy = ListShareCodec.decodeV2Payload(withoutBooks);
+          expect(legacy.entries, entries);
+          expect(legacy.bookWorkIds, isEmpty);
+        },
+      );
+
+      test('decodeUri fills bookWorkIds from a together URL', () {
+        final url = ListShareCodec.createTogetherUrls(
+          name: 'Léa',
+          entries: const [SharedMediaEntry(1, MediaType.movie)],
+          bookWorkIds: const ['OL893415W'],
+        ).single;
+
+        final payload = ListShareCodec.decodeUri(Uri.parse(url));
+        expect(payload, isNotNull);
+        expect(payload!.name, 'Léa');
+        expect(payload.entries, const [SharedMediaEntry(1, MediaType.movie)]);
+        expect(payload.bookWorkIds, ['OL893415W']);
+      });
+
+      test('createTogetherUrls works with only book work ids', () {
+        final url = ListShareCodec.createTogetherUrls(
+          entries: const [],
+          bookWorkIds: const ['OL45804W', 'OL893415W'],
+        ).single;
+
+        final payload = ListShareCodec.parse(url);
+        expect(payload, isNotNull);
+        expect(payload!.entries, isEmpty);
+        expect(payload.bookWorkIds, ['OL45804W', 'OL893415W']);
+      });
+
+      test('createTogetherUrls chunks book work ids together with entries', () {
+        final entries = List.generate(
+          200,
+          (i) => SharedMediaEntry(
+            i + 1,
+            i.isEven ? MediaType.movie : MediaType.tv,
+          ),
+        );
+        final bookWorkIds = List.generate(200, (i) => 'OL${1000 + i}W');
+
+        final urls = ListShareCodec.createTogetherUrls(
+          entries: entries,
+          bookWorkIds: bookWorkIds,
+        );
+
+        // 200 / 150 -> 2 chunks, each carrying the same slice of both.
+        expect(urls.length, 2);
+        expect(urls[0], contains('part=1/2'));
+        expect(urls[1], contains('part=2/2'));
+
+        final allBooks = <String>[];
+        for (final url in urls) {
+          final payload = ListShareCodec.parse(url);
+          expect(payload, isNotNull);
+          allBooks.addAll(payload!.bookWorkIds);
+        }
+        expect(allBooks, bookWorkIds);
+      });
+    });
+
     group('version 3', () {
       /// A list with movies and series interleaved, ids going up and down,
       /// a duplicate (first kept), a manual id (dropped) and large ids.

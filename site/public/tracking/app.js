@@ -2,13 +2,27 @@
     // State
     let currentCases = JSON.parse(JSON.stringify(SNAPSHOT_CASES));
     let currentStandalonePrs = JSON.parse(JSON.stringify(SNAPSHOT_STANDALONE_PRS));
+    // Non-version tag filter ('ALL' = none). Version labels are not stored here:
+    // they are driven by #filter-version, which opens on the current version, so
+    // at load the active chip is the current version, not « Tous les tags ».
     let activeTag = 'ALL';
-    let currentView = 'cards';
+    // Home view is the graph on the current version. The chosen view is persisted.
+    let currentView = localStorage.getItem('mediavore_tracking_view') === 'cards'
+      || localStorage.getItem('mediavore_tracking_view') === 'table'
+      ? localStorage.getItem('mediavore_tracking_view')
+      : 'graph';
     let autoRefreshTimer = null;
     let selectableTags = [];
 
+    // Live-sync state (incremental fetch)
+    let apiCallCount = 0;
+    let historyRunning = false;
+    let historySince = null;
+    let pendingStaleCount = 0;
+    let versionFilterTouched = false;
+
     // Graph state
-    let graphPreset = 'refactor';
+    let graphPreset = 'version';
     let graphScale = 0.95;
     let graphPanX = 60;
     let graphPanY = 80;
@@ -26,7 +40,7 @@
     const LAYER_GAP_X = 360;
 
     // ============================================================
-    // THEME MANAGEMENT (Système / Clair / Sombre)
+    // THEME MANAGEMENT (system / light / dark)
     // ============================================================
     function setTheme(themeMode) {
       localStorage.setItem('mediavore_theme_pref', themeMode);
@@ -67,7 +81,7 @@
     }
 
     // ============================================================
-    // EPICS (issues de suivi : n'implémentent rien, pas de PR attendue)
+    // EPICS (tracking issues: they implement nothing, no PR expected)
     // ============================================================
     const EPIC_LABEL = 'epic';
     function isEpic(c) {
@@ -75,15 +89,15 @@
       return (c.labels || []).includes(EPIC_LABEL) || /\bepic\b/i.test(c.title || '');
     }
 
-    // Les sous-issues portent « Epic : #N » : l'ancien parseur en faisait une dépendance
-    // enfant -> epic, donc l'epic apparaissait comme prérequis. Le sens correct est
-    // epic -> enfant (l'epic est terminée quand ses enfants le sont). Chaque case n'est
-    // normalisée qu'une fois (drapeau persisté dans le cache), ce qui rend l'opération idempotente.
+    // Sub-issues carry "Epic : #N": the old parser read it as a child -> epic dependency,
+    // so the epic showed up as a prerequisite. The right direction is epic -> child (the
+    // epic is done when its children are). Each case is normalized only once (flag kept
+    // in the cache), which makes the operation idempotent.
     function normalizeEpicLinks() {
       const map = {};
       currentCases.forEach(c => { map[c.effectiveNumber] = c; });
-      // Deux phases : on décide toutes les inversions sur les dépendances d'origine,
-      // puis on les applique (sinon un lien inversé vers une epic parente serait ré-inversé).
+      // Two passes: decide every inversion on the original dependencies, then apply
+      // them (otherwise a link inverted towards a parent epic would be inverted again).
       const moves = [];
       const todo = currentCases.filter(c => !c.epicLinksNormalized);
       const keeps = todo.map(c => (c.deps || []).filter(d => {
@@ -126,8 +140,14 @@
       const container = document.getElementById('tags-container');
       const counts = extractAllTags();
 
-      const popular = ['v1.4.0', 'v1.5.0', 'v1.6.0', 'PR Directe', 'bug', 'enhancement', 'P1', 'P2', 'P3', 'dart', 'release'];
-      const sortedTags = Object.keys(counts).sort((a, b) => {
+      // Version labels first (newest first, dynamically), then the remaining
+      // popular tags, then by descending count.
+      const popular = ['PR Directe', 'bug', 'enhancement', 'P1', 'P2', 'P3', 'dart', 'release'];
+      const versionSet = new Set(TrackingSyncCore.versionLabels(currentCases));
+      const versionTags = Object.keys(counts).filter(t => versionSet.has(t));
+      const otherTags = Object.keys(counts).filter(t => !versionSet.has(t));
+      versionTags.sort((a, b) => TrackingSyncCore.compareSemver(b, a));
+      otherTags.sort((a, b) => {
         const idxA = popular.indexOf(a);
         const idxB = popular.indexOf(b);
         if (idxA !== -1 && idxB !== -1) return idxA - idxB;
@@ -135,9 +155,12 @@
         if (idxB !== -1) return 1;
         return counts[b] - counts[a];
       });
+      const sortedTags = [...versionTags, ...otherTags];
 
+      const activeChips = TrackingSyncCore.activeTagChips(
+        activeTag, document.getElementById('filter-version')?.value || 'ALL');
       let html = `
-        <div class="tag-chip ${activeTag === 'ALL' ? 'active' : ''}" onclick="selectTagAt(0)">
+        <div class="tag-chip ${activeChips.has('ALL') ? 'active' : ''}" onclick="selectTagAt(0)">
           🏷️ Tous les tags <span class="count">${currentCases.length}</span>
         </div>
       `;
@@ -146,7 +169,7 @@
 
       sortedTags.forEach((tag, index) => {
         const count = counts[tag];
-        const isActive = activeTag === tag;
+        const isActive = activeChips.has(tag);
         html += `
           <div class="tag-chip ${isActive ? 'active' : ''}" onclick="selectTagAt(${index + 1})">
             ${escapeXml(tag)} <span class="count">${count}</span>
@@ -162,24 +185,71 @@
     }
 
     function selectTag(tag) {
-      activeTag = tag;
+      const versionSelect = document.getElementById('filter-version');
+      const isVersion = TrackingSyncCore.versionLabels(currentCases).includes(tag);
+      if (tag === 'ALL') {
+        // « Tous les tags »: clear the tag and show every version.
+        activeTag = 'ALL';
+        if (versionSelect) versionSelect.value = 'ALL';
+        versionFilterTouched = true;
+      } else if (isVersion) {
+        // A version chip drives the version select (no double filtering).
+        if (versionSelect) versionSelect.value = tag;
+        versionFilterTouched = true;
+      } else {
+        // Another tag combines with the selected version.
+        activeTag = tag;
+      }
       renderTags();
       // Sync graph preset button
       document.querySelectorAll('.graph-preset-group button').forEach(btn => btn.classList.remove('active'));
-      if (tag === 'v1.4.0') {
-        document.getElementById('btn-preset-refactor')?.classList.add('active');
-        graphPreset = 'refactor';
-      } else if (tag === 'v1.5.0') {
-        document.getElementById('btn-preset-v15')?.classList.add('active');
-        graphPreset = 'v1.5.0';
-      } else if (tag === 'ALL') {
+      if (tag === 'ALL') {
         document.getElementById('btn-preset-all')?.classList.add('active');
         graphPreset = 'all';
+      } else if (isVersion) {
+        document.getElementById('btn-preset-version')?.classList.add('active');
+        graphPreset = 'version';
       } else {
         document.getElementById('btn-preset-tag')?.classList.add('active');
         graphPreset = 'tag';
       }
       applyFilters();
+      if (tag === 'ALL') maybeLoadHistory();
+    }
+
+    function onVersionFilterChange() {
+      versionFilterTouched = true;
+      renderTags();
+      applyFilters();
+      // "Toutes les versions" needs the closed history: load it on demand.
+      maybeLoadHistory();
+    }
+
+    // Rebuild #filter-version from the version labels of the current cases:
+    // "Toutes les versions", then one option per version label (newest first),
+    // the current version marked « (en cours) ». The user's choice is preserved
+    // across rebuilds; until the user interacts, the current version is tracked
+    // automatically.
+    function renderVersionSelect() {
+      const sel = document.getElementById('filter-version');
+      if (!sel) return;
+      const labels = TrackingSyncCore.versionLabels(currentCases);
+      const current = TrackingSyncCore.currentVersion(currentCases, SNAPSHOT_RELEASED_VERSION);
+      const chosen = sel.value;
+      let html = '<option value="ALL">Toutes les versions</option>';
+      labels.forEach(l => {
+        const suffix = l === current ? ' (en cours)' : '';
+        html += `<option value="${escapeXml(l)}">${escapeXml(l)}${suffix}</option>`;
+      });
+      sel.innerHTML = html;
+      if (!versionFilterTouched) {
+        sel.value = current || 'ALL';
+      } else {
+        // "ALL" (Toutes les versions) is a real choice: keep it across rebuilds
+        // (triggered by the on-demand history load); otherwise restore the
+        // chosen label if it still exists, else fall back to the current version.
+        sel.value = (chosen === 'ALL' || labels.includes(chosen)) ? chosen : (current || 'ALL');
+      }
     }
 
     function onIssueStateFilterChange() {
@@ -191,6 +261,8 @@
         }
       }
       applyFilters();
+      // Closed issues are not fetched during the light sync: load them on demand.
+      maybeLoadHistory();
     }
 
     // ============================================================
@@ -201,11 +273,17 @@
       const issueState = document.getElementById('filter-issue-state')?.value || 'OPEN';
       const prPresence = document.getElementById('filter-pr-presence')?.value || 'ALL';
       const ciStatus = document.getElementById('filter-ci-status')?.value || 'ALL';
+      const versionFilter = document.getElementById('filter-version')?.value || 'ALL';
 
       return currentCases.filter(c => {
         // Tag filter
         if (activeTag !== 'ALL') {
           if (!(c.labels || []).includes(activeTag)) return false;
+        }
+
+        // Version filter (vX.Y.Z label; "ALL" = every version)
+        if (versionFilter !== 'ALL') {
+          if (!(c.labels || []).includes(versionFilter)) return false;
         }
 
         // Issue State filter
@@ -226,6 +304,9 @@
           if (!c.prs || !c.prs.some(p => p.state === 'MERGED')) return false;
         } else if (prPresence === 'OPEN_PR') {
           if (!c.prs || !c.prs.some(p => p.state === 'OPEN')) return false;
+        } else if (prPresence === 'NOT_MERGED') {
+          // Open PR OR closed without merge (work still in progress)
+          if (!c.prs || !c.prs.some(p => p.state !== 'MERGED')) return false;
         } else if (prPresence === 'APPROVED') {
           if (!c.prs || !c.prs.some(p => p.state === 'OPEN' && p.reviewDecision === 'APPROVED')) return false;
         } else if (prPresence === 'CHANGES_REQUESTED') {
@@ -287,7 +368,7 @@
       document.getElementById('kpi-prs').innerText = `${totalPrCount} (${mergedPrCount} merg.)`;
       document.getElementById('kpi-ci-pass').innerText = `${passCiCount} ✅`;
       
-      const covBase = casesList.filter(c => !isEpic(c)).length; // les epics n'ont pas de PR
+      const covBase = casesList.filter(c => !isEpic(c)).length; // epics have no PR
       const covPct = covBase > 0 ? Math.round((casesWithPr / covBase) * 100) : 0;
       document.getElementById('kpi-coverage').innerText = `${covPct}% (${casesWithPr}/${covBase})`;
     }
@@ -631,14 +712,10 @@
     function setGraphPreset(preset) {
       graphPreset = preset;
       document.querySelectorAll('.graph-preset-group button').forEach(btn => btn.classList.remove('active'));
-      const activeBtn = document.getElementById('btn-preset-' + (preset === 'v1.5.0' ? 'v15' : preset));
+      const activeBtn = document.getElementById('btn-preset-' + preset);
       if (activeBtn) activeBtn.classList.add('active');
 
-      if (preset === 'refactor') {
-        activeTag = 'v1.4.0';
-      } else if (preset === 'v1.5.0' || preset === 'books') {
-        activeTag = 'v1.5.0';
-      } else if (preset === 'all') {
+      if (preset === 'all') {
         activeTag = 'ALL';
       }
       renderTags();
@@ -660,16 +737,13 @@
       const filtered = getFilteredCases();
       let baseCases = [];
 
-      const refactorIds = [381, 386, 388, 383, 389, 392, 393, 384, 385, 406, 380, 382, 387, 415, 355, 390, 396, 395, 391, 414, 413, 379, 292, 77];
+      // "design" keeps a curated issue list; everything else (version, all, tag)
+      // follows the active filters — for "version" the version scope comes from
+      // the #filter-version select via getFilteredCases().
       const designIds = [293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 330, 331, 332, 333, 335, 336, 337];
-      const bookIds = [298, 322, 323, 324, 325, 326, 327, 328, 329, 334];
 
-      if (graphPreset === 'refactor') {
-        baseCases = filtered.filter(c => refactorIds.includes(c.effectiveNumber) || (c.labels || []).includes('v1.4.0'));
-      } else if (graphPreset === 'design') {
+      if (graphPreset === 'design') {
         baseCases = filtered.filter(c => designIds.includes(c.effectiveNumber));
-      } else if (graphPreset === 'v1.5.0' || graphPreset === 'books') {
-        baseCases = filtered.filter(c => (c.labels || []).includes('v1.5.0') || (c.milestone && c.milestone.includes('1.5')));
       } else {
         baseCases = filtered;
       }
@@ -1273,6 +1347,9 @@
     // ============================================================
     function switchView(viewName) {
       currentView = viewName;
+      try {
+        localStorage.setItem('mediavore_tracking_view', viewName);
+      } catch (e) {}
       document.getElementById('btn-view-cards').classList.toggle('active', viewName === 'cards');
       document.getElementById('btn-view-graph').classList.toggle('active', viewName === 'graph');
       document.getElementById('btn-view-table').classList.toggle('active', viewName === 'table');
@@ -1486,8 +1563,112 @@
     }
 
     // ============================================================
-    // CHARGEMENT AUTOMATIQUE DES NOUVELLES ISSUES (GitHub API Live Sync)
+    // LIVE LOADING OF OPEN ISSUES (GitHub API live sync)
     // ============================================================
+    // Lightweight: each cycle only fetches OPEN issues/PRs
+    // (issues?state=open + pulls?state=open), merged into the cache.
+    // Everything else (CI, reviews, closed items, frozen statuses) is incremental.
+
+    function countApiRequest() {
+      apiCallCount++;
+    }
+
+    // GET on api.github.com with the headers (optional token); 404 -> null.
+    async function gitHubFetch(url) {
+      countApiRequest();
+      const res = await fetch(url, { headers: gitHubHeaders() });
+      if (res.status === 404) return null;
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 429) {
+          throw new Error('Limite API GitHub atteinte. Renseignez un token dans "🔑 Token" pour continuer.');
+        }
+        throw new Error(`Erreur API GitHub ${res.status} (${url}) : synchronisation incomplète.`);
+      }
+      return res.json();
+    }
+
+    // Pagination: the API returns the most recent items first; any page not loaded
+    // leaves the older issues frozen in their cached state.
+    async function fetchGitHubPages(baseUrl, maxPages = 50) {
+      const all = [];
+      for (let page = 1; page <= maxPages; page++) {
+        const res = await fetch(`${baseUrl}&per_page=100&page=${page}`, {
+          headers: gitHubHeaders(),
+        });
+        countApiRequest();
+        if (!res.ok) {
+          if (res.status === 403 || res.status === 429) {
+            throw new Error('Limite API GitHub atteinte. Renseignez un token dans "🔑 Token" pour continuer.');
+          }
+          throw new Error(`Erreur API GitHub ${res.status} (page ${page}) : synchronisation incomplète.`);
+        }
+        const batch = await res.json();
+        if (!Array.isArray(batch) || batch.length === 0) return { items: all, truncated: false };
+        all.push(...batch);
+        if (batch.length < 100) return { items: all, truncated: false };
+      }
+      return { items: all, truncated: true };
+    }
+
+    function gitHubHeaders() {
+      const token = localStorage.getItem('mediavore_github_token') || '';
+      const headers = { 'Accept': 'application/vnd.github.v3+json' };
+      if (token) headers['Authorization'] = 'token ' + token;
+      return headers;
+    }
+
+    // CI status (check-runs on the head SHA) + reviews: only for open PRs whose head
+    // changed (ciSha !== headSha) or whose CI is not finished, never for a PR that is
+    // already complete and unchanged.
+    function prNeedsCiRefresh(pr) {
+      if (pr.state !== 'OPEN') return false;
+      return pr.ciSha !== pr.headSha || pr.ciStatus === 'IN_PROGRESS';
+    }
+
+    async function fetchCi(pr) {
+      const res = await fetch(`https://api.github.com/repos/Zimberts/MediaVore/commits/${pr.headSha}/check-runs?per_page=100`, { headers: gitHubHeaders() });
+      countApiRequest();
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 429) throw new Error('RATE_LIMIT');
+        return; // 404 (deleted commit, fork): keep the previous value
+      }
+      const data = await res.json();
+      const runs = Array.isArray(data.check_runs) ? data.check_runs : [];
+      // A check can be re-run: keep the most recent run per name.
+      const checks = TrackingSyncCore.latestChecks(runs);
+      pr.checks = checks;
+      pr.ciStatus = TrackingSyncCore.computeCiStatus(checks);
+      pr.ciSha = pr.headSha;
+    }
+
+    // ---- Reviews (open PRs): last APPROVED / CHANGES_REQUESTED / DISMISSED decision of each reviewer ----
+    async function fetchReviews(pr) {
+      const res = await fetch(`https://api.github.com/repos/Zimberts/MediaVore/pulls/${pr.number}/reviews?per_page=100`, { headers: gitHubHeaders() });
+      countApiRequest();
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 429) throw new Error('RATE_LIMIT');
+        return;
+      }
+      const reviews = await res.json();
+      const { approvedBy, reviewDecision } = TrackingSyncCore.aggregateReviews(Array.isArray(reviews) ? reviews : []);
+      pr.approvedBy = approvedBy;
+      pr.reviewDecision = reviewDecision;
+    }
+
+    // Refresh CI + reviews in batches of 8 parallel requests.
+    async function refreshCiBatch(ciTodo) {
+      let ciRateLimited = false;
+      for (let i = 0; i < ciTodo.length && !ciRateLimited; i += 8) {
+        const slice = ciTodo.slice(i, i + 8);
+        const results = await Promise.allSettled([
+          ...slice.map(fetchCi),
+          ...slice.filter(pr => pr.state === 'OPEN').map(fetchReviews)
+        ]);
+        if (results.some(r => r.status === 'rejected')) ciRateLimited = true;
+      }
+      return ciRateLimited;
+    }
+
     async function autoSyncGitHub(silent = false) {
       const dot = document.getElementById('sync-dot');
       const label = document.getElementById('sync-label');
@@ -1501,127 +1682,83 @@
         if (icon) icon.style.animation = 'pulse 0.8s infinite';
       }
 
-      const token = localStorage.getItem('mediavore_github_token') || '';
-      const headers = { 'Accept': 'application/vnd.github.v3+json' };
-      if (token) headers['Authorization'] = 'token ' + token;
+      apiCallCount = 0;
 
       try {
         bar.style.width = '25%';
-        // Pagination complète : l'API renvoie les éléments les plus récents d'abord.
-        // Toute page non chargée laisse les anciennes issues/PR figées à l'état du snapshot.
-        async function fetchAllPages(baseUrl) {
-          const all = [];
-          for (let page = 1; page <= 50; page++) {
-            const res = await fetch(`${baseUrl}&per_page=100&page=${page}`, { headers });
-            if (!res.ok) {
-              if (res.status === 403 || res.status === 429) {
-                throw new Error('Limite API GitHub atteinte. Renseignez un token dans "🔑 Token" pour continuer.');
-              }
-              throw new Error(`Erreur API GitHub ${res.status} (page ${page}) : synchronisation incomplète.`);
+        // 1. Refresh ONLY the open items (issues + pulls).
+        const [openItems, openPulls] = await Promise.all([
+          fetchGitHubPages('https://api.github.com/repos/Zimberts/MediaVore/issues?state=open'),
+          fetchGitHubPages('https://api.github.com/repos/Zimberts/MediaVore/pulls?state=open'),
+        ]);
+        bar.style.width = '55%';
+
+        // 2. Pure merge (see sync-core.js) with the open lists.
+        TrackingSyncCore.mergeGitHubData(currentCases, openItems.items, openPulls.items);
+
+        // 3. Items open in the cache but missing from the open lists must be
+        //    re-checked one by one (otherwise they would stay "open" forever).
+        //    This covers whole cases (issues + standalone PRs) AND the linked
+        //    PRs inside issue cases: a PR that merges or closes while its issue
+        //    stays open leaves `pulls?state=open` without making the case stale.
+        const presentNumberSet = new Set();
+        openItems.items.forEach(i => presentNumberSet.add(i.number));
+        const presentPullNumberSet = new Set();
+        openPulls.items.forEach(p => presentPullNumberSet.add(p.number));
+        const staleCases = TrackingSyncCore.staleOpenCaseNumbers(currentCases, presentNumberSet);
+        const stalePrs = TrackingSyncCore.staleOpenPrNumbers(currentCases, presentPullNumberSet);
+        pendingStaleCount = 0;
+        const MAX_STALE_FETCH = 10;
+        const staleTotal = staleCases.length + stalePrs.length;
+        if (staleTotal > 0 && staleTotal <= MAX_STALE_FETCH) {
+          const seen = new Set();
+          // Whole stale cases: `/issues/<n>` (plus `/pulls/<n>` when it is a PR).
+          for (const num of staleCases) {
+            if (seen.has(num)) continue;
+            seen.add(num);
+            const isPrCase = currentCases.some(c =>
+              c.type === 'standalone_pr' &&
+              (c.prNumber === num || c.effectiveNumber === num));
+            const item = await gitHubFetch(`https://api.github.com/repos/Zimberts/MediaVore/issues/${num}`);
+            if (!item) continue; // 404: keep the cached value
+            let pull = null;
+            if (item.pull_request || isPrCase) {
+              pull = await gitHubFetch(`https://api.github.com/repos/Zimberts/MediaVore/pulls/${num}`);
             }
-            const batch = await res.json();
-            if (!Array.isArray(batch) || batch.length === 0) break;
-            all.push(...batch);
-            if (batch.length < 100) break;
+            TrackingSyncCore.mergeGitHubData(currentCases, [item], pull ? [pull] : []);
           }
-          return all;
+          // Stale linked PRs: `/pulls/<n>` only, merged by number.
+          for (const num of stalePrs) {
+            if (seen.has(num)) continue;
+            seen.add(num);
+            const pull = await gitHubFetch(`https://api.github.com/repos/Zimberts/MediaVore/pulls/${num}`);
+            if (!pull) continue; // 404: keep the cached value
+            TrackingSyncCore.mergeGitHubData(currentCases, [], [pull]);
+          }
+        } else if (staleTotal > MAX_STALE_FETCH) {
+          pendingStaleCount = staleTotal;
+          if (!silent) {
+            showToast(`${staleTotal} case(s) restent à vérifier : utilisez « Charger l'historique ».`, '⏳');
+          }
+          console.info(`[tracking] ${staleTotal} open cases/PRs missing from the open lists: flagged for the next history load.`);
         }
+        refreshHistoryButtonHint();
+        bar.style.width = '75%';
 
-        const fetchedItems = await fetchAllPages('https://api.github.com/repos/Zimberts/MediaVore/issues?state=all');
-        bar.style.width = '65%';
-
-        const fetchedPulls = await fetchAllPages('https://api.github.com/repos/Zimberts/MediaVore/pulls?state=all');
-        bar.style.width = '85%';
-
-        // Pure merge logic (issue updates/creation, deps, track classification, PR pairing)
-        // lives in sync-core.js so the snapshot generator can share it.
-        const { newIssuesCount, updatedCount } = TrackingSyncCore.mergeGitHubData(
-          currentCases,
-          fetchedItems,
-          fetchedPulls
-        );
-
-        // ---- Statut CI (check-runs GitHub Actions sur le commit de tête de chaque PR) ----
-        // Les PR ouvertes sont rafraîchies à chaque synchro ; les PR fermées/fusionnées
-        // une seule fois par SHA (résultat figé), au plus CI_BACKFILL_PER_SYNC par synchro.
-        const CI_BACKFILL_PER_SYNC = 40;
-        const CI_FAIL = ['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE'];
+        // 4. CI + reviews: only for the open PRs that need it (headSha changed
+        //    or CI not finished). Complete, unchanged PRs are not fetched again.
         const allPrObjs = [];
         currentCases.forEach(c => (c.prs || []).forEach(pr => { if (pr.headSha && !allPrObjs.includes(pr)) allPrObjs.push(pr); }));
-        const openPrs = allPrObjs.filter(pr => pr.state === 'OPEN');
-        const closedTodo = allPrObjs
-          .filter(pr => pr.state !== 'OPEN' && pr.ciSha !== pr.headSha)
-          .sort((a, b) => (b.number || 0) - (a.number || 0))
-          .slice(0, CI_BACKFILL_PER_SYNC);
-        const ciTodo = [...openPrs, ...closedTodo];
-
-        async function fetchCi(pr) {
-          const res = await fetch(`https://api.github.com/repos/Zimberts/MediaVore/commits/${pr.headSha}/check-runs?per_page=100`, { headers });
-          if (!res.ok) {
-            if (res.status === 403 || res.status === 429) throw new Error('RATE_LIMIT');
-            return; // 404 (commit supprimé, fork) : on garde la valeur précédente
-          }
-          const data = await res.json();
-          const runs = Array.isArray(data.check_runs) ? data.check_runs : [];
-          // Une même vérification peut être relancée : garder le run le plus récent par nom.
-          const latest = new Map();
-          runs.forEach(r => {
-            const prev = latest.get(r.name);
-            if (!prev || (r.started_at || '') > (prev.started_at || '')) latest.set(r.name, r);
-          });
-          const checks = [...latest.values()].map(r => ({
-            name: r.name,
-            status: (r.status || '').toUpperCase(),
-            conclusion: r.conclusion ? r.conclusion.toUpperCase() : null
-          }));
-          let ci = 'NONE';
-          if (checks.length > 0) {
-            if (checks.some(k => CI_FAIL.includes(k.conclusion))) ci = 'FAILURE';
-            else if (checks.some(k => k.status !== 'COMPLETED')) ci = 'IN_PROGRESS';
-            else ci = 'SUCCESS'; // success / neutral / skipped
-          }
-          pr.checks = checks;
-          pr.ciStatus = ci;
-          pr.ciSha = pr.headSha;
-        }
-
-        // ---- Revues (open PRs) : dernier avis APPROVED / CHANGES_REQUESTED / DISMISSED de chaque relecteur ----
-        async function fetchReviews(pr) {
-          const res = await fetch(`https://api.github.com/repos/Zimberts/MediaVore/pulls/${pr.number}/reviews?per_page=100`, { headers });
-          if (!res.ok) {
-            if (res.status === 403 || res.status === 429) throw new Error('RATE_LIMIT');
-            return;
-          }
-          const reviews = await res.json();
-          const last = new Map(); // login -> état (les COMMENTED ne changent pas l'avis)
-          (Array.isArray(reviews) ? reviews : []).forEach(r => {
-            if (!r.user || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) return;
-            last.set(r.user.login, r.state);
-          });
-          const approvedBy = [...last].filter(([, st]) => st === 'APPROVED').map(([u]) => u);
-          const changes = [...last].some(([, st]) => st === 'CHANGES_REQUESTED');
-          pr.approvedBy = approvedBy;
-          pr.reviewDecision = changes ? 'CHANGES_REQUESTED' : (approvedBy.length > 0 ? 'APPROVED' : 'REVIEW_REQUIRED');
-        }
-
+        const ciTodo = allPrObjs.filter(prNeedsCiRefresh);
         let ciRateLimited = false;
-        for (let i = 0; i < ciTodo.length && !ciRateLimited; i += 8) {
-          const slice = ciTodo.slice(i, i + 8);
-          const results = await Promise.allSettled([
-            ...slice.map(fetchCi),
-            ...slice.filter(pr => pr.state === 'OPEN').map(fetchReviews)
-          ]);
-          if (results.some(r => r.status === 'rejected')) ciRateLimited = true;
-          bar.style.width = `${85 + Math.round(10 * Math.min(1, (i + 8) / ciTodo.length))}%`;
+        if (ciTodo.length > 0) {
+          ciRateLimited = await refreshCiBatch(ciTodo);
+          bar.style.width = '88%';
         }
-
-        // Re-link dependents and sort
         relinkDependents();
         currentCases.sort((a, b) => (b.effectiveNumber || 0) - (a.effectiveNumber || 0));
 
-        try {
-          localStorage.setItem('mediavore_dashboard_cases_v2', JSON.stringify(currentCases));
-        } catch(e) {}
+        persistCache();
 
         bar.style.width = '100%';
         setTimeout(() => { bar.style.width = '0%'; }, 400);
@@ -1629,28 +1766,35 @@
         dot.classList.remove('syncing');
         const now = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
         label.innerText = `Sync: ${now}`;
+        label.title = `Dernière synchro ${now} — ${apiCallCount} requête(s) API`;
+        console.info(`[tracking] Sync done: ${apiCallCount} API request(s).`);
 
-        updateKPIs();
+        renderVersionSelect();
         renderTags();
         applyFilters();
 
-        if (newIssuesCount > 0) {
-          showToast(`⚡ ${newIssuesCount} nouvelle(s) issue(s) chargée(s) en direct !`, '🎉');
-        } else if (ciRateLimited) {
+        if (ciRateLimited) {
           showToast('Statut CI partiel : limite API GitHub atteinte (renseignez un token).', '⚠️');
         } else if (!silent) {
-          showToast(`Synchronisation terminée (${currentCases.length} issues vérifiées)`, '✓');
+          showToast(`Synchronisation terminée (${currentCases.length} issues vérifiées, ${apiCallCount} requêtes)`, '✓');
         }
 
       } catch (err) {
         console.warn('Sync failed:', err);
         dot.classList.remove('syncing');
         label.innerText = 'Sync hors-ligne';
+        label.title = '';
         bar.style.width = '0%';
         if (!silent) showToast(err.message || 'Échec de synchronisation', '⚠️');
       } finally {
         if (icon) icon.style.animation = 'none';
       }
+    }
+
+    function persistCache() {
+      try {
+        localStorage.setItem('mediavore_dashboard_cases_v2', JSON.stringify(currentCases));
+      } catch (e) {}
     }
 
     function triggerManualSync() {
@@ -1669,6 +1813,114 @@
         showToast('Auto-synchronisation désactivée');
       }
     }
+
+    // ============================================================
+    // ON-DEMAND HISTORY LOADING (closed issues/PRs)
+    // ============================================================
+    // `issues?state=closed` + `pulls?state=closed` once (then only the changes via
+    // `since=`), plus the CI backfill of closed PRs, 10 per click.
+    const HISTORY_MAX_PAGES = 5;
+    const HISTORY_CI_BACKFILL_PER_CLICK = 10;
+
+    function maybeLoadHistory() {
+      const versionFilter = document.getElementById('filter-version')?.value;
+      const issueState = document.getElementById('filter-issue-state')?.value;
+      if ((versionFilter === 'ALL' || issueState === 'CLOSED') && !historyRunning) {
+        loadHistory();
+      }
+    }
+
+    // Report pending stale-open items on the history button: fresh open lists
+    // are fetched first, so until the user loads the history, these counts are
+    // the only signal that some cases/PRs still need verification.
+    function refreshHistoryButtonHint() {
+      const historyBtn = document.getElementById('btn-history');
+      if (!historyBtn) return;
+      if (pendingStaleCount > 0) {
+        historyBtn.title = `${pendingStaleCount} case(s)/PR(s) ouverte(s) absente(s) des listes ouvertes — chargez l'historique pour les re-vérifier`;
+        historyBtn.innerHTML = `📚 Charger l'historique <span class="badge-stale">${pendingStaleCount}</span>`;
+      } else {
+        historyBtn.title = "Charger l'historique des issues/PR fermées et le statut CI rétroactif (10 PRs par clic)";
+        historyBtn.innerHTML = '📚 Charger l\'historique';
+      }
+    }
+
+    async function loadHistory() {
+      if (historyRunning) return;
+      historyRunning = true;
+      const historyBtn = document.getElementById('btn-history');
+      if (historyBtn) {
+        historyBtn.disabled = true;
+        historyBtn.innerText = 'Chargement…';
+      }
+      try {
+        apiCallCount = 0;
+        // Timestamp of the last complete load (null = first load). It is recorded
+        // BEFORE the requests start: an item closed or updated while they ran has
+        // an updated_at after this timestamp, so the next `since=` load still
+        // picks it up (no gap between two loads).
+        const fetchedAt = new Date().toISOString();
+        const closedSince = historySince;
+        const issuesUrl = 'https://api.github.com/repos/Zimberts/MediaVore/issues?state=closed'
+          + (closedSince ? '&since=' + encodeURIComponent(closedSince) : '');
+        const [closedItems, closedPulls] = await Promise.all([
+          fetchGitHubPages(issuesUrl, HISTORY_MAX_PAGES),
+          fetchGitHubPages('https://api.github.com/repos/Zimberts/MediaVore/pulls?state=closed', HISTORY_MAX_PAGES),
+        ]);
+
+        TrackingSyncCore.mergeGitHubData(currentCases, closedItems.items, closedPulls.items);
+        relinkDependents();
+        currentCases.sort((a, b) => (b.effectiveNumber || 0) - (a.effectiveNumber || 0));
+        persistCache();
+
+        // `since` is only reliable when everything was received (short last page),
+        // otherwise later loads would miss some older items.
+        if (!closedItems.truncated) {
+          historySince = fetchedAt;
+          try {
+            localStorage.setItem('mediavore_tracking_history_since', historySince);
+          } catch (e) {}
+        }
+        pendingStaleCount = 0;
+
+        // CI backfill: closed/merged PRs whose SHA was never checked, at most 10
+        // per click (the result is frozen once ciSha === headSha).
+        const allPrObjs = [];
+        currentCases.forEach(c => (c.prs || []).forEach(pr => { if (pr.headSha && !allPrObjs.includes(pr)) allPrObjs.push(pr); }));
+        const closedTodo = allPrObjs
+          .filter(pr => pr.state !== 'OPEN' && pr.ciSha !== pr.headSha)
+          .sort((a, b) => (b.number || 0) - (a.number || 0))
+          .slice(0, HISTORY_CI_BACKFILL_PER_CLICK);
+        if (closedTodo.length > 0) {
+          await refreshCiBatch(closedTodo);
+        }
+
+        renderVersionSelect();
+        renderTags();
+        applyFilters();
+
+        const nowLabel = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        showToast(`Historique chargé (${apiCallCount} requêtes)`, '📚');
+        console.info(`[tracking] History: ${apiCallCount} API request(s).`);
+        const label = document.getElementById('sync-label');
+        if (label) {
+          label.innerText = `Historique: ${nowLabel}`;
+          label.title = `Dernier chargement d'historique ${nowLabel} — ${apiCallCount} requête(s) API`;
+        }
+      } catch (err) {
+        console.warn('loadHistory failed:', err);
+        showToast(err.message || 'Échec du chargement de l\'historique', '⚠️');
+      } finally {
+        historyRunning = false;
+        pendingStaleCount = 0;
+        refreshHistoryButtonHint();
+        const historyBtn = document.getElementById('btn-history');
+        if (historyBtn) {
+          historyBtn.disabled = false;
+        }
+      }
+    }
+
 
     // ============================================================
     // TOKEN MODAL
@@ -1725,12 +1977,16 @@
     // INITIALIZATION
     // ============================================================
     window.addEventListener('DOMContentLoaded', () => {
-      const CACHE_VERSION = 'v20261123_v15_all';
+      // Schema of the local cases cache: change it ONLY when the shape of the
+      // stored data changes (new key or breaking shape change), never for a
+      // content change. A new value invalidates the existing cache
+      // (mediavore_dashboard_cases_v2).
+      const CACHE_SCHEMA_VERSION = 'schema-2';
       try {
         const cachedVer = localStorage.getItem('mediavore_dashboard_cache_ver');
-        if (cachedVer !== CACHE_VERSION) {
+        if (cachedVer !== CACHE_SCHEMA_VERSION) {
           localStorage.removeItem('mediavore_dashboard_cases_v2');
-          localStorage.setItem('mediavore_dashboard_cache_ver', CACHE_VERSION);
+          localStorage.setItem('mediavore_dashboard_cache_ver', CACHE_SCHEMA_VERSION);
         } else {
           const cached = localStorage.getItem('mediavore_dashboard_cases_v2');
           if (cached) {
@@ -1741,6 +1997,10 @@
           }
         }
       } catch(e) {}
+
+      // History: timestamp of the last complete load (used as `since=` on the
+      // closed issues endpoint).
+      historySince = localStorage.getItem('mediavore_tracking_history_since') || null;
 
       // Initialize Theme
       const savedTheme = localStorage.getItem('mediavore_theme_pref') || 'system';
@@ -1755,8 +2015,13 @@
         });
       }
 
+      // Home view: graph of the current version, open issues with an open or
+      // unmerged PR. The chosen view is persisted.
       relinkDependents();
-      updateKPIs(currentCases);
+      renderVersionSelect();
+      document.getElementById('filter-issue-state').value = 'OPEN';
+      document.getElementById('filter-pr-presence').value = 'NOT_MERGED';
+      switchView(currentView);
       renderTags();
       applyFilters();
 

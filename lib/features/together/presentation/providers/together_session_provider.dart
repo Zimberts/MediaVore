@@ -4,15 +4,33 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// What a Together session is about.
+enum TogetherSessionType {
+  /// Movies and series, any type.
+  any,
+
+  /// Movies only.
+  movie,
+
+  /// Series only.
+  tv,
+
+  /// Books: each participant's list is their « À lire » books, shared by
+  /// Open Library work id.
+  book,
+}
+
 /// Someone taking part in a "Together" session, with the list they shared.
 @immutable
 class TogetherParticipant {
   const TogetherParticipant({
     required this.name,
     this.entries = const [],
+    this.bookWorkIds = const [],
     this.totalParts = 1,
     this.scannedParts = const {1},
     this.partEntries = const {},
+    this.bookPartEntries = const {},
     String? sharedName,
   }) : sharedName = sharedName ?? name;
 
@@ -26,6 +44,9 @@ class TogetherParticipant {
   /// Shared titles.
   final List<SharedMediaEntry> entries;
 
+  /// Open Library work ids (e.g. `OL893415W`) shared by a book session.
+  final List<String> bookWorkIds;
+
   /// Multi-part QR code progress.
   final int totalParts;
   final Set<int> scannedParts;
@@ -33,6 +54,10 @@ class TogetherParticipant {
   /// Titles of each scanned QR part, by part number; tells a rescan of a
   /// part from another friend's code.
   final Map<int, Set<SharedMediaEntry>> partEntries;
+
+  /// Book work ids of each scanned QR part, by part number. Empty for the
+  /// movie/series sessions that never carry books.
+  final Map<int, Set<String>> bookPartEntries;
 
   bool get isComplete => scannedParts.length >= totalParts;
 
@@ -59,7 +84,7 @@ class TogetherSessionProvider extends ChangeNotifier {
   final List<TogetherParticipant> _participants = [];
   final Map<String, Set<String>> _votes = {};
   bool _isVoting = false;
-  MediaType? _selectedType;
+  TogetherSessionType _sessionType = TogetherSessionType.any;
   String _selectedListName = 'watchlist';
   bool _hideSeen = false;
 
@@ -76,15 +101,26 @@ class TogetherSessionProvider extends ChangeNotifier {
 
   bool get hasSession => _participants.isNotEmpty;
 
-  MediaType? get selectedType => _selectedType;
+  TogetherSessionType get sessionType => _sessionType;
+
+  /// Whether the session is about books (« Un livre »).
+  bool get isBookSession => _sessionType == TogetherSessionType.book;
+
+  /// Media type the session focuses on; `null` when the type is « Any » or a
+  /// book session (books have no media type).
+  MediaType? get selectedType => switch (_sessionType) {
+    TogetherSessionType.any || TogetherSessionType.book => null,
+    TogetherSessionType.movie => MediaType.movie,
+    TogetherSessionType.tv => MediaType.tv,
+  };
 
   String get selectedListName => _selectedListName;
 
   bool get hideSeen => _hideSeen;
 
-  void setSelectedType(MediaType? type) {
-    if (_selectedType == type) return;
-    _selectedType = type;
+  void setSessionType(TogetherSessionType type) {
+    if (_sessionType == type) return;
+    _sessionType = type;
     notifyListeners();
   }
 
@@ -119,13 +155,16 @@ class TogetherSessionProvider extends ChangeNotifier {
     required int part,
     required int totalParts,
     required List<SharedMediaEntry> entries,
+    List<String> bookWorkIds = const [],
     Set<String> reservedNames = const {},
   }) {
     final chunk = entries.toSet();
+    final bookChunk = bookWorkIds.toSet();
     for (final p in _participants) {
       if (p.sharedName == name &&
           p.totalParts == totalParts &&
-          setEquals(p.partEntries[part], chunk)) {
+          setEquals(p.partEntries[part], chunk) &&
+          setEquals(p.bookPartEntries[part], bookChunk)) {
         return p.name;
       }
     }
@@ -142,9 +181,11 @@ class TogetherSessionProvider extends ChangeNotifier {
         name: existing.name,
         sharedName: name,
         entries: {...existing.entries, ...entries}.toList(),
+        bookWorkIds: {...existing.bookWorkIds, ...bookWorkIds}.toList(),
         totalParts: totalParts,
         scannedParts: {...existing.scannedParts, part},
         partEntries: {...existing.partEntries, part: chunk},
+        bookPartEntries: {...existing.bookPartEntries, part: bookChunk},
       );
       notifyListeners();
       return existing.name;
@@ -155,9 +196,11 @@ class TogetherSessionProvider extends ChangeNotifier {
         name: unique,
         sharedName: name,
         entries: entries,
+        bookWorkIds: bookWorkIds,
         totalParts: totalParts,
         scannedParts: {part},
         partEntries: {part: chunk},
+        bookPartEntries: {part: bookChunk},
       ),
     );
     notifyListeners();
@@ -208,7 +251,7 @@ class TogetherSessionProvider extends ChangeNotifier {
     _participants.clear();
     _votes.clear();
     _isVoting = false;
-    _selectedType = null;
+    _sessionType = TogetherSessionType.any;
     _selectedListName = 'watchlist';
     _hideSeen = false;
     notifyListeners();

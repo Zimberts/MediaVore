@@ -9,6 +9,8 @@ import 'package:mediavore/core/navigation/app_tab_bar.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/achievements/domain/entities/achievement.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/pages/main_page.dart';
@@ -26,6 +28,8 @@ void main() {
   late MockMediaRepository mockRepository;
   late MockSharedPreferences mockSharedPreferences;
   late MockAchievementProvider mockAchievementProvider;
+  late MockBookLibraryRepository bookRepo;
+  late BookLibraryProvider bookProvider;
   late SearchProvider searchProvider;
   late SettingsProvider settingsProvider;
 
@@ -114,6 +118,15 @@ void main() {
       FakeTmdbCredentialStore('fake_api_key'),
     );
 
+    bookRepo = MockBookLibraryRepository();
+    when(
+      () => bookRepo.watchBooks(),
+    ).thenAnswer((_) => Stream.value(const <LibraryBook>[]));
+    when(
+      () => bookRepo.watchBook(any(), any()),
+    ).thenAnswer((_) => const Stream.empty());
+    bookProvider = BookLibraryProvider(bookRepo);
+
     if (locator.isRegistered<MediaRepository>()) {
       locator.unregister<MediaRepository>();
     }
@@ -136,6 +149,7 @@ void main() {
         ChangeNotifierProvider<AchievementProvider>.value(
           value: mockAchievementProvider,
         ),
+        ChangeNotifierProvider<BookLibraryProvider>.value(value: bookProvider),
         ChangeNotifierProvider(create: (_) => SwipeSessionProvider()),
         ChangeNotifierProvider(create: (_) => TogetherSessionProvider()),
       ],

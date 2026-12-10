@@ -76,5 +76,53 @@ void main() {
         ),
       ).called(1);
     });
+
+    test('should delegate fetchSubjectBooks to remote data source', () async {
+      when(
+        () => mockRemoteDataSource.fetchSubjectBooks(
+          'Science fiction',
+          limit: 25,
+        ),
+      ).thenAnswer((_) async => [tBook]);
+
+      final result = await repository.fetchSubjectBooks(
+        'Science fiction',
+        limit: 25,
+      );
+
+      expect(result, [tBook]);
+      verify(
+        () => mockRemoteDataSource.fetchSubjectBooks(
+          'Science fiction',
+          limit: 25,
+        ),
+      ).called(1);
+    });
+
+    test('should delegate fetchAuthorWorks to remote data source', () async {
+      when(
+        () => mockRemoteDataSource.fetchAuthorWorks('OL79034A', limit: 30),
+      ).thenAnswer((_) async => [tBook]);
+
+      final result = await repository.fetchAuthorWorks('OL79034A', limit: 30);
+
+      expect(result, [tBook]);
+      verify(
+        () => mockRemoteDataSource.fetchAuthorWorks('OL79034A', limit: 30),
+      ).called(1);
+    });
+
+    test('should delegate fetchTrendingBooks to remote data source', () async {
+      when(
+        () => mockRemoteDataSource.fetchTrendingBooks(limit: 10),
+      ).thenAnswer((_) async => [tBook]);
+
+      final result = await repository.fetchTrendingBooks(limit: 10);
+
+      expect(result, [tBook]);
+      verify(
+        () => mockRemoteDataSource.fetchTrendingBooks(limit: 10),
+      ).called(1);
+    });
   });
 }

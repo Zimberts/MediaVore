@@ -2,12 +2,159 @@
 // snapshot generator (site/scripts/fetch-snapshot.mjs).
 //
 // This is a classic browser script with NO DOM access. It only defines
-//   globalThis.TrackingSyncCore = { mergeGitHubData }
+//   globalThis.TrackingSyncCore = { compareSemver, versionLabels, currentVersion,
+//                                    staleOpenCaseNumbers, staleOpenPrNumbers,
+//                                    latestChecks, computeCiStatus,
+//                                    aggregateReviews, mergeGitHubData }
 // so it can be loaded both as a plain <script> in index.html and, because the
 // package is "type": "module", through `await import(...)` from Node.
 
 (function () {
   'use strict';
+
+  // Compare two version strings (`"1.4.5"`, `"v1.5.0"`, ...) numerically,
+  // component by component. Returns a negative/zero/positive value like a
+  // standard comparator. Missing components count as 0 (`"v1.5" == "1.5.0"`).
+  function compareSemver(a, b) {
+    const pa = String(a == null ? '' : a).replace(/^v/i, '').split('.').map(s => parseInt(s, 10) || 0);
+    const pb = String(b == null ? '' : b).replace(/^v/i, '').split('.').map(s => parseInt(s, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const na = pa[i] || 0;
+      const nb = pb[i] || 0;
+      if (na !== nb) return na - nb;
+    }
+    return 0;
+  }
+
+  // Sorted (descending, newest first) list of the distinct version labels
+  // (`^v\d+\.\d+\.\d+$`) present on the given cases. Empty array when none.
+  function versionLabels(cases) {
+    const seen = {};
+    (cases || []).forEach(c => {
+      (c.labels || []).forEach(lbl => {
+        if (/^v\d+\.\d+\.\d+$/.test(lbl)) seen[lbl] = true;
+      });
+    });
+    return Object.keys(seen).sort((a, b) => compareSemver(b, a));
+  }
+
+  // The version currently "in progress": the lowest version label strictly
+  // greater than `releasedVersion` that has at least one OPEN case, else the
+  // highest version label, else `null` when there is no version label at all.
+  // `releasedVersion` is the last released version without a "v" prefix
+  // (e.g. `"1.4.5"` from .release-please-manifest.json); pass `null` when it
+  // is unknown, which simply skips the "strictly greater than released" test.
+  function currentVersion(cases, releasedVersion) {
+    const labels = versionLabels(cases);
+    if (labels.length === 0) return null;
+    const hasOpenCase = lbl => (cases || []).some(c => (c.labels || []).includes(lbl) && c.state === 'OPEN');
+    if (releasedVersion) {
+      const candidates = labels.filter(l => compareSemver(l, releasedVersion) > 0 && hasOpenCase(l));
+      if (candidates.length > 0) return candidates[candidates.length - 1]; // lowest of the candidates
+    }
+    return labels[0]; // highest version label
+  }
+
+  // Tag chips to highlight. Version labels are driven by the #filter-version
+  // select (which opens on the current version), other labels by `activeTag`;
+  // both filters combine. « Tous les tags » (`ALL`) is active only when neither
+  // a version nor another tag is selected.
+  function activeTagChips(activeTag, versionFilter) {
+    const chips = new Set();
+    if (versionFilter && versionFilter !== 'ALL') chips.add(versionFilter);
+    if (activeTag && activeTag !== 'ALL') chips.add(activeTag);
+    if (chips.size === 0) chips.add('ALL');
+    return chips;
+  }
+
+  // Numbers of the cached cases whose state is still OPEN but that are absent
+  // from the freshly fetched open lists (`issues?state=open` + `pulls?state=open`,
+  // combined). Such cases must not stay "open" forever: the caller refreshes
+  // them individually (`/issues/<n>`, plus `/pulls/<n>` for PRs) or defers them
+  // to the next history load when there are too many.
+  function staleOpenCaseNumbers(cases, presentOpenNumbers) {
+    const present = new Set();
+    (presentOpenNumbers || []).forEach(n => present.add(String(n)));
+    const numbers = [];
+    (cases || []).forEach(c => {
+      const num = c.effectiveNumber != null ? c.effectiveNumber : (c.issueNumber != null ? c.issueNumber : c.prNumber);
+      if (num == null) return;
+      if (c.state === 'OPEN' && !present.has(String(num))) numbers.push(num);
+    });
+    return numbers;
+  }
+
+  // Numbers of the linked PRs (an issue case's `prs[]`) whose state is still
+  // OPEN but that are absent from the freshly fetched open pulls list
+  // (`pulls?state=open`). A PR that merges or closes while its issue stays open
+  // leaves the open list without making the case itself stale, so only this
+  // helper catches its outdated `OPEN` state. The caller refreshes them
+  // individually (`/pulls/<n>`) or defers them to the next history load when
+  // there are too many. Standalone PR cases are excluded: their state is
+  // tracked at the case level by `staleOpenCaseNumbers` (avoiding duplicate
+  // `/pulls/<n>` fetches for the same PR).
+  function staleOpenPrNumbers(cases, presentOpenPullNumbers) {
+    const present = new Set();
+    (presentOpenPullNumbers || []).forEach(n => present.add(String(n)));
+    const numbers = [];
+    (cases || []).forEach(c => {
+      if (c.type === 'standalone_pr') return;
+      (c.prs || []).forEach(pr => {
+        if (pr.number == null) return;
+        if (pr.state === 'OPEN' && !present.has(String(pr.number))) numbers.push(pr.number);
+      });
+    });
+    return numbers;
+  }
+
+  // Check-run conclusions that count as a failed CI. A run that is still
+  // running (status !== COMPLETED) with no conclusion is handled separately.
+  const CI_FAIL = ['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'STALE'];
+
+  // Deduplicate raw GitHub check-run objects by name, keeping the most recently
+  // started run of each name (a same check can be re-launched on a new commit),
+  // and normalize them to the dashboard's `{ name, status, conclusion }` shape.
+  // `checkRuns` is the array from `GET /commits/<sha>/check-runs`.
+  function latestChecks(checkRuns) {
+    const latest = new Map();
+    (checkRuns || []).forEach(r => {
+      const prev = latest.get(r.name);
+      if (!prev || (r.started_at || '') > (prev.started_at || '')) latest.set(r.name, r);
+    });
+    return [...latest.values()].map(r => ({
+      name: r.name,
+      status: (r.status || '').toUpperCase(),
+      conclusion: r.conclusion ? r.conclusion.toUpperCase() : null,
+    }));
+  }
+
+  // Overall CI status of a PR from its normalized checks: NONE when there is no
+  // check, FAILURE when any check failed, IN_PROGRESS while something is still
+  // running, else SUCCESS (success / neutral / skipped).
+  function computeCiStatus(checks) {
+    if (!checks || checks.length === 0) return 'NONE';
+    if (checks.some(k => CI_FAIL.includes(k.conclusion))) return 'FAILURE';
+    if (checks.some(k => k.status !== 'COMPLETED')) return 'IN_PROGRESS';
+    return 'SUCCESS';
+  }
+
+  // Last meaningful review state (APPROVED / CHANGES_REQUESTED / DISMISSED) per
+  // reviewer; COMMENTED reviews never change the decision. Returns the list of
+  // approvers and the derived review decision of the PR.
+  function aggregateReviews(reviews) {
+    const last = new Map(); // login -> last meaningful state
+    (reviews || []).forEach(r => {
+      if (!r.user || !['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) return;
+      last.set(r.user.login, r.state);
+    });
+    const approvedBy = [...last].filter(([, st]) => st === 'APPROVED').map(([u]) => u);
+    const changes = [...last].some(([, st]) => st === 'CHANGES_REQUESTED');
+    return {
+      approvedBy,
+      reviewDecision: changes ? 'CHANGES_REQUESTED' : (approvedBy.length > 0 ? 'APPROVED' : 'REVIEW_REQUIRED'),
+    };
+  }
 
   // Turn the raw `issues` and `pulls` arrays returned by the GitHub API into
   // dashboard "cases", mutating `cases` in place exactly like the original
@@ -59,10 +206,8 @@
           }
         });
 
-        // Milestone check
-        if (item.milestone && (item.milestone.title.includes('v1.5') || item.milestone.title.includes('1.5'))) {
-          if (!labels.includes('v1.5.0')) labels.push('v1.5.0');
-        }
+        // Milestone check removed: version labels come from GitHub labels only,
+        // never inferred from a hardcoded milestone string.
 
         // Track classification
         let track = 'Fonctionnalité';
@@ -224,5 +369,16 @@
     return { newIssuesCount, updatedCount };
   }
 
-  globalThis.TrackingSyncCore = { mergeGitHubData };
+  globalThis.TrackingSyncCore = {
+    compareSemver,
+    versionLabels,
+    currentVersion,
+    activeTagChips,
+    staleOpenCaseNumbers,
+    staleOpenPrNumbers,
+    latestChecks,
+    computeCiStatus,
+    aggregateReviews,
+    mergeGitHubData
+  };
 })();

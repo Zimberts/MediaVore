@@ -64,6 +64,10 @@
         <span id="refresh-icon">🔄</span> Actualiser
       </button>
 
+      <button class="btn" id="btn-history" onclick="loadHistory()" title="Charger l'historique des issues/PR fermées et le statut CI rétroactif (10 PRs par clic)">
+        📚 Charger l'historique
+      </button>
+
       <div class="view-toggle-group">
         <button class="view-btn active" id="btn-view-cards" onclick="switchView('cards')">
           🎴 Cartes
@@ -98,6 +102,11 @@
           <input type="text" id="search-input" class="search-input" placeholder="Rechercher par #, titre, branche, tag..." oninput="handleSearch()">
         </div>
 
+        <!-- Version Filter -->
+        <select class="filter-select" id="filter-version" onchange="onVersionFilterChange()" title="Filtrer sur une version de développement (en cours)">
+          <option value="ALL">Toutes les versions</option>
+        </select>
+
         <!-- Issue State Filter -->
         <select class="filter-select" id="filter-issue-state" onchange="onIssueStateFilterChange()">
           <option value="ALL">Issue : Tous statuts</option>
@@ -114,6 +123,7 @@
           <option value="EPIC">📦 Epics (suivi)</option>
           <option value="MERGED">🟣 PR Fusionnée</option>
           <option value="OPEN_PR">🟢 PR Ouverte</option>
+          <option value="NOT_MERGED">🚧 PR ouverte ou non fusionnée</option>
           <option value="APPROVED">👍 PR approuvée (ouverte)</option>
           <option value="CHANGES_REQUESTED">🔁 Changements demandés</option>
           <option value="REVIEW_PENDING">👀 PR ouverte sans approbation</option>
@@ -157,9 +167,8 @@
       <!-- Top Preset bar -->
       <div class="graph-top-bar">
         <div class="graph-preset-group">
-          <button class="btn btn-sm active" id="btn-preset-refactor" onclick="setGraphPreset('refactor')">🎯 Plan v1.4.0 (24 chantiers)</button>
+          <button class="btn btn-sm active" id="btn-preset-version" onclick="setGraphPreset('version')">🚀 Version sélectionnée</button>
           <button class="btn btn-sm" id="btn-preset-design" onclick="setGraphPreset('design')">📱 Refonte Design V1 (#293-#337)</button>
-          <button class="btn btn-sm" id="btn-preset-v15" onclick="setGraphPreset('v1.5.0')">🚀 Roadmap v1.5.0</button>
           <button class="btn btn-sm" id="btn-preset-all" onclick="setGraphPreset('all')">🌐 Tous les chantiers reliés</button>
           <button class="btn btn-sm" id="btn-preset-tag" onclick="setGraphPreset('tag')">🏷️ Tag actif</button>
         </div>

@@ -7,6 +7,11 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
+import 'package:mediavore/features/books/presentation/pages/book_detail_page.dart';
+import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
@@ -23,9 +28,12 @@ void main() {
   late MockMediaRepository repo;
   late SearchProvider searchProvider;
   late TogetherSessionProvider sessionProvider;
+  late MockBookLibraryRepository bookRepo;
+  late BookLibraryProvider bookProvider;
 
   setUpAll(() {
     registerFallbackValue(MediaType.movie);
+    registerFallbackValue(BookStatus.reading);
   });
 
   setUp(() async {
@@ -69,6 +77,15 @@ void main() {
     }
     locator.registerLazySingleton<MediaRepository>(() => repo);
 
+    bookRepo = MockBookLibraryRepository();
+    when(
+      () => bookRepo.watchBooks(),
+    ).thenAnswer((_) => Stream.value(const <LibraryBook>[]));
+    when(
+      () => bookRepo.watchBook(any(), any()),
+    ).thenAnswer((_) => const Stream.empty());
+    bookProvider = BookLibraryProvider(bookRepo);
+
     searchProvider = SearchProvider(repo);
     sessionProvider = TogetherSessionProvider();
   });
@@ -82,6 +99,7 @@ void main() {
       providers: [
         ChangeNotifierProvider.value(value: searchProvider),
         ChangeNotifierProvider.value(value: sessionProvider),
+        ChangeNotifierProvider.value(value: bookProvider),
       ],
       child: MaterialApp(
         theme: AppPalette.ink.toThemeData(),
@@ -93,12 +111,11 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: const [Locale('fr'), Locale('en')],
-        home: AppMessageHost(
-          child: TogetherVotePage(
-            candidates: candidates,
-            participants: participants,
-            engine: engine,
-          ),
+        builder: (context, child) => AppMessageHost(child: child!),
+        home: TogetherVotePage(
+          candidates: candidates,
+          participants: participants,
+          engine: engine,
         ),
       ),
     );
@@ -111,6 +128,21 @@ void main() {
       overview: 'Overview of $title',
       releaseDate: '2023-05-15',
       voteAverage: rating,
+    );
+  }
+
+  LibraryBook makeBook(int id, String workId, String title) {
+    return LibraryBook(
+      id: id,
+      source: BookSources.openLibrary,
+      sourceId: workId,
+      title: title,
+      authors: const ['Albert Camus'],
+      firstPublishYear: 1942,
+      status: BookStatus.toRead,
+      currentPage: 0,
+      addedAt: DateTime(2026),
+      updatedAt: DateTime(2026),
     );
   }
 
@@ -327,6 +359,130 @@ void main() {
           engine.addListener(dummyListener);
           engine.removeListener(dummyListener);
         }, returnsNormally);
+      },
+    );
+
+    testWidgets(
+      '« Un livre » vote card shows the book prompt and votes advance',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        sessionProvider.setSessionType(TogetherSessionType.book);
+        final book = makeBook(1, 'OL893415W', "L'Étranger");
+        final candidates = [TogetherVoteCandidate.book(book: book)];
+        final participants = ['Moi', 'Léa'];
+
+        await tester.pumpWidget(
+          buildSubject(candidates: candidates, participants: participants),
+        );
+        await tester.pumpAndSettle();
+
+        // Host transition screen
+        await tester.tap(find.byKey(const Key('together_start_turn_button')));
+        await tester.pumpAndSettle();
+
+        // Book card: cover, title, authors, year, « Envie de le lire ? »
+        expect(find.text("L'Étranger"), findsWidgets);
+        expect(find.text('Albert Camus'), findsOneWidget);
+        expect(find.text('1942'), findsOneWidget);
+        expect(find.text('Envie de le lire ?'), findsOneWidget);
+        expect(find.byKey(const Key('together_vote_yes')), findsOneWidget);
+        expect(find.byKey(const Key('together_vote_no')), findsOneWidget);
+        // No media rating on a book card
+        expect(find.text('★ 8.0'), findsNothing);
+
+        // Vote: the single candidate is done, next voter transition shows
+        await tester.tap(find.byKey(const Key('together_vote_yes')));
+        await tester.pumpAndSettle();
+        expect(find.text('Passez le téléphone à Léa'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      '« Un livre » winner body text and « Annuler » in the message bar',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        sessionProvider.setSessionType(TogetherSessionType.book);
+        final book = makeBook(1, 'OL893415W', "L'Étranger");
+        final candidates = [TogetherVoteCandidate.book(book: book)];
+        final participants = ['Moi'];
+
+        final engine = TogetherVoteEngine(
+          candidates: candidates,
+          participants: participants,
+        );
+        engine.startTurn();
+        engine.castVote(true);
+        expect(engine.isFinished, isTrue);
+
+        when(
+          () => bookRepo.setStatus(
+            any(),
+            any(),
+            finishedAt: any(named: 'finishedAt'),
+          ),
+        ).thenAnswer((_) async => book);
+        when(
+          () => bookRepo.restoreProgress(
+            any(),
+            status: any(named: 'status'),
+            currentPage: any(named: 'currentPage'),
+            updatedAt: any(named: 'updatedAt'),
+          ),
+        ).thenAnswer((_) async => book);
+
+        await tester.pumpWidget(
+          buildSubject(
+            candidates: candidates,
+            participants: participants,
+            engine: engine,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Winner: book cover + title, unanimous pill and « On le commence »
+        expect(find.text('Le choix du soir'), findsWidgets);
+        expect(find.text("L'Étranger"), findsWidgets);
+        expect(find.text('Unanimité !'), findsOneWidget);
+        expect(
+          find.byKey(const Key('together_start_book_button')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const Key('together_start_book_button')));
+        await tester.pumpAndSettle();
+
+        // Book moved to « En cours »
+        verify(
+          () => bookRepo.setStatus(
+            1,
+            BookStatus.reading,
+            finishedAt: any(named: 'finishedAt'),
+          ),
+        ).called(1);
+
+        // Bottom message offers « Annuler »
+        expect(find.text('Passé en « En cours »'), findsOneWidget);
+        expect(find.text('Annuler'), findsOneWidget);
+
+        // Navigated to the book detail page and the session was reset
+        expect(find.byType(BookDetailPage), findsOneWidget);
+        expect(sessionProvider.hasSession, isFalse);
+
+        // « Annuler » restores the previous status (« À lire »)
+        await tester.tap(find.text('Annuler'));
+        await tester.pumpAndSettle();
+        verify(
+          () => bookRepo.restoreProgress(
+            1,
+            status: BookStatus.toRead,
+            currentPage: 0,
+            updatedAt: DateTime(2026),
+          ),
+        ).called(1);
       },
     );
   });

@@ -2888,6 +2888,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get togetherChoiceBook => 'A Book';
+
+  @override
+  String get togetherVotePromptBook => 'Want to read it?';
+
+  @override
+  String get togetherStartBook => 'Let\'s start it';
+
+  @override
   String swiperDiscardedCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

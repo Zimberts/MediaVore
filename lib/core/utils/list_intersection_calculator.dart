@@ -119,6 +119,64 @@ class ListIntersectionCalculator {
       participantInitials: initialsMap,
     );
   }
+
+  /// Computes the intersection of N book lists for a Together session,
+  /// keyed by Open Library work id (e.g. `OL893415W`).
+  ///
+  /// A work id identifies a work, not an edition: different editions of the
+  /// same book on two phones map to the same key, so they count as common.
+  /// Books without a work id are filtered out before this call — it only
+  /// receives ids.
+  ///
+  /// - [commonWorkIds]: work ids present in ALL N lists.
+  /// - [almostWorkIds]: work ids present in N-1 lists (N >= 3 only).
+  /// - [participantInitials]: initial(s) per work id, keyed by the work id.
+  static BookMultiIntersectionResult multiIntersectBooks({
+    required List<({String name, String initials, List<String> bookWorkIds})>
+    lists,
+  }) {
+    if (lists.isEmpty) {
+      return const BookMultiIntersectionResult(
+        commonWorkIds: [],
+        almostWorkIds: [],
+        participantInitials: {},
+      );
+    }
+
+    final totalParticipants = lists.length;
+    final Map<String, Set<String>> workIdToInitials = {};
+
+    for (final participant in lists) {
+      final seenForParticipant = <String>{};
+      for (final workId in participant.bookWorkIds) {
+        if (seenForParticipant.add(workId)) {
+          workIdToInitials
+              .putIfAbsent(workId, () => <String>{})
+              .add(participant.initials);
+        }
+      }
+    }
+
+    final common = <String>[];
+    final almost = <String>[];
+    final initialsMap = <String, List<String>>{};
+
+    for (final entry in workIdToInitials.entries) {
+      initialsMap[entry.key] = entry.value.toList();
+      final count = entry.value.length;
+      if (count == totalParticipants) {
+        common.add(entry.key);
+      } else if (totalParticipants >= 3 && count == totalParticipants - 1) {
+        almost.add(entry.key);
+      }
+    }
+
+    return BookMultiIntersectionResult(
+      commonWorkIds: common,
+      almostWorkIds: almost,
+      participantInitials: initialsMap,
+    );
+  }
 }
 
 /// Result of multi-participant intersection.
@@ -140,4 +198,26 @@ class MultiIntersectionResult {
 
   bool get isEmpty => commonEntries.isEmpty;
   int get totalCommon => commonEntries.length;
+}
+
+/// Result of multi-participant book intersection, keyed by Open Library
+/// work id.
+class BookMultiIntersectionResult {
+  /// Work ids present in ALL lists (N out of N).
+  final List<String> commonWorkIds;
+
+  /// Work ids present in N-1 lists (N >= 3 only). Empty if N < 3.
+  final List<String> almostWorkIds;
+
+  /// Initials of participants who have each work, keyed by the work id.
+  final Map<String, List<String>> participantInitials;
+
+  const BookMultiIntersectionResult({
+    required this.commonWorkIds,
+    required this.almostWorkIds,
+    required this.participantInitials,
+  });
+
+  bool get isEmpty => commonWorkIds.isEmpty;
+  int get totalCommon => commonWorkIds.length;
 }

@@ -37,6 +37,14 @@ class BookRepositoryImpl implements BookRepository {
       remoteDataSource.fetchAuthor(authorKey);
 
   @override
+  Future<List<Book>> fetchSubjectBooks(String subject, {int limit = 20}) =>
+      remoteDataSource.fetchSubjectBooks(subject, limit: limit);
+
+  @override
   Future<List<Book>> fetchAuthorWorks(String authorKey, {int limit = 50}) =>
       remoteDataSource.fetchAuthorWorks(authorKey, limit: limit);
+
+  @override
+  Future<List<Book>> fetchTrendingBooks({int limit = 20}) =>
+      remoteDataSource.fetchTrendingBooks(limit: limit);
 }

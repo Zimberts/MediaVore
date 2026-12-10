@@ -338,60 +338,6 @@ class BookRemoteDataSource {
     });
   }
 
-  /// Fetches the works of an author (up to [limit]) as books whose
-  /// `openLibraryKey` is the work key.
-  ///
-  /// Throws an [AppException] on network, server, or parsing failures.
-  Future<List<Book>> fetchAuthorWorks(
-    String authorKey, {
-    int limit = 50,
-  }) async {
-    final normalizedKey = _normalizeAuthorKey(authorKey);
-    if (normalizedKey == null) return const [];
-
-    return guardDioRequest('fetching author works', () async {
-      final response = await dio.get<dynamic>(
-        '$_baseUrl$normalizedKey/works.json',
-        queryParameters: {'limit': limit},
-      );
-      final data = jsonObject(response.data);
-      if (data == null) {
-        throw const ParsingException(
-          'Expected JSON object from Open Library author works API',
-        );
-      }
-
-      return [
-        for (final entry in jsonObjectList(data['entries']))
-          if (entry['key'] is String && entry['title'] is String)
-            Book(
-              openLibraryKey: entry['key'] as String,
-              title: entry['title'] as String,
-              coverUrl: _coverUrlOf(entry['covers']),
-              publishYear:
-                  parseYear(entry['first_publish_date'] as String?) ??
-                  (entry['first_publish_year'] as num?)?.toInt(),
-            ),
-      ];
-    });
-  }
-
-  static String? _coverUrlOf(Object? covers) {
-    if (covers is! List) return null;
-    for (final id in covers) {
-      if (id is int && id > 0) return coverUrlFromId(id);
-    }
-    return null;
-  }
-
-  static String? _normalizeAuthorKey(String raw) {
-    final trimmed = raw.trim();
-    if (trimmed.isEmpty) return null;
-    final match = RegExp(r'/authors/([^/]+)').firstMatch(trimmed);
-    if (match != null) return '/authors/${match.group(1)}';
-    return trimmed.startsWith('/') ? trimmed : '/authors/$trimmed';
-  }
-
   /// Applies to [work] the title, cover and ISBN of the first edition of
   /// [doc] written in [marc]; the work key stays the book's identity.
   static Book _withEdition(Book work, Map<String, dynamic> doc, String marc) {
@@ -411,6 +357,164 @@ class BookRemoteDataSource {
       );
     }
     return work;
+  }
+
+  /// Fetches the works of an Open Library subject
+  /// (`GET /subjects/<subject>.json`).
+  Future<List<Book>> fetchSubjectBooks(String subject, {int limit = 20}) async {
+    final slug = _subjectSlug(subject);
+    if (slug.isEmpty) return const [];
+
+    return guardDioRequest('fetching subject books', () async {
+      final response = await dio.get<dynamic>(
+        '$_baseUrl/subjects/$slug.json',
+        queryParameters: {'limit': limit},
+      );
+      final data = jsonObject(response.data);
+      if (data == null) {
+        throw const ParsingException(
+          'Expected JSON object from Open Library subject API',
+        );
+      }
+      return _booksFromWorkDocs(jsonObjectList(data['works']));
+    });
+  }
+
+  /// Fetches the works of an Open Library author
+  /// (`GET /authors/<key>/works.json`).
+  Future<List<Book>> fetchAuthorWorks(
+    String authorKey, {
+    int limit = 50,
+  }) async {
+    final normalized = _normalizeAuthorKey(authorKey);
+    if (normalized == null) return const [];
+
+    return guardDioRequest('fetching author works', () async {
+      final response = await dio.get<dynamic>(
+        '$_baseUrl$normalized/works.json',
+        queryParameters: {'limit': limit},
+      );
+      final data = jsonObject(response.data);
+      if (data == null) {
+        throw const ParsingException(
+          'Expected JSON object from Open Library author works API',
+        );
+      }
+      final authorName = await _fetchAuthorName(normalized);
+      return [
+        for (final book in _booksFromWorkDocs(jsonObjectList(data['entries'])))
+          book.authors.isEmpty && authorName != null
+              ? book.copyWith(authors: [authorName])
+              : book,
+      ];
+    });
+  }
+
+  /// Fetches the works trending on Open Library this week
+  /// (`GET /trending/weekly.json`).
+  Future<List<Book>> fetchTrendingBooks({int limit = 20}) async {
+    return guardDioRequest('fetching trending books', () async {
+      final response = await dio.get<dynamic>(
+        '$_baseUrl/trending/weekly.json',
+        queryParameters: {'limit': limit},
+      );
+      final data = jsonObject(response.data);
+      if (data == null) {
+        throw const ParsingException(
+          'Expected JSON object from Open Library trending API',
+        );
+      }
+      return _booksFromWorkDocs(jsonObjectList(data['works']));
+    });
+  }
+
+  /// Parses the work documents of the subject, author and trending APIs,
+  /// which share the search result fields.
+  List<Book> _booksFromWorkDocs(List<Map<String, dynamic>> docs) {
+    final books = <Book>[];
+    for (final doc in docs) {
+      final book = _bookFromWorkDoc(doc);
+      if (book != null) books.add(book);
+    }
+    return books;
+  }
+
+  static Book? _bookFromWorkDoc(Map<String, dynamic> doc) {
+    final title = doc['title'];
+    if (title is! String || title.isEmpty) return null;
+    final key = doc['key'];
+    final openLibraryKey = key is String && key.isNotEmpty ? key : null;
+
+    final authors = <String>[];
+    final authorKeys = <String>[];
+    // The subject API documents carry `authors: [{key, name}]`; the search,
+    // author and trending sub-APIs also expose the flattened `author_name` /
+    // `author_key` fields. Prefer the structured array when present.
+    for (final author in jsonObjectList(doc['authors'])) {
+      final name = author['name'];
+      if (name is String && name.isNotEmpty) authors.add(name);
+      final key = author['key'];
+      if (key is String && key.isNotEmpty) {
+        authorKeys.add(key.startsWith('/authors/') ? key : '/authors/$key');
+      }
+    }
+    if (authors.isEmpty) authors.addAll(_extractStringList(doc['author_name']));
+    if (authorKeys.isEmpty) {
+      authorKeys.addAll([
+        for (final key in _extractStringList(doc['author_key']))
+          key.startsWith('/authors/') ? key : '/authors/$key',
+      ]);
+    }
+
+    int? coverId =
+        (doc['cover_i'] as num?)?.toInt() ?? (doc['cover_id'] as num?)?.toInt();
+    if (coverId == null || coverId <= 0) {
+      final covers = doc['covers'];
+      if (covers is List) {
+        for (final id in covers) {
+          if (id is int && id > 0) {
+            coverId = id;
+            break;
+          }
+        }
+      }
+    }
+
+    return Book(
+      openLibraryKey: openLibraryKey,
+      title: title,
+      authors: authors,
+      authorKeys: authorKeys,
+      coverUrl: coverId != null && coverId > 0 ? coverUrlFromId(coverId) : null,
+      publishYear:
+          (doc['first_publish_year'] as num?)?.toInt() ??
+          parseYear(doc['first_publish_date'] as String?),
+      pageCount:
+          (doc['number_of_pages_median'] as num?)?.toInt() ??
+          (doc['number_of_pages'] as num?)?.toInt(),
+      subjects: _extractStringList(doc['subject'] ?? doc['subjects']),
+    );
+  }
+
+  /// Open Library subject path segment: lowercase words joined by `_`
+  /// (`Science fiction` -> `science_fiction`).
+  @visibleForTesting
+  static String subjectSlug(String subject) => _subjectSlug(subject);
+
+  static String _subjectSlug(String subject) {
+    final trimmed = subject.trim().toLowerCase();
+    if (trimmed.isEmpty) return '';
+    return trimmed.replaceAll(RegExp(r'\s+'), '_');
+  }
+
+  static String? _normalizeAuthorKey(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final match = RegExp(r'/authors/([^/]+)').firstMatch(trimmed);
+    if (match != null) return '/authors/${match.group(1)}';
+    return trimmed.startsWith('/authors/')
+        ? trimmed
+        : '/authors/${trimmed.replaceFirst(RegExp(r'^/'), '')}';
   }
 
   Future<Book?> _fetchFromEditionsApi(String isbn) async {
