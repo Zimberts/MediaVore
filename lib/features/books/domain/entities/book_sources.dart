@@ -1,4 +1,5 @@
 import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/services/isbn.dart';
 
 /// Known values of `LibraryBook.source`.
@@ -32,4 +33,23 @@ abstract final class BookSources {
     if (segments.isEmpty) return null;
     return segments.last.trim();
   }
+
+  /// Open Library work id (`OL45804W`) of [book], or `null` when the book was
+  /// not keyed by an Open Library work (ISBN or manual entries).
+  static String? workIdOf(LibraryBook book) =>
+      workIdOfKey(source: book.source, sourceId: book.sourceId);
+
+  /// Open Library work id (`OL45804W`) for the `(source, sourceId)` pair of a
+  /// library book, or `null` when it is not an Open Library work.
+  static String? workIdOfKey({
+    required String source,
+    required String sourceId,
+  }) {
+    if (source != openLibrary) return null;
+    final normalized = normalizeOpenLibraryKey(sourceId);
+    if (normalized == null) return null;
+    return _workIdPattern.hasMatch(normalized) ? normalized : null;
+  }
+
+  static final RegExp _workIdPattern = RegExp(r'^OL\d+W$');
 }

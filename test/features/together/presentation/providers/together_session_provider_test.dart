@@ -242,7 +242,7 @@ void main() {
     });
 
     test('should update type filter, list name and hide seen', () {
-      session.setSelectedType(MediaType.movie);
+      session.setSessionType(TogetherSessionType.movie);
       expect(session.selectedType, MediaType.movie);
 
       session.setSelectedListName('favorites');
@@ -255,6 +255,60 @@ void main() {
       expect(session.selectedType, isNull);
       expect(session.selectedListName, 'watchlist');
       expect(session.hideSeen, isFalse);
+    });
+
+    test('should book session: no media type, reset back to any', () {
+      expect(session.sessionType, TogetherSessionType.any);
+      expect(session.isBookSession, isFalse);
+      expect(session.selectedType, isNull);
+
+      session.setSessionType(TogetherSessionType.book);
+
+      expect(session.sessionType, TogetherSessionType.book);
+      expect(session.isBookSession, isTrue);
+      expect(session.selectedType, isNull);
+
+      session.reset();
+
+      expect(session.sessionType, TogetherSessionType.any);
+      expect(session.isBookSession, isFalse);
+    });
+
+    test('should merge book work ids across multi-part chunks', () {
+      session.addParticipantChunk(
+        name: 'Alice',
+        part: 1,
+        totalParts: 2,
+        entries: const [],
+        bookWorkIds: const ['OL893415W'],
+      );
+      session.addParticipantChunk(
+        name: 'Alice',
+        part: 2,
+        totalParts: 2,
+        entries: const [],
+        bookWorkIds: const ['OL45804W'],
+      );
+
+      final participant = session.participants.single;
+      expect(participant.isComplete, isTrue);
+      expect(participant.entries, isEmpty);
+      expect(participant.bookWorkIds, ['OL893415W', 'OL45804W']);
+    });
+
+    test('should ignore a book QR code scanned twice', () {
+      for (var i = 0; i < 2; i++) {
+        session.addParticipantChunk(
+          name: 'Lea',
+          part: 1,
+          totalParts: 1,
+          entries: const [],
+          bookWorkIds: const ['OL893415W'],
+        );
+      }
+
+      expect(session.participants, hasLength(1));
+      expect(session.participants.single.bookWorkIds, ['OL893415W']);
     });
   });
 }

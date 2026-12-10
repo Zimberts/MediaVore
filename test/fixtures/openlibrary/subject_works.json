@@ -1,0 +1,51 @@
+{
+  "name": "Science fiction",
+  "work_count": 5,
+  "works": [
+    {
+      "key": "/works/OL893415W",
+      "title": "Dune",
+      "authors": [
+        {"key": "/authors/OL79034A", "name": "Frank Herbert"}
+      ],
+      "cover_id": 11481354,
+      "first_publish_year": 1965,
+      "number_of_pages_median": 412,
+      "subject": ["Science fiction"]
+    },
+    {
+      "key": "/works/OL9113816M",
+      "title": "Foundation",
+      "authors": [
+        {"key": "/authors/OL34265A", "name": "Isaac Asimov"}
+      ],
+      "cover_id": 1234567,
+      "first_publish_date": "August 1951",
+      "number_of_pages": 255,
+      "subjects": ["Science fiction"]
+    },
+    {
+      "key": "/works/OL20000002W",
+      "title": "Untitled Work",
+      "authors": [
+        {"key": "/authors/OL1000000A"}
+      ]
+    },
+    {
+      "key": "/works/OL20000004W",
+      "title": "Array Author Book",
+      "authors": [
+        {"key": "OL7777777A", "name": "Structured Author"},
+        {"key": "/authors/OL8888888A", "name": ""}
+      ],
+      "author_name": ["Flattened Author"]
+    },
+    {
+      "key": "/works/OL20000003W",
+      "title": "",
+      "authors": [
+        {"key": "/authors/OL1000000A"}
+      ]
+    }
+  ]
+}

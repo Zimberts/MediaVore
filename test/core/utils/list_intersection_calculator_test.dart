@@ -2,6 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/utils/list_intersection_calculator.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
+import 'package:mediavore/features/books/domain/entities/book_sources.dart';
+import 'package:mediavore/features/books/domain/entities/book_status.dart';
+import 'package:mediavore/features/books/domain/entities/library_book.dart';
 
 void main() {
   group('ListIntersectionCalculator', () {
@@ -232,6 +235,155 @@ void main() {
         expect(seenFiltered.commonEntries, [
           const SharedMediaEntry(1, MediaType.movie),
         ]);
+      });
+    });
+
+    group('multiIntersectBooks', () {
+      test('returns empty when no lists provided', () {
+        final result = ListIntersectionCalculator.multiIntersectBooks(
+          lists: [],
+        );
+        expect(result.commonWorkIds, isEmpty);
+        expect(result.almostWorkIds, isEmpty);
+        expect(result.isEmpty, isTrue);
+        expect(result.totalCommon, 0);
+      });
+
+      test('finds works in common across participants, keyed by work id', () {
+        const list1 = (
+          name: 'Host',
+          initials: 'HO',
+          bookWorkIds: ['OL893415W', 'OL2000W'],
+        );
+        const list2 = (
+          name: 'Friend',
+          initials: 'FR',
+          bookWorkIds: ['OL893415W', 'OL3000W'],
+        );
+
+        final result = ListIntersectionCalculator.multiIntersectBooks(
+          lists: [list1, list2],
+        );
+
+        expect(result.commonWorkIds, ['OL893415W']);
+        expect(result.almostWorkIds, isEmpty);
+        expect(result.participantInitials['OL893415W'], ['HO', 'FR']);
+        expect(result.totalCommon, 1);
+      });
+
+      test(
+        'two editions of the same work map to one work id and intersect',
+        () {
+          // The same novel in two different editions: different ISBN, cover
+          // and title hints, but both records carry the work's Open Library
+          // key, so both phones find it in common.
+          final hostEdition = LibraryBook(
+            id: 1,
+            source: BookSources.openLibrary,
+            sourceId: 'OL893415W',
+            isbn13: '9782070368228',
+            title: "L'Étranger",
+            firstPublishYear: 1942,
+            status: BookStatus.toRead,
+            currentPage: 0,
+            addedAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          );
+          final friendEdition = LibraryBook(
+            id: 7,
+            source: BookSources.openLibrary,
+            sourceId: 'OL893415W',
+            isbn13: '9782253004226',
+            title: "L'Étranger (folio)",
+            firstPublishYear: 1942,
+            status: BookStatus.toRead,
+            currentPage: 0,
+            addedAt: DateTime(2026),
+            updatedAt: DateTime(2026),
+          );
+
+          expect(BookSources.workIdOf(hostEdition), 'OL893415W');
+          expect(BookSources.workIdOf(friendEdition), 'OL893415W');
+
+          final result = ListIntersectionCalculator.multiIntersectBooks(
+            lists: [
+              (
+                name: 'Host',
+                initials: 'HO',
+                bookWorkIds: [BookSources.workIdOf(hostEdition)!],
+              ),
+              (
+                name: 'Friend',
+                initials: 'FR',
+                bookWorkIds: [BookSources.workIdOf(friendEdition)!],
+              ),
+            ],
+          );
+
+          expect(result.commonWorkIds, ['OL893415W']);
+        },
+      );
+
+      test('books without a work id are skipped before the intersection', () {
+        final isbnBook = LibraryBook(
+          id: 2,
+          source: BookSources.isbn,
+          sourceId: '9782070368228',
+          title: 'Local edition',
+          status: BookStatus.toRead,
+          currentPage: 0,
+          addedAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+
+        // No work id → filtered out: the book never becomes a candidate.
+        expect(BookSources.workIdOf(isbnBook), isNull);
+      });
+
+      test('3 participants: separates common and almost work ids', () {
+        const p1 = (
+          name: 'Alice',
+          initials: 'AL',
+          bookWorkIds: ['OL1W', 'OL2W', 'OL3W'],
+        );
+        const p2 = (
+          name: 'Bob',
+          initials: 'BO',
+          bookWorkIds: ['OL1W', 'OL2W', 'OL4W'],
+        );
+        const p3 = (
+          name: 'Charlie',
+          initials: 'CH',
+          bookWorkIds: ['OL1W', 'OL4W', 'OL5W'],
+        );
+
+        final result = ListIntersectionCalculator.multiIntersectBooks(
+          lists: [p1, p2, p3],
+        );
+
+        // In all 3: OL1W
+        expect(result.commonWorkIds, ['OL1W']);
+        // In 2 of 3: OL2W and OL4W
+        expect(result.almostWorkIds, ['OL2W', 'OL4W']);
+        expect(result.participantInitials['OL1W'], ['AL', 'BO', 'CH']);
+        expect(result.participantInitials['OL2W'], ['AL', 'BO']);
+        expect(result.participantInitials['OL4W'], ['BO', 'CH']);
+      });
+
+      test('deduplicates work ids within a single list', () {
+        const list1 = (
+          name: 'Host',
+          initials: 'HO',
+          bookWorkIds: ['OL1W', 'OL1W'],
+        );
+        const list2 = (name: 'Friend', initials: 'FR', bookWorkIds: ['OL1W']);
+
+        final result = ListIntersectionCalculator.multiIntersectBooks(
+          lists: [list1, list2],
+        );
+
+        expect(result.commonWorkIds, ['OL1W']);
+        expect(result.participantInitials['OL1W'], ['HO', 'FR']);
       });
     });
   });
