@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Layer rules of `lib/features/<feature>/{data,domain,presentation}` (see
-/// CLAUDE.md, Architecture): `domain` depends on neither `data` nor
+/// AGENTS.md, Architecture): `domain` depends on neither `data` nor
 /// `presentation`, and `data` does not depend on `presentation`.
 ///
 /// [_knownViolations] lists the imports that predate this test. Remove an

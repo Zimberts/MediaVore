@@ -44,6 +44,7 @@ site/public/tracking/snapshot.js
 
 # Reports
 *.html
+!test/fixtures/**/*.html
 
 # Symbolication related
 app.*.symbols

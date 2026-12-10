@@ -338,7 +338,8 @@ void registerListsJourney() {
         await _close(tester, find.byType(QrImageView));
         final payload = ListShareCodec.decodeUri(Uri.parse(link))!;
         expect(payload.name, listName);
-        expect(payload.entries.map((e) => '$e'), unorderedEquals(_weekend));
+        // The manual order of the list survives the share link (not a set).
+        expect(payload.entries.map((e) => '$e'), _weekend);
         await _close(tester, find.byType(ListPage));
 
         // 2. Import the link under another name: same entries.
@@ -360,10 +361,8 @@ void registerListsJourney() {
           reason: 'the import is confirmed',
         );
         expect(_row('$listName copy'), findsOneWidget);
-        expect(
-          await _entries(tester, app, '$listName copy'),
-          unorderedEquals(_weekend),
-        );
+        // The imported list keeps the share link order, not only its set.
+        expect(await _entries(tester, app, '$listName copy'), _weekend);
         // Importing never degrades what is already known about a title
         // (it overwrote their cached title and poster with a placeholder).
         expect(await _watchlistPreviews(tester, app), watchlistBefore);
@@ -413,10 +412,8 @@ void registerListsJourney() {
           movieB,
           movieC,
         ]);
-        expect(
-          await _entries(tester, app, '$listName copy'),
-          unorderedEquals(_weekend),
-        );
+        // The imported copy kept the order of the original list.
+        expect(await _entries(tester, app, '$listName copy'), _weekend);
         final seen = await _real(tester, app.repository.getSeenItems);
         expect([for (final s in seen) s.tmdbId], [101]);
       },
@@ -434,6 +431,59 @@ void registerListsJourney() {
             seenDate: DateTime(2026, 1, 2),
           ),
         ],
+      ),
+    );
+
+    testApp(
+      'should import a shared list under an existing name into a new list '
+      'when choosing Create a new list',
+      (tester, app) async {
+        // 1. Import the shared 'Weekend' link under its own name.
+        await goToTab(tester, AppTab.library);
+        final link = _search(tester).getShareLinkForList(listName);
+        await tester.tap(find.byKey(const Key('library_import_list')));
+        await pumpUntilSettled(tester);
+        await tester.tap(
+          find.descendant(of: _dialog, matching: find.byIcon(Icons.link)),
+        );
+        await pumpUntilSettled(tester);
+        await _typeInDialog(tester, link);
+        await _confirmDialog(tester);
+        // The name is prefilled with the shared name: confirm it as is.
+        await _confirmDialog(tester);
+
+        // 2. The name is taken: the conflict dialog asks what to do.
+        expect(
+          find.text('A list with this name already exists'),
+          findsOneWidget,
+        );
+        expect(find.text('Merge into “Weekend”'), findsOneWidget);
+        await tester.tap(find.text('Create a new list'));
+        await pumpUntilSettled(tester);
+
+        // 3. The prompt comes back prefilled with the first free name, and
+        // confirming imports under it, leaving the existing list untouched.
+        expect(find.widgetWithText(TextField, 'Weekend (2)'), findsOneWidget);
+        await _confirmDialog(tester);
+        await _until(
+          tester,
+          () async => appMessageController.current != null,
+          reason: 'the import is confirmed',
+        );
+        expect(_row('Weekend (2)'), findsOneWidget);
+        await _expectStored(
+          tester,
+          app,
+          'Weekend (2)',
+          unorderedEquals(_weekend),
+        );
+        await _expectStored(tester, app, listName, unorderedEquals(_weekend));
+      },
+      seed: AppSeed(
+        lists: {
+          listName: [_movie(101), _movie(102), _show],
+          'watchlist': [_movie(101)],
+        },
       ),
     );
   });

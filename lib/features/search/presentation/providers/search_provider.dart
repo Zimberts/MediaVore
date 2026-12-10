@@ -1312,7 +1312,6 @@ class SearchProvider
                   .length;
               if (total > 0 && inCycle >= total) {
                 await repository.clearSeriesRewatchStart(item.tmdbId);
-                await prefs?.remove('series_rewatch_start_${item.tmdbId}');
               }
             }
           } catch (e) {
@@ -1718,6 +1717,13 @@ class SearchProvider
   Future<List<int>> exportAllData() => _cacheAdminProvider.exportAllData();
 
   @override
+  StorageOperationResult get lastOperationResult =>
+      _cacheAdminProvider.lastOperationResult;
+
+  @override
+  String? get lastOperationError => _cacheAdminProvider.lastOperationError;
+
+  @override
   Future<void> importAllData(
     List<int> zipBytes, {
     ImportMode mode = ImportMode.append,
@@ -1915,14 +1921,8 @@ class SearchProvider
   }
 
   /// Start timestamp of an active rewatch cycle for [tmdbId], or `null` if none.
-  DateTime? getSeriesRewatchStart(int tmdbId) {
-    return repository.getSeriesRewatchStart(tmdbId) ??
-        (prefs?.getString('series_rewatch_start_$tmdbId') != null
-            ? DateTime.tryParse(
-                prefs!.getString('series_rewatch_start_$tmdbId')!,
-              )
-            : null);
-  }
+  DateTime? getSeriesRewatchStart(int tmdbId) =>
+      repository.getSeriesRewatchStart(tmdbId);
 
   /// Calculates the number of complete viewing cycles for [item] given [seen].
   static int calculateCompletedCycles(MediaItem item, Iterable<SeenItem> seen) {
@@ -1989,10 +1989,6 @@ class SearchProvider
   Future<int> startSeriesRewatch(MediaItem item) async {
     final now = DateTime.now();
     await repository.setSeriesRewatchStart(item.id, now);
-    await prefs?.setString(
-      'series_rewatch_start_${item.id}',
-      now.toIso8601String(),
-    );
 
     final seen = await repository.getSeenStatus(item.id, MediaType.tv);
     final completed = calculateCompletedCycles(item, seen);
@@ -2039,7 +2035,6 @@ class SearchProvider
   /// Cancels an active rewatch for [tmdbId], restoring the completed state.
   Future<void> cancelSeriesRewatch(int tmdbId) async {
     await repository.clearSeriesRewatchStart(tmdbId);
-    await prefs?.remove('series_rewatch_start_$tmdbId');
 
     for (final queued in await repository.getQuickAddItems()) {
       final id = queued.isarId;
@@ -2115,6 +2110,9 @@ class SearchProvider
 
   Future<ManualMedia?> getManualMedia(int localId) =>
       repository.getManualMedia(localId);
+
+  Future<List<ManualMedia>> getAllManualMedia() =>
+      repository.getAllManualMedia();
 
   Future<void> deleteManualMedia(int localId) async {
     await repository.deleteManualMedia(localId);

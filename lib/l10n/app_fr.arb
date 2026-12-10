@@ -94,6 +94,15 @@
   "dataRefetchRuntimesSubtitle": "Récupérer les durées et genres manquants de votre historique.",
   "dataRefetchTitle": "Récupérer les données",
   "dataRefetchMessage": "Votre historique sera analysé et les durées ou genres manquants seront récupérés depuis TMDb. Cela peut prendre un moment.",
+  "dataRefetchDone": "Données manquantes récupérées.",
+  "dataRefetchFailed": "Impossible de récupérer les données manquantes : {reason}",
+  "@dataRefetchFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "dataExportAll": "Exporter toutes les données",
   "dataExportAllSubtitle": "Exporter vus, favoris, notifications et listes dans un seul fichier MDV.",
   "dataSaveToDevice": "Enregistrer sur l'appareil",
@@ -359,6 +368,7 @@
   "progressProcessingItem": "Traitement de {title}...",
   "progressSavingEntries": "Enregistrement des entrées...",
   "progressImportComplete": "Import terminé",
+  "progressReloadingCache": "Rechargement du cache après l'import...",
   "mediaKindMovie": "Film",
   "mediaKindSeries": "Série",
   "mediaKindBook": "Livre",
@@ -440,6 +450,10 @@
   "libraryListRowLabel": "{name}, {count, plural, =0{aucun élément} =1{1 élément} other{{count} éléments}}, {films, plural, =0{aucun film} =1{1 film} other{{films} films}}, {series, plural, =0{aucune série} =1{1 série} other{{series} séries}}",
   "libraryListImported": "Liste « {name} » ajoutée",
   "libraryListNameTaken": "Une liste nommée « {name} » existe déjà",
+  "listsImportNameTakenTitle": "Une liste porte déjà ce nom",
+  "listsImportNameTakenMessage": "Les éléments seront ajoutés à la liste existante « {name} », ou importés dans une nouvelle liste.",
+  "listsImportMergeInto": "Fusionner dans « {name} »",
+  "listsImportCreateNew": "Créer une nouvelle liste",
   "profileActiveDays": "{count, plural, =0{Aucun jour actif sur les 30 derniers} =1{1 jour actif sur les 30 derniers} other{{count} jours actifs sur les 30 derniers}}",
   "@profileActiveDays": {
     "placeholders": {
@@ -780,7 +794,26 @@
   "manualMediaKindTv": "Série",
   "manualMediaKindVideo": "Vidéo",
   "manualMediaKindVideoSeries": "Série de vidéos",
-  "manualMediaFillFromTitle": "Remplir depuis…",
+  "manualMediaFillTitle": "Remplir depuis un lien",
+  "manualMediaFillHint": "Remplissez les champs depuis un lien YouTube, Vimeo, Dailymotion ou tout autre lien.",
+  "manualMediaFillUrlLabel": "Lien de la vidéo (URL)",
+  "manualMediaFillButton": "Remplir",
+  "manualMediaFillDone": "Champs remplis depuis le lien",
+  "manualMediaFillErrorInvalid": "Ce lien n'est pas valide.",
+  "manualMediaFillErrorNotFound": "Aucune vidéo trouvée à ce lien.",
+  "manualMediaFillErrorNetwork": "Impossible de charger ce lien. Vérifiez votre connexion et réessayez.",
+  "manualMediaFillErrorNoMetadata": "Aucune information trouvée à ce lien.",
+  "manualMediaDuplicateTitle": "Déjà ajouté",
+  "manualMediaDuplicateMessage": "« {title} » est déjà ajouté depuis ce lien. Ouvrir ou remplir les champs quand même ?",
+  "@manualMediaDuplicateMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaDuplicateOpen": "Ouvrir",
+  "manualMediaDuplicateFill": "Remplir quand même",
   "manualMediaTitleLabel": "Titre *",
   "manualMediaTitleRequired": "Le titre est obligatoire",
   "manualMediaOriginalTitleLabel": "Titre original",
@@ -848,6 +881,17 @@
   "manualBookPagesLabel": "Nombre de pages",
   "manualBookIsbnLabel": "ISBN",
   "manualBookIsbnInvalid": "ISBN invalide",
+  "manualBookIsbnEmpty": "Saisissez un ISBN à rechercher",
+  "manualBookIsbnLookupTooltip": "Rechercher le livre par ISBN",
+  "manualBookIsbnScanTooltip": "Scanner le code-barres",
+  "manualBookScanTitle": "Scanner le code-barres",
+  "manualBookScanHint": "Visez le code-barres au dos du livre",
+  "manualBookIsbnNotFound": "Aucun livre trouvé pour cet ISBN, remplissez le formulaire à la main",
+  "manualBookLookupError": "Impossible de rechercher cet ISBN. Vérifiez votre connexion et réessayez.",
+  "manualBookAddToLibrary": "Ajouter ce livre",
+  "manualBookFillForm": "Remplir le formulaire",
+  "manualBookFoundInCatalogue": "Ce livre est dans le catalogue : ajoutez-le directement ou utilisez-le pour remplir le formulaire.",
+  "manualBookAlreadyInLibrary": "Déjà dans votre bibliothèque",
   "homeUpdateBookPage": "Mettre à jour la page de « {title} »",
   "bookListRead": "Lus",
   "bookListSortAuthor": "Auteur",

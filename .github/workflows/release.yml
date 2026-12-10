@@ -223,6 +223,39 @@ jobs:
           } >> notes.md
           gh release edit "$RELEASE_TAG" --notes-file notes.md
 
+      # The README links to releases/latest/download/mediavore.apk and mediavore.apk.sha256,
+      # which 404 if the latest release predates the stable alias they rely on (#536): fail
+      # the run instead of publishing broken links again.
+      - name: Check the README download links
+        run: |
+          set -euo pipefail
+          latest=$(gh release view --json tagName --jq .tagName)
+          if [ "$RELEASE_TAG" != "$latest" ]; then
+            echo "::notice::README latest-download links not checked: $RELEASE_TAG is not the latest release ($latest)."
+            exit 0
+          fi
+          check_link() {
+            local file="$1"
+            local url="https://github.com/$GH_REPO/releases/latest/download/$file"
+            local code
+            for attempt in 1 2 3 4 5; do
+              code=$(curl --silent --show-error --location --head --output /dev/null \
+                --write-out '%{http_code}' "$url") || code=000
+              if [ "$code" = "200" ]; then
+                echo "OK: $url (attempt $attempt/5)"
+                return 0
+              fi
+              if [ "$attempt" -lt 5 ]; then
+                echo "Attempt $attempt/5: $url returned HTTP $code, retrying in 10s..."
+                sleep 10
+              fi
+            done
+            echo "::error::README download link $url returned HTTP $code after 5 attempts."
+            return 1
+          }
+          check_link mediavore.apk
+          check_link mediavore.apk.sha256
+
   # Opt-in like play-store: the iOS job runs only once the signing secrets exist (setup:
   # DOCS/ios-release.md). Secrets cannot be read in a job-level `if`, hence this small gate job,
   # which also avoids booting a macOS runner for nothing. All secrets absent: notice, iOS skipped.

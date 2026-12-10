@@ -125,15 +125,31 @@ Future<bool> importBackupWithPreview(
   }
 
   await provider.importAllData(bytes, mode: mode);
-  if (!context.mounted) return true;
+  final imported =
+      provider.lastOperationResult == StorageOperationResult.success;
+  if (!context.mounted) return imported;
 
-  final message = switch (mode) {
-    ImportMode.append => context.l10n.dataImportedAppended,
-    ImportMode.merge => context.l10n.dataImportedMerged,
-    ImportMode.replace => context.l10n.dataImportedReplaced,
-  };
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  return true;
+  switch (provider.lastOperationResult) {
+    case StorageOperationResult.none:
+      // Operation did not report a result: treat as not completed.
+      return false;
+    case StorageOperationResult.success:
+      final message = switch (mode) {
+        ImportMode.append => context.l10n.dataImportedAppended,
+        ImportMode.merge => context.l10n.dataImportedMerged,
+        ImportMode.replace => context.l10n.dataImportedReplaced,
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      return true;
+    case StorageOperationResult.failure:
+      final reason = provider.lastOperationError ?? '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.dataImportFailedReason(reason))),
+      );
+      return false;
+  }
 }
 
 Future<bool> _confirmReplace(BuildContext context) async {

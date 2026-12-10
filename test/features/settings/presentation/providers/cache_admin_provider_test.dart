@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/settings/presentation/providers/cache_admin_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../helpers/mocks.dart';
 
 void main() {
+  setUpAll(() => registerFallbackValue(ImportMode.append));
+
   late MockMediaRepository mockRepository;
   late CacheAdminProvider provider;
 
@@ -54,6 +58,102 @@ void main() {
       final data = await provider.exportAllData();
       expect(data, [1, 2, 3]);
       verify(() => mockRepository.exportAllData()).called(1);
+    });
+  });
+
+  group('CacheAdminProvider import results', () {
+    void stubImport() {
+      when(
+        () => mockRepository.importAllData(
+          any(),
+          mode: any(named: 'mode'),
+          onProgress: any(named: 'onProgress'),
+        ),
+      ).thenAnswer((_) async {});
+    }
+
+    test('should report failure when the repository import throws', () async {
+      when(
+        () => mockRepository.importAllData(
+          any(),
+          mode: any(named: 'mode'),
+          onProgress: any(named: 'onProgress'),
+        ),
+      ).thenThrow(Exception('import boom'));
+
+      await provider.importAllData([1, 2, 3]);
+
+      expect(provider.lastOperationResult, StorageOperationResult.failure);
+      expect(provider.lastOperationError, contains('import boom'));
+      expect(provider.importStatus, contains('import boom'));
+      expect(provider.isImporting, isFalse);
+    });
+
+    test('should report failure when onImported throws', () async {
+      stubImport();
+
+      await provider.importAllData([
+        1,
+        2,
+        3,
+      ], onImported: () async => throw Exception('reload boom'));
+
+      expect(provider.lastOperationResult, StorageOperationResult.failure);
+      expect(provider.lastOperationError, contains('reload boom'));
+      expect(provider.isImporting, isFalse);
+    });
+
+    test('should report success only after onImported completes', () async {
+      stubImport();
+      String? statusWhileReloading;
+      var onImportedCompleted = false;
+
+      await provider.importAllData(
+        [1, 2, 3],
+        onImported: () async {
+          statusWhileReloading = provider.importStatus;
+          expect(
+            provider.lastOperationResult,
+            StorageOperationResult.none,
+            reason: 'Result must not be success before onImported finishes',
+          );
+          onImportedCompleted = true;
+        },
+      );
+
+      expect(
+        statusWhileReloading,
+        fallbackLocalizations.progressReloadingCache,
+      );
+      expect(onImportedCompleted, isTrue);
+      expect(provider.lastOperationResult, StorageOperationResult.success);
+      expect(provider.lastOperationError, isNull);
+      expect(provider.importStatus, fallbackLocalizations.progressDone);
+      expect(provider.isImporting, isFalse);
+    });
+  });
+
+  group('CacheAdminProvider refetch results', () {
+    test('should report success when nothing is refetched', () async {
+      when(() => mockRepository.getSeenItems()).thenAnswer((_) async => []);
+
+      await provider.refetchMissingData();
+
+      expect(provider.lastOperationResult, StorageOperationResult.success);
+      expect(provider.lastOperationError, isNull);
+      expect(provider.importStatus, fallbackLocalizations.progressDone);
+      expect(provider.isImporting, isFalse);
+    });
+
+    test('should report failure when seen items cannot load', () async {
+      when(() => mockRepository.getSeenItems()).thenThrow(Exception('db boom'));
+
+      await provider.refetchMissingData();
+
+      expect(provider.lastOperationResult, StorageOperationResult.failure);
+      expect(provider.lastOperationError, contains('db boom'));
+      expect(provider.importStatus, contains('db boom'));
+      expect(provider.isImporting, isFalse);
     });
   });
 }
