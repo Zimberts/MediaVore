@@ -3620,4 +3620,60 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get swiperWidenFilters => 'Élargir les filtres';
+
+  @override
+  String get bookAdaptationsTitle => 'Adaptations';
+
+  @override
+  String get bookAdaptationAdd => 'Ajouter';
+
+  @override
+  String get bookAdaptationEmpty => 'Aucun film ou série lié pour l\'instant.';
+
+  @override
+  String get bookAdaptationRemove => 'Délier';
+
+  @override
+  String get bookAdaptationSeen => 'Vu';
+
+  @override
+  String get bookAdaptationUntitled => 'Sans titre';
+
+  @override
+  String get bookAdaptationSearchTitle => 'Lier un film ou une série';
+
+  @override
+  String get bookAdaptationSearchHint => 'Rechercher sur TMDB';
+
+  @override
+  String get bookAdaptationSearchEmpty => 'Aucun résultat.';
+
+  @override
+  String get bookAdaptationAddFailed => 'Impossible de lier ce titre.';
+
+  @override
+  String get mediaAdaptedFromTitle => 'Adapté de';
+
+  @override
+  String get mediaAdaptedFromInLibrary => 'Dans votre bibliothèque';
+
+  @override
+  String get authorBiography => 'Biographie';
+
+  @override
+  String get authorBibliography => 'Bibliographie';
+
+  @override
+  String get authorAdaptations => 'Adaptations';
+
+  @override
+  String authorProgressCount(int count, int total) {
+    return '$count sur $total vus ou lus';
+  }
+
+  @override
+  String get authorNoWorks => 'Aucune œuvre trouvée pour cet auteur.';
+
+  @override
+  String get authorLoadFailed => 'Impossible de charger cet auteur.';
 }

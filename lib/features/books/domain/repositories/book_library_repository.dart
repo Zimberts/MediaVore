@@ -1,3 +1,4 @@
+import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_status.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
@@ -75,4 +76,11 @@ abstract class BookLibraryRepository {
   /// Deletes one read. When it was the last read of a « Lu » book, the book
   /// goes back to « En cours » (page kept).
   Future<LibraryBook> deleteRead(int readId);
+
+  /// Adds the manual link `[tmdbId]:[type]` to the book, deduplicated.
+  Future<LibraryBook> addLinkedMedia(int bookId, int tmdbId, MediaType type);
+
+  /// Removes the manual link `[tmdbId]:[type]` from the book; a no-op when
+  /// it is absent.
+  Future<LibraryBook> removeLinkedMedia(int bookId, int tmdbId, MediaType type);
 }

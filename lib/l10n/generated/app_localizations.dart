@@ -5528,6 +5528,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Broaden filters'**
   String get swiperWidenFilters;
+
+  /// Title of the adaptations section of a book page.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptations'**
+  String get bookAdaptationsTitle;
+
+  /// Action that links a film or series to a book.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get bookAdaptationAdd;
+
+  /// Shown when a book has no linked film or series.
+  ///
+  /// In en, this message translates to:
+  /// **'No film or series linked yet.'**
+  String get bookAdaptationEmpty;
+
+  /// Tooltip of the action that removes a manual book / film or series link.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get bookAdaptationRemove;
+
+  /// Marks a linked film or series as already seen.
+  ///
+  /// In en, this message translates to:
+  /// **'Seen'**
+  String get bookAdaptationSeen;
+
+  /// Fallback title of a linked title without a label.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get bookAdaptationUntitled;
+
+  /// Title of the picker that searches a film or series to link.
+  ///
+  /// In en, this message translates to:
+  /// **'Link a film or series'**
+  String get bookAdaptationSearchTitle;
+
+  /// Hint of the search field of the link picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Search TMDB'**
+  String get bookAdaptationSearchHint;
+
+  /// Shown when the search of the link picker has no result.
+  ///
+  /// In en, this message translates to:
+  /// **'No result.'**
+  String get bookAdaptationSearchEmpty;
+
+  /// Error message when a manual link cannot be added.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not link this title.'**
+  String get bookAdaptationAddFailed;
+
+  /// Title of the 'Adapted from' section of a media detail page.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapted from'**
+  String get mediaAdaptedFromTitle;
+
+  /// Flag of a source book already in the user's library.
+  ///
+  /// In en, this message translates to:
+  /// **'In your library'**
+  String get mediaAdaptedFromInLibrary;
+
+  /// Title of the biography section of an author page.
+  ///
+  /// In en, this message translates to:
+  /// **'Biography'**
+  String get authorBiography;
+
+  /// Title of the bibliography section of an author page.
+  ///
+  /// In en, this message translates to:
+  /// **'Bibliography'**
+  String get authorBibliography;
+
+  /// Title of the adaptations section of an author page.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptations'**
+  String get authorAdaptations;
+
+  /// Number of an author's works that were read, and adaptations that were seen, over the total shown.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} seen or read'**
+  String authorProgressCount(int count, int total);
+
+  /// Shown when Open Library has no work for an author.
+  ///
+  /// In en, this message translates to:
+  /// **'No work found for this author.'**
+  String get authorNoWorks;
+
+  /// Error message when an author page cannot load.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this author.'**
+  String get authorLoadFailed;
 }
 
 class _AppLocalizationsDelegate

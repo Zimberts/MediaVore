@@ -7,11 +7,15 @@ import 'package:mediavore/core/domain/entities/liked_item_info.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/person_summary.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/features/achievements/domain/repositories/achievement_repository.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
+import 'package:mediavore/features/books/data/datasources/adaptation_cache.dart';
 import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
+import 'package:mediavore/features/books/data/datasources/wikidata_data_source.dart';
+import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
@@ -371,6 +375,12 @@ class MockBookLibraryRepository extends Mock implements BookLibraryRepository {}
 
 class MockBookLocalDataSource extends Mock implements BookLocalDataSource {}
 
+class MockWikidataDataSource extends Mock implements WikidataDataSource {}
+
+class MockAdaptationCache extends Mock implements AdaptationCache {}
+
+class MockAdaptationRepository extends Mock implements AdaptationRepository {}
+
 /// In-memory stand-in for [TmdbCredentialStore].
 class FakeTmdbCredentialStore extends Fake implements TmdbCredentialStore {
   FakeTmdbCredentialStore([this._credential = '']);
@@ -384,12 +394,16 @@ class FakeTmdbCredentialStore extends Fake implements TmdbCredentialStore {
   Future<void> save(String value) async => _credential = value.trim();
 }
 
-/// [LocaleService] stand-in exposing only a fixed TMDB language.
+/// [LocaleService] stand-in exposing a fixed TMDB language and app language.
 class FakeLocaleService extends Fake implements LocaleService {
   FakeLocaleService([this.tmdbLanguage = 'en-US']);
 
   @override
   String tmdbLanguage;
+
+  @override
+  AppLanguage get current =>
+      appLanguageForCode(tmdbLanguage.split('-').first) ?? englishLanguage;
 }
 
 /// A [MediaDetailsBundle] holding [item] and empty optional parts, as

@@ -1,5 +1,6 @@
 import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_author.dart';
 
 /// Repository for fetching book metadata from remote book sources.
 abstract class BookRepository {
@@ -25,6 +26,12 @@ abstract class BookRepository {
     int limit = 20,
     String? language,
   });
+
+  /// Fetches an author (name, bio, photo, dates) by its Open Library key
+  /// (e.g. `/authors/OL23919A`).
+  ///
+  /// Returns `null` when the author does not exist.
+  Future<BookAuthor?> fetchAuthor(String authorKey);
 
   /// Fetches the most popular works of an Open Library [subject]
   /// (`GET /subjects/<subject>.json`).

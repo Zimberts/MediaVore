@@ -5,6 +5,7 @@ import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/network/dio_error_mapper.dart';
 import 'package:mediavore/core/utils/json_maps.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_author.dart';
 
 /// Fetches book metadata from the Open Library API.
 @lazySingleton
@@ -27,6 +28,10 @@ class BookRemoteDataSource {
   /// Builds a cover image URL from an Open Library cover ID.
   static String coverUrlFromId(int coverId) =>
       '$_coversBaseUrl/b/id/$coverId-L.jpg';
+
+  /// Builds a photo URL from an Open Library author photo ID.
+  static String authorPhotoUrlFromId(int photoId) =>
+      '$_coversBaseUrl/a/id/$photoId-L.jpg';
 
   /// Extracts the first four-digit year from a date string, if any.
   @visibleForTesting
@@ -298,6 +303,41 @@ class BookRemoteDataSource {
     });
   }
 
+  /// Fetches an author by its Open Library key (e.g. `/authors/OL23919A`).
+  ///
+  /// Returns `null` when the author does not exist. Throws an [AppException]
+  /// on network, server, or parsing failures.
+  Future<BookAuthor?> fetchAuthor(String authorKey) async {
+    final normalizedKey = _normalizeAuthorKey(authorKey);
+    if (normalizedKey == null) return null;
+
+    return guardDioRequest('fetching author details', () async {
+      final data = await _getJsonOrNullOn404('$_baseUrl$normalizedKey.json');
+      if (data == null) return null;
+
+      String? photoUrl;
+      final photos = data['photos'];
+      if (photos is List) {
+        for (final id in photos) {
+          if (id is int && id > 0) {
+            photoUrl = authorPhotoUrlFromId(id);
+            break;
+          }
+        }
+      }
+
+      final name = data['name'];
+      return BookAuthor(
+        key: normalizedKey,
+        name: name is String && name.isNotEmpty ? name : '',
+        bio: parseDescription(data['bio']),
+        photoUrl: photoUrl,
+        birthDate: data['birth_date'] as String?,
+        deathDate: data['death_date'] as String?,
+      );
+    });
+  }
+
   /// Applies to [work] the title, cover and ISBN of the first edition of
   /// [doc] written in [marc]; the work key stays the book's identity.
   static Book _withEdition(Book work, Map<String, dynamic> doc, String marc) {
@@ -470,6 +510,8 @@ class BookRemoteDataSource {
   static String? _normalizeAuthorKey(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
+    final match = RegExp(r'/authors/([^/]+)').firstMatch(trimmed);
+    if (match != null) return '/authors/${match.group(1)}';
     return trimmed.startsWith('/authors/')
         ? trimmed
         : '/authors/${trimmed.replaceFirst(RegExp(r'^/'), '')}';

@@ -534,6 +534,140 @@ const Map<String, String> embeddedTextFixtures = {
   "created_time": 1577836800
 }
 ''',
+  'wikidata/adaptations_fwd.json': r'''{
+  "head" : {
+    "vars" : [ "film", "filmLabel", "movieId", "tvId" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q18011127"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q987305"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Frank Herbert's Dune"
+      },
+      "tvId" : {
+        "type" : "literal",
+        "value" : "19566"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q114819"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      },
+      "movieId" : {
+        "type" : "literal",
+        "value" : "841"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q60834962"
+      },
+      "filmLabel" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Dune"
+      },
+      "movieId" : {
+        "type" : "literal",
+        "value" : "438631"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q137321823"
+      },
+      "filmLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune: Adventures in the Imperium"
+      }
+    }, {
+      "film" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q109228991"
+      },
+      "filmLabel" : {
+        "xml:lang" : "mul",
+        "type" : "literal",
+        "value" : "Dune: Part Two"
+      },
+      "movieId" : {
+        "type" : "literal",
+        "value" : "693134"
+      }
+    } ]
+  }
+}''',
+  'wikidata/adaptations_rev.json': r'''{
+  "head" : {
+    "vars" : [ "book", "bookLabel", "olKey" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "book" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q190192"
+      },
+      "olKey" : {
+        "type" : "literal",
+        "value" : "OL893415W"
+      },
+      "bookLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    }, {
+      "book" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q190192"
+      },
+      "olKey" : {
+        "type" : "literal",
+        "value" : "OL893527W"
+      },
+      "bookLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    }, {
+      "book" : {
+        "type" : "uri",
+        "value" : "http://www.wikidata.org/entity/Q190192"
+      },
+      "olKey" : {
+        "type" : "literal",
+        "value" : "OL893461W"
+      },
+      "bookLabel" : {
+        "xml:lang" : "en",
+        "type" : "literal",
+        "value" : "Dune"
+      }
+    } ]
+  }
+}''',
 };
 
 const Map<String, String> embeddedBinaryFixturesBase64 = {

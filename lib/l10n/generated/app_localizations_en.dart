@@ -3596,4 +3596,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get swiperWidenFilters => 'Broaden filters';
+
+  @override
+  String get bookAdaptationsTitle => 'Adaptations';
+
+  @override
+  String get bookAdaptationAdd => 'Add';
+
+  @override
+  String get bookAdaptationEmpty => 'No film or series linked yet.';
+
+  @override
+  String get bookAdaptationRemove => 'Unlink';
+
+  @override
+  String get bookAdaptationSeen => 'Seen';
+
+  @override
+  String get bookAdaptationUntitled => 'Untitled';
+
+  @override
+  String get bookAdaptationSearchTitle => 'Link a film or series';
+
+  @override
+  String get bookAdaptationSearchHint => 'Search TMDB';
+
+  @override
+  String get bookAdaptationSearchEmpty => 'No result.';
+
+  @override
+  String get bookAdaptationAddFailed => 'Could not link this title.';
+
+  @override
+  String get mediaAdaptedFromTitle => 'Adapted from';
+
+  @override
+  String get mediaAdaptedFromInLibrary => 'In your library';
+
+  @override
+  String get authorBiography => 'Biography';
+
+  @override
+  String get authorBibliography => 'Bibliography';
+
+  @override
+  String get authorAdaptations => 'Adaptations';
+
+  @override
+  String authorProgressCount(int count, int total) {
+    return '$count of $total seen or read';
+  }
+
+  @override
+  String get authorNoWorks => 'No work found for this author.';
+
+  @override
+  String get authorLoadFailed => 'Could not load this author.';
 }

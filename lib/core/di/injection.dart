@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
 import 'package:mediavore/core/network/tmdb_dio.dart';
+import 'package:mediavore/core/network/wikidata_dio.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/app_update_service.dart';
 import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
@@ -20,6 +21,9 @@ abstract class RegisterModule {
   @singleton
   @Named(githubDioName)
   Dio get githubDio => createGitHubDio();
+  @singleton
+  @Named(wikidataDioName)
+  Dio get wikidataDio => createWikidataDio();
   @singleton
   @Named(videoLinkDioName)
   Dio get videoLinkDio => createVideoLinkDio();

@@ -1,6 +1,7 @@
 import 'package:injectable/injectable.dart';
 import 'package:mediavore/features/books/data/datasources/book_remote_data_source.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
+import 'package:mediavore/features/books/domain/entities/book_author.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 
 /// Remote-backed implementation of [BookRepository].
@@ -30,6 +31,10 @@ class BookRepositoryImpl implements BookRepository {
     limit: limit,
     language: language,
   );
+
+  @override
+  Future<BookAuthor?> fetchAuthor(String authorKey) =>
+      remoteDataSource.fetchAuthor(authorKey);
 
   @override
   Future<List<Book>> fetchSubjectBooks(String subject, {int limit = 20}) =>
