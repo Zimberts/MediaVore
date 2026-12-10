@@ -5,6 +5,7 @@ import 'package:injectable/injectable.dart';
 import 'package:mediavore/core/network/tmdb_dio.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/app_update_service.dart';
+import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final GetIt locator = GetIt.instance;
@@ -19,6 +20,9 @@ abstract class RegisterModule {
   @singleton
   @Named(githubDioName)
   Dio get githubDio => createGitHubDio();
+  @singleton
+  @Named(videoLinkDioName)
+  Dio get videoLinkDio => createVideoLinkDio();
   @singleton
   bool get autoInit => true;
 

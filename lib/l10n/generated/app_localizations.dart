@@ -4557,11 +4557,83 @@ abstract class AppLocalizations {
   /// **'Video series'**
   String get manualMediaKindVideoSeries;
 
-  /// No description provided for @manualMediaFillFromTitle.
+  /// No description provided for @manualMediaFillTitle.
   ///
   /// In en, this message translates to:
-  /// **'Fill from…'**
-  String get manualMediaFillFromTitle;
+  /// **'Fill from a link'**
+  String get manualMediaFillTitle;
+
+  /// No description provided for @manualMediaFillHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefill the fields from a YouTube, Vimeo, Dailymotion or any other link.'**
+  String get manualMediaFillHint;
+
+  /// No description provided for @manualMediaFillUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Video link (URL)'**
+  String get manualMediaFillUrlLabel;
+
+  /// No description provided for @manualMediaFillButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get manualMediaFillButton;
+
+  /// No description provided for @manualMediaFillDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Fields filled from the link'**
+  String get manualMediaFillDone;
+
+  /// No description provided for @manualMediaFillErrorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is not valid.'**
+  String get manualMediaFillErrorInvalid;
+
+  /// No description provided for @manualMediaFillErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No video found at this link.'**
+  String get manualMediaFillErrorNotFound;
+
+  /// No description provided for @manualMediaFillErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this link. Check your connection and try again.'**
+  String get manualMediaFillErrorNetwork;
+
+  /// No description provided for @manualMediaFillErrorNoMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'No information could be found at this link.'**
+  String get manualMediaFillErrorNoMetadata;
+
+  /// No description provided for @manualMediaDuplicateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already added'**
+  String get manualMediaDuplicateTitle;
+
+  /// No description provided for @manualMediaDuplicateMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is already added from this link. Open it or fill the fields anyway?'**
+  String manualMediaDuplicateMessage(String title);
+
+  /// No description provided for @manualMediaDuplicateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get manualMediaDuplicateOpen;
+
+  /// No description provided for @manualMediaDuplicateFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill anyway'**
+  String get manualMediaDuplicateFill;
 
   /// No description provided for @manualMediaTitleLabel.
   ///
