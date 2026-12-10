@@ -125,6 +125,15 @@
   "dataRefetchRuntimesSubtitle": "Fetch missing runtimes and genres for your history.",
   "dataRefetchTitle": "Refetch Data",
   "dataRefetchMessage": "This will check your seen history and fetch any missing runtimes or genres from TMDb. This might take a while.",
+  "dataRefetchDone": "Missing data refetched.",
+  "dataRefetchFailed": "Couldn't refetch missing data: {reason}",
+  "@dataRefetchFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "dataExportAll": "Export All Data",
   "dataExportAllSubtitle": "Export seen, likes, notifications and lists as a single MDV file.",
   "dataSaveToDevice": "Save to device",
@@ -819,6 +828,7 @@
   },
   "progressSavingEntries": "Saving entries...",
   "progressImportComplete": "Import complete",
+  "progressReloadingCache": "Reloading cache after import...",
   "mediaKindMovie": "Movie",
   "mediaKindSeries": "Series",
   "mediaKindBook": "Book",
@@ -1125,6 +1135,32 @@
         "type": "String"
       }
     }
+  },
+  "listsImportNameTakenTitle": "A list with this name already exists",
+  "@listsImportNameTakenTitle": {
+    "description": "Title of the dialog shown when importing a list under an existing list name"
+  },
+  "listsImportNameTakenMessage": "The titles will be added to the existing list “{name}”, or imported into a new list.",
+  "@listsImportNameTakenMessage": {
+    "description": "Asks what to do when importing a list under an existing list name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "listsImportMergeInto": "Merge into “{name}”",
+  "@listsImportMergeInto": {
+    "description": "Action adding the imported titles to the existing list {name}",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "listsImportCreateNew": "Create a new list",
+  "@listsImportCreateNew": {
+    "description": "Action importing the titles under a new, free list name"
   },
   "profileActiveDays": "{count, plural, =0{No active days in the last 30 days} =1{1 active day in the last 30 days} other{{count} active days in the last 30 days}}",
   "@profileActiveDays": {
@@ -2098,7 +2134,26 @@
   "manualMediaKindTv": "Series",
   "manualMediaKindVideo": "Video",
   "manualMediaKindVideoSeries": "Video series",
-  "manualMediaFillFromTitle": "Fill from…",
+  "manualMediaFillTitle": "Fill from a link",
+  "manualMediaFillHint": "Prefill the fields from a YouTube, Vimeo, Dailymotion or any other link.",
+  "manualMediaFillUrlLabel": "Video link (URL)",
+  "manualMediaFillButton": "Fill",
+  "manualMediaFillDone": "Fields filled from the link",
+  "manualMediaFillErrorInvalid": "This link is not valid.",
+  "manualMediaFillErrorNotFound": "No video found at this link.",
+  "manualMediaFillErrorNetwork": "Could not load this link. Check your connection and try again.",
+  "manualMediaFillErrorNoMetadata": "No information could be found at this link.",
+  "manualMediaDuplicateTitle": "Already added",
+  "manualMediaDuplicateMessage": "“{title}” is already added from this link. Open it or fill the fields anyway?",
+  "@manualMediaDuplicateMessage": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "manualMediaDuplicateOpen": "Open",
+  "manualMediaDuplicateFill": "Fill anyway",
   "manualMediaTitleLabel": "Title *",
   "manualMediaTitleRequired": "Title is required",
   "manualMediaOriginalTitleLabel": "Original title",
@@ -2292,6 +2347,50 @@
   "manualBookPagesLabel": "Number of pages",
   "manualBookIsbnLabel": "ISBN",
   "manualBookIsbnInvalid": "Invalid ISBN",
+  "manualBookIsbnEmpty": "Enter an ISBN to look up",
+  "@manualBookIsbnEmpty": {
+    "description": "Hint when the ISBN lookup is triggered with an empty field."
+  },
+  "manualBookIsbnLookupTooltip": "Search the book by ISBN",
+  "@manualBookIsbnLookupTooltip": {
+    "description": "Tooltip of the ISBN lookup button of the manual book form."
+  },
+  "manualBookIsbnScanTooltip": "Scan the barcode",
+  "@manualBookIsbnScanTooltip": {
+    "description": "Tooltip of the barcode scan button of the manual book form."
+  },
+  "manualBookScanTitle": "Scan the barcode",
+  "@manualBookScanTitle": {
+    "description": "Title of the camera sheet that scans a book barcode."
+  },
+  "manualBookScanHint": "Point the camera at the barcode on the back of the book",
+  "@manualBookScanHint": {
+    "description": "Hint shown in the barcode scan sheet."
+  },
+  "manualBookIsbnNotFound": "No book found for this ISBN, fill the form by hand",
+  "@manualBookIsbnNotFound": {
+    "description": "Message when the ISBN lookup returns no book."
+  },
+  "manualBookLookupError": "Could not look up this ISBN. Check your connection and try again.",
+  "@manualBookLookupError": {
+    "description": "Message when the ISBN lookup fails because of a network or server error."
+  },
+  "manualBookAddToLibrary": "Add this book",
+  "@manualBookAddToLibrary": {
+    "description": "Dialog action adding the found book directly to the library."
+  },
+  "manualBookFillForm": "Fill the form",
+  "@manualBookFillForm": {
+    "description": "Dialog action prefilling the form with the found book, keeping the manual save."
+  },
+  "manualBookFoundInCatalogue": "This book is in the catalogue: add it directly or use it to fill the form.",
+  "@manualBookFoundInCatalogue": {
+    "description": "Message of the dialog on a found book, which can be added to the library directly or used to prefill the form."
+  },
+  "manualBookAlreadyInLibrary": "Already in your library",
+  "@manualBookAlreadyInLibrary": {
+    "description": "Message when the found book is already in the library."
+  },
   "homeUpdateBookPage": "Update the page of {title}",
   "@homeUpdateBookPage": {
     "placeholders": {

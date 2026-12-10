@@ -32,6 +32,10 @@ class ExportEnvelope {
   /// Series streaks the user excluded from Quick Add.
   final List<QuickAddOptOutModel> optOuts;
 
+  /// Series in an active rewatch cycle, keyed by series id with the start of
+  /// the current cycle (`rewatch.csv`). Empty when nothing is being rewatched.
+  final Map<int, DateTime> rewatchStarts;
+
   /// Manually added media items (negative local IDs).
   final List<ManualMediaModel> manualMedia;
 
@@ -68,6 +72,7 @@ class ExportEnvelope {
     List<QuickAddItemModel>? quickAdd,
     Map<String, List<MediaListItem>>? lists,
     List<QuickAddOptOutModel>? optOuts,
+    Map<int, DateTime>? rewatchStarts,
     List<ManualMediaModel>? manualMedia,
     List<BookModel>? books,
     List<BookReadRecord>? bookReads,
@@ -78,6 +83,7 @@ class ExportEnvelope {
        quickAdd = quickAdd ?? [],
        lists = lists ?? {},
        optOuts = optOuts ?? [],
+       rewatchStarts = rewatchStarts ?? {},
        manualMedia = manualMedia ?? [],
        books = books ?? [],
        bookReads = bookReads ?? [],
@@ -226,6 +232,17 @@ class ExportEnvelope {
         ]);
       }
       _addCsv(archive, 'optouts.csv', optOutRows);
+    }
+
+    // rewatch.csv
+    if (rewatchStarts.isNotEmpty) {
+      final rewatchRows = <List<dynamic>>[
+        ['tmdbId', 'rewatchStart'],
+      ];
+      for (final entry in rewatchStarts.entries) {
+        rewatchRows.add([entry.key, _date(entry.value)]);
+      }
+      _addCsv(archive, 'rewatch.csv', rewatchRows);
     }
 
     // manualmedia.csv
@@ -548,6 +565,14 @@ class ExportEnvelope {
       );
     }
 
+    final rewatchStarts = <int, DateTime>{};
+    for (final r in _RowReader.rowsOf('rewatch.csv', tables, warnings)) {
+      final id = r.tmdbId();
+      final start = r.requiredDate('rewatchStart');
+      if (id == null || start == null) continue;
+      rewatchStarts[id] = start;
+    }
+
     final manualMedia = <ManualMediaModel>[];
     for (final r in _RowReader.rowsOf('manualmedia.csv', tables, warnings)) {
       final localId = r.optInt('localId');
@@ -640,6 +665,7 @@ class ExportEnvelope {
       quickAdd: quickAdd,
       lists: lists,
       optOuts: optOuts,
+      rewatchStarts: rewatchStarts,
       manualMedia: manualMedia,
       books: books,
       bookReads: bookReads,
@@ -712,6 +738,7 @@ class ExportEnvelope {
     'quickadd.csv',
     'lists.csv',
     'optouts.csv',
+    'rewatch.csv',
     'manualmedia.csv',
     'books.csv',
     'book_reads.csv',

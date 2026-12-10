@@ -53,13 +53,14 @@ Run from the repo root:
 ```bash
 flutter doctor                                            # check environment
 flutter pub get                                           # install deps
-dart run build_runner build                               # REQUIRED after fresh clone
+dart run build_runner build                               # generate code (needed after a clone)
 flutter analyze                                           # lint
 flutter test                                              # tests
 ```
 
 `build_runner` regenerates gitignored Isar `*.g.dart` and injectable
-`injection.config.dart`. Always run it after a fresh clone or when models/DI change.
+`injection.config.dart`, so the app does not compile after a fresh clone or a model/DI
+change until it runs.
 
 ## Conventions
 
@@ -67,11 +68,12 @@ flutter test                                              # tests
   commit message **and** every PR title. Types `feat`/`fix`/`docs`/`style`/`refactor`/`perf`/
   `test`/`build`/`ci`/`chore`/`revert`/`bump`; scope optional and free (feature name, e.g.
   `export`, `media_details`, `back`). Details in `.ai/rules/commits.md`.
-- **Language & Clean Code** — Strictly English for all code (class names, methods, variables,
-  comments, test descriptions) and commit messages/PR titles. Zero code duplication: never
-  introduce duplicate French aliases, dual-language boilerplate, or redundant definitions. All
-  user-facing UI text is localized via `.arb` files (`app_en.arb` template and `app_fr.arb`),
-  never hardcoded strings in code.
+- **Language** — Code (class names, methods, variables, comments, test descriptions), commit
+  messages and PR titles are in English. French exists only as a translation: user-facing
+  text goes through the `.arb` files (`app_en.arb` template and `app_fr.arb`), so there are
+  no French aliases, dual-language code or hardcoded UI strings.
+- **No duplication** — Reuse an existing helper or definition instead of copying it; a second
+  copy drifts from the first.
 - **Branches** — readable, referencing the issue: `<type>/<issue>-<slug>`, e.g.
   `feat/233-readable-export-filename`.
 - **Documentation** — Keep `README.md` (English) and `README.fr.md` (French) in sync when
@@ -111,49 +113,5 @@ Optional AI review before a PR: `DOCS/code-review.md` (Open Code Review, rules i
 CI (`.github/workflows/ci.yml`, Flutter pinned there) runs on every PR: `build_runner`, `flutter analyze --no-fatal-infos`, `tool/check_unused_l10n.dart` (fails on ARB keys no Dart file reads: delete a string with the code that used it), `dart format --set-exit-if-changed lib test`, `flutter test --coverage`, then `tool/check_coverage.dart` (fails below the minimum in `tool/coverage_threshold.txt`; raise it when coverage goes up, never lower it to pass). `pr-title.yml` checks the PR title and every commit subject
 against Conventional Commits. `release.yml` runs on every push to `main`: `ci.yml` analyze/test, then release-please (release PR `chore(release): vX.Y.Z`; merging it tags and builds the APK + AAB, checked for 16 KB page alignment by `tool/check_16kb_alignment.sh`). Never bump `version:` or push tags by hand; see `DOCS/releasing.md`.
 
-### Stacked PRs & Restacking After Squash Merge
-
-PRs are merged into `main` via **Squash and Merge** (required by `release-please` so each PR title becomes a single commit on `main`).
-When a parent branch `A` is squash-merged, its squashed commit arrives on `main` with a brand new SHA. Stacked child branches (`main` ← `A` ← `B` ← `C`) still contain the original un-squashed commits of `A`. A standard merge or naive rebase replays those commits and triggers false conflicts.
-
-**Procedure to update stacked branches after parent merge:**
-
-1. **One-time Git setup:**
-   ```bash
-   git config --global rebase.updateRefs true
-   ```
-   Keep "Automatically delete head branches" enabled on GitHub so merged parent branches trigger automatic retargeting of child PRs to `main`.
-
-2. **Rebase child branch using `--onto`:**
-   ```bash
-   git fetch origin
-   git rebase --onto origin/main <old-parent-tip-or-branch> <child-branch>
-   ```
-   - For a single child `feat/302-xxx` previously based on `feat/301-xxx`:
-     ```bash
-     git checkout feat/302-xxx
-     git rebase --onto origin/main <old-tip-of-301> feat/302-xxx
-     ```
-   - For a multi-level stack (`main` ← `A` ← `B` ← `C`), checkout the **top** of the stack (`C`) with `rebase.updateRefs true`:
-     ```bash
-     git switch feat/303-xxx
-     git rebase --onto origin/main <old-tip-of-301>
-     ```
-     `--update-refs` automatically moves intermediate branch refs (`B`) along with `C`.
-   - If the local parent branch ref was already deleted, find `<old-parent-tip>` via `git merge-base` or the last commit SHA of the parent branch from its PR.
-
-3. **Verify clean commit log:**
-   ```bash
-   git log --oneline --graph origin/main..<child-branch>
-   ```
-   Must display **only** the commits specific to the child branch(es), without replaying squashed parent commits.
-
-4. **Force push with lease:**
-   ```bash
-   git push --force-with-lease origin <child-branch>
-   # If stacked branches were updated via updateRefs:
-   git push --force-with-lease origin feat/302-xxx feat/303-xxx
-   ```
-
-5. **Merge order:**
-   Always merge in topological order (parent first, child next), one PR at a time. Keep dependency stacks shallow (2-3 levels max). Once a foundation PR is merged, branch new work directly off `main`.
+PRs are squash-merged into `main` (release-please needs one commit per PR title). To restack
+child branches after a parent PR is squash-merged, follow `DOCS/stacked-prs.md`.

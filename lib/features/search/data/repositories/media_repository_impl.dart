@@ -28,6 +28,7 @@ import 'package:mediavore/features/search/data/services/notification_refresh_ser
 import 'package:mediavore/features/search/data/services/quick_add_service.dart';
 import 'package:mediavore/features/search/data/services/repository_lifecycle.dart';
 import 'package:mediavore/features/search/data/services/seen_service.dart';
+import 'package:mediavore/features/search/data/services/series_rewatch_store.dart';
 import 'package:mediavore/features/search/domain/entities/search_filters.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +70,7 @@ class MediaRepositoryImpl implements MediaRepository {
   late final CacheWarmupService _warmup;
   late final ImportExportService _importExport;
   late final RepositoryLifecycle _lifecycle;
+  late final SeriesRewatchStore _rewatchStore;
 
   /// Creates a new instance of [MediaRepositoryImpl].
   MediaRepositoryImpl({
@@ -83,6 +85,7 @@ class MediaRepositoryImpl implements MediaRepository {
     this.prefs,
     bool autoInit = true,
   }) {
+    _rewatchStore = SeriesRewatchStore(prefs);
     _details = MediaDetailsService(
       remoteDataSource: remoteDataSource,
       cache: cache,
@@ -131,6 +134,7 @@ class MediaRepositoryImpl implements MediaRepository {
       manualMediaDataSource: manualMediaDataSource,
       bookDataSource: bookDataSource,
       localeService: localeService,
+      rewatchStore: _rewatchStore,
     );
     _lifecycle = RepositoryLifecycle(
       cache: cache,
@@ -822,24 +826,15 @@ class MediaRepositoryImpl implements MediaRepository {
   }
 
   @override
-  DateTime? getSeriesRewatchStart(int tmdbId) {
-    final str = prefs?.getString('series_rewatch_start_$tmdbId');
-    if (str == null) return null;
-    return DateTime.tryParse(str);
-  }
+  DateTime? getSeriesRewatchStart(int tmdbId) => _rewatchStore.get(tmdbId);
 
   @override
-  Future<void> setSeriesRewatchStart(int tmdbId, DateTime date) async {
-    await prefs?.setString(
-      'series_rewatch_start_$tmdbId',
-      date.toIso8601String(),
-    );
-  }
+  Future<void> setSeriesRewatchStart(int tmdbId, DateTime date) =>
+      _rewatchStore.set(tmdbId, date);
 
   @override
-  Future<void> clearSeriesRewatchStart(int tmdbId) async {
-    await prefs?.remove('series_rewatch_start_$tmdbId');
-  }
+  Future<void> clearSeriesRewatchStart(int tmdbId) =>
+      _rewatchStore.clear(tmdbId);
 
   @override
   Future<ManualMedia> createManualMedia({
@@ -918,7 +913,7 @@ class MediaRepositoryImpl implements MediaRepository {
         localId,
         existing.kind.mediaType.name,
       );
-      await prefs?.remove('series_rewatch_start_$localId');
+      await _rewatchStore.clear(localId);
     }
     await ds.deleteByLocalId(localId);
   }

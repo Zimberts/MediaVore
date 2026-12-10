@@ -61,6 +61,7 @@ class AppPalette {
        onDanger = const Color(0xFFFFFFFF),
        // Darker than the prototype (#1E7A3A) to reach 4.5:1 on every surface2.
        success = const Color(0xFF1A6B33),
+       onSuccess = const Color(0xFFFFFFFF),
        warning = const Color(0xFF7A4F00);
 
   const AppPalette._dark({
@@ -86,6 +87,7 @@ class AppPalette {
        danger = const Color(0xFFFF9B8A),
        onDanger = const Color(0xFF121110),
        success = const Color(0xFF86D69C),
+       onSuccess = const Color(0xFF121110),
        warning = const Color(0xFFF2C063);
 
   // Core V1 Design Palettes
@@ -323,6 +325,7 @@ class AppPalette {
   final Color danger;
   final Color onDanger;
   final Color success;
+  final Color onSuccess;
 
   /// Not part of the design prototype: kept for the existing screens that
   /// signal "not released yet" / "offline" until they are redesigned.
@@ -354,6 +357,7 @@ class AppPalette {
     danger: danger,
     onDanger: onDanger,
     success: success,
+    onSuccess: onSuccess,
     warning: warning,
   );
 }
@@ -383,6 +387,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
   final Color danger;
   final Color onDanger;
   final Color success;
+  final Color onSuccess;
   final Color warning;
 
   const AppThemeExtension({
@@ -406,6 +411,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     required this.danger,
     required this.onDanger,
     required this.success,
+    required this.onSuccess,
     required this.warning,
   });
 
@@ -461,6 +467,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
     Color? danger,
     Color? onDanger,
     Color? success,
+    Color? onSuccess,
     Color? warning,
   }) {
     return AppThemeExtension(
@@ -484,6 +491,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       danger: danger ?? this.danger,
       onDanger: onDanger ?? this.onDanger,
       success: success ?? this.success,
+      onSuccess: onSuccess ?? this.onSuccess,
       warning: warning ?? this.warning,
     );
   }
@@ -512,6 +520,7 @@ class AppThemeExtension extends ThemeExtension<AppThemeExtension> {
       danger: Color.lerp(danger, other.danger, t)!,
       onDanger: Color.lerp(onDanger, other.onDanger, t)!,
       success: Color.lerp(success, other.success, t)!,
+      onSuccess: Color.lerp(onSuccess, other.onSuccess, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
     );
   }

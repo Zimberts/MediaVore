@@ -43,6 +43,10 @@ const int _inProgress = 100;
 /// Series excluded from Quick Add after S1E1, alerts on.
 const int _excluded = 200;
 
+/// Start of the active rewatch cycle of [_inProgress]: after its S1E1-E3
+/// history, which the cycle restarts from.
+final DateTime _rewatchStart = DateTime.utc(2024, 7, 3, 20);
+
 const String _customList = 'Weekend';
 
 MediaItem _movie(int id) => MediaItem(
@@ -112,6 +116,12 @@ Future<void> _seedExtras(WidgetTester tester, TestApp app) async {
   await _settle(
     tester,
     repository.optOutSeries(_excluded, seasonNumber: 1, episodeNumber: 2),
+  );
+  // A series in an active rewatch cycle, started like the app does (the
+  // provider persists through the repository).
+  await _settle(
+    tester,
+    repository.setSeriesRewatchStart(_inProgress, _rewatchStart),
   );
   // What a user action would have reloaded (it may fetch TMDB: fake time).
   await _settle(tester, _search(tester).reloadSavedTitles());
@@ -409,6 +419,11 @@ void registerExportImportJourney() {
         await _import(tester, picker, _file(fileName, bytes));
         expect(await _snapshot(tester, app), before);
         expect(_screens(tester), screens);
+        // The active rewatch cycle survived the reinstall + import.
+        expect(
+          app.repository.getSeriesRewatchStart(_inProgress),
+          _rewatchStart,
+        );
         await _pumpUntil(
           tester,
           () => _achievements(tester).length == achievements.length,

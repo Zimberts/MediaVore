@@ -119,7 +119,9 @@ void main() {
         expect(colors.movie, palette.movie);
         expect(colors.onSeries, palette.onSeries);
         expect(colors.danger, palette.danger);
+        expect(colors.onDanger, palette.onDanger);
         expect(colors.success, palette.success);
+        expect(colors.onSuccess, palette.onSuccess);
         expect(colors.stateOutline, palette.text2);
       });
 

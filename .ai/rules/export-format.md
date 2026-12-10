@@ -15,7 +15,7 @@ sync** — any schema change must update both.
 
 - `meta.csv` — `version`, `exportedAt`, `source`.
 - `seen.csv`, `likes.csv`, `notifications.csv`, `quickadd.csv`, `lists.csv`, `optouts.csv`,
-  `manualmedia.csv`, `books.csv`, `book_reads.csv`.
+  `rewatch.csv`, `manualmedia.csv`, `books.csv`, `book_reads.csv`.
 - New files are additive (no version bump): older apps ignore entry names they don't know.
 
 ## Schema rules

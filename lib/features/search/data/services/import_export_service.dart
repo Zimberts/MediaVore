@@ -15,6 +15,7 @@ import 'package:mediavore/features/media_details/data/models/quick_add_item_mode
 import 'package:mediavore/features/media_details/data/models/quick_add_opt_out_model.dart';
 import 'package:mediavore/features/media_details/data/models/seen_item_model.dart';
 import 'package:mediavore/features/search/data/services/media_details_service.dart';
+import 'package:mediavore/features/search/data/services/series_rewatch_store.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 
 /// Export of every user collection to an archive, and atomic import of one.
@@ -32,12 +33,17 @@ class ImportExportService {
   /// Language of the progress messages; `null` uses the fallback language.
   final LocaleService? localeService;
 
+  /// Series rewatch starts, persisted in SharedPreferences; `null` exports no
+  /// rewatch and imports none.
+  final SeriesRewatchStore? rewatchStore;
+
   ImportExportService({
     required this.localDataSource,
     required this.details,
     this.manualMediaDataSource,
     this.bookDataSource,
     this.localeService,
+    this.rewatchStore,
   });
 
   /// Strings for progress messages, in the current app language.
@@ -71,6 +77,7 @@ class ImportExportService {
       quickAdd: quickAddModels,
       lists: lists,
       optOuts: optOutModels,
+      rewatchStarts: rewatchStore?.getAll() ?? {},
       manualMedia: manualModels,
       books: bookModels,
       bookReads: bookReads,
@@ -103,6 +110,7 @@ class ImportExportService {
       quickAdd: envelope.quickAdd,
       lists: envelope.lists,
       optOuts: envelope.optOuts,
+      rewatchStarts: envelope.rewatchStarts,
     );
 
     await localDataSource.importAll(
@@ -118,6 +126,11 @@ class ImportExportService {
       bookReads: envelope.bookReads,
     );
     await manualMediaDataSource?.syncCounter();
+    // A category is only imported when its CSV file is present: an archive
+    // without rewatch starts leaves the local ones intact, even in replace.
+    if (remapped.rewatchStarts.isNotEmpty) {
+      await rewatchStore?.importAll(remapped.rewatchStarts, mode: mode);
+    }
     onProgress?.call(1.0, _l10n.progressImportComplete);
   }
 
@@ -130,6 +143,7 @@ class ImportExportService {
       List<QuickAddItemModel> quickAdd,
       Map<String, List<MediaListItem>> lists,
       List<QuickAddOptOutModel> optOuts,
+      Map<int, DateTime> rewatchStarts,
     })
   >
   _remapManualIdsIfNeeded({
@@ -141,6 +155,7 @@ class ImportExportService {
     required List<QuickAddItemModel> quickAdd,
     required Map<String, List<MediaListItem>> lists,
     required List<QuickAddOptOutModel> optOuts,
+    required Map<int, DateTime> rewatchStarts,
   }) async {
     if (mode == ImportMode.replace ||
         manualMedia.isEmpty ||
@@ -153,6 +168,7 @@ class ImportExportService {
         quickAdd: quickAdd,
         lists: lists,
         optOuts: optOuts,
+        rewatchStarts: rewatchStarts,
       );
     }
 
@@ -217,6 +233,7 @@ class ImportExportService {
         quickAdd: quickAdd,
         lists: lists,
         optOuts: optOuts,
+        rewatchStarts: rewatchStarts,
       );
     }
 
@@ -291,6 +308,10 @@ class ImportExportService {
             optedOutAt: o.optedOutAt,
           ),
       ],
+      rewatchStarts: {
+        for (final entry in rewatchStarts.entries)
+          remap(entry.key): entry.value,
+      },
     );
   }
 

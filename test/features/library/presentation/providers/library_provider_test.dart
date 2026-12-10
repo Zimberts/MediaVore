@@ -265,6 +265,52 @@ void main() {
           '7:tv',
         ]);
       });
+
+      test('should keep the received order when sharing a list whose manual '
+          'order is neither sorted nor grouped by type', () async {
+        await provider.init();
+        // None of the imported titles are known locally: the cache returns a
+        // placeholder for each one, in key order.
+        when(
+          () => mockRepository.getCachedMediaItems(any()),
+        ).thenAnswer((_) async => [for (var i = 0; i < 6; i++) null]);
+
+        await provider.importList('Shared', [
+          '500:movie',
+          '300:tv',
+          '900:movie',
+          '90:tv',
+          '2110000:movie',
+          '2110000:tv',
+        ]);
+
+        final added =
+            verify(
+                  () => mockRepository.addAllToList(captureAny(), 'Shared'),
+                ).captured.single
+                as List<MediaItem>;
+        // The repository receives the entries in the exact shared order.
+        expect(
+          [for (final item in added) '${item.id}:${item.mediaType.name}'],
+          [
+            '500:movie',
+            '300:tv',
+            '900:movie',
+            '90:tv',
+            '2110000:movie',
+            '2110000:tv',
+          ],
+        );
+        // And the list keeps that order once stored.
+        expect(provider.getListEntriesCached('Shared'), [
+          '500:movie',
+          '300:tv',
+          '900:movie',
+          '90:tv',
+          '2110000:movie',
+          '2110000:tv',
+        ]);
+      });
     });
 
     group('moveItems', () {

@@ -157,6 +157,7 @@ class _SwipeCardState extends State<SwipeCard>
     required IconData icon,
     required String label,
     required Color color,
+    required Color foreground,
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -167,12 +168,12 @@ class _SwipeCardState extends State<SwipeCard>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.white, size: 24),
+          Icon(icon, color: foreground, size: 24),
           const SizedBox(width: 8),
           Text(
             label.toUpperCase(),
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: foreground,
               fontWeight: FontWeight.bold,
               fontSize: 16,
             ),
@@ -266,6 +267,7 @@ class _SwipeCardState extends State<SwipeCard>
                           icon: Icons.check,
                           label: context.l10n.swiperAdd,
                           color: primary,
+                          foreground: context.appColors.onPrimary,
                         ),
                       ),
                     ),
@@ -280,6 +282,7 @@ class _SwipeCardState extends State<SwipeCard>
                           icon: Icons.close,
                           label: context.l10n.swiperDiscard,
                           color: error,
+                          foreground: context.appColors.onDanger,
                         ),
                       ),
                     ),
@@ -296,6 +299,7 @@ class _SwipeCardState extends State<SwipeCard>
                             icon: Icons.visibility_outlined,
                             label: context.l10n.seenSeen,
                             color: success,
+                            foreground: context.appColors.onSuccess,
                           ),
                         ),
                       ),

@@ -325,6 +325,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre historique sera analysé et les durées ou genres manquants seront récupérés depuis TMDb. Cela peut prendre un moment.';
 
   @override
+  String get dataRefetchDone => 'Données manquantes récupérées.';
+
+  @override
+  String dataRefetchFailed(String reason) {
+    return 'Impossible de récupérer les données manquantes : $reason';
+  }
+
+  @override
   String get dataExportAll => 'Exporter toutes les données';
 
   @override
@@ -1336,6 +1344,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get progressImportComplete => 'Import terminé';
 
   @override
+  String get progressReloadingCache =>
+      'Rechargement du cache après l\'import...';
+
+  @override
   String get mediaKindMovie => 'Film';
 
   @override
@@ -1666,6 +1678,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String libraryListNameTaken(String name) {
     return 'Une liste nommée « $name » existe déjà';
   }
+
+  @override
+  String get listsImportNameTakenTitle => 'Une liste porte déjà ce nom';
+
+  @override
+  String listsImportNameTakenMessage(String name) {
+    return 'Les éléments seront ajoutés à la liste existante « $name », ou importés dans une nouvelle liste.';
+  }
+
+  @override
+  String listsImportMergeInto(String name) {
+    return 'Fusionner dans « $name »';
+  }
+
+  @override
+  String get listsImportCreateNew => 'Créer une nouvelle liste';
 
   @override
   String profileActiveDays(int count) {
@@ -2996,7 +3024,48 @@ class AppLocalizationsFr extends AppLocalizations {
   String get manualMediaKindVideoSeries => 'Série de vidéos';
 
   @override
-  String get manualMediaFillFromTitle => 'Remplir depuis…';
+  String get manualMediaFillTitle => 'Remplir depuis un lien';
+
+  @override
+  String get manualMediaFillHint =>
+      'Remplissez les champs depuis un lien YouTube, Vimeo, Dailymotion ou tout autre lien.';
+
+  @override
+  String get manualMediaFillUrlLabel => 'Lien de la vidéo (URL)';
+
+  @override
+  String get manualMediaFillButton => 'Remplir';
+
+  @override
+  String get manualMediaFillDone => 'Champs remplis depuis le lien';
+
+  @override
+  String get manualMediaFillErrorInvalid => 'Ce lien n\'est pas valide.';
+
+  @override
+  String get manualMediaFillErrorNotFound => 'Aucune vidéo trouvée à ce lien.';
+
+  @override
+  String get manualMediaFillErrorNetwork =>
+      'Impossible de charger ce lien. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get manualMediaFillErrorNoMetadata =>
+      'Aucune information trouvée à ce lien.';
+
+  @override
+  String get manualMediaDuplicateTitle => 'Déjà ajouté';
+
+  @override
+  String manualMediaDuplicateMessage(String title) {
+    return '« $title » est déjà ajouté depuis ce lien. Ouvrir ou remplir les champs quand même ?';
+  }
+
+  @override
+  String get manualMediaDuplicateOpen => 'Ouvrir';
+
+  @override
+  String get manualMediaDuplicateFill => 'Remplir quand même';
 
   @override
   String get manualMediaTitleLabel => 'Titre *';
@@ -3247,6 +3316,42 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get manualBookIsbnInvalid => 'ISBN invalide';
+
+  @override
+  String get manualBookIsbnEmpty => 'Saisissez un ISBN à rechercher';
+
+  @override
+  String get manualBookIsbnLookupTooltip => 'Rechercher le livre par ISBN';
+
+  @override
+  String get manualBookIsbnScanTooltip => 'Scanner le code-barres';
+
+  @override
+  String get manualBookScanTitle => 'Scanner le code-barres';
+
+  @override
+  String get manualBookScanHint => 'Visez le code-barres au dos du livre';
+
+  @override
+  String get manualBookIsbnNotFound =>
+      'Aucun livre trouvé pour cet ISBN, remplissez le formulaire à la main';
+
+  @override
+  String get manualBookLookupError =>
+      'Impossible de rechercher cet ISBN. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get manualBookAddToLibrary => 'Ajouter ce livre';
+
+  @override
+  String get manualBookFillForm => 'Remplir le formulaire';
+
+  @override
+  String get manualBookFoundInCatalogue =>
+      'Ce livre est dans le catalogue : ajoutez-le directement ou utilisez-le pour remplir le formulaire.';
+
+  @override
+  String get manualBookAlreadyInLibrary => 'Déjà dans votre bibliothèque';
 
   @override
   String homeUpdateBookPage(String title) {
