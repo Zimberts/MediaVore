@@ -36,16 +36,33 @@ footer link on the landing page and is split from `.tracking-source/pr_dependenc
 into `index.html`, `styles.css`, `sync-core.js`, `snapshot.js` and `app.js` (relative URLs
 only, since the site is served under `/MediaVore/`).
 
-- Live data comes from the GitHub API; the page still syncs live on load every 2 minutes.
+- Live data comes from the GitHub API with an **incremental sync**: every load or manual
+  refresh fetches only the open issues (`issues?state=open`) and open PRs (`pulls?state=open`),
+  merges them into the local cache, and refreshes CI/reviews only for open PRs whose head moved
+  or whose checks are still running (a handful of API calls per refresh). The number of API calls
+  is shown in the sync label's tooltip and in `console.info`.
+- On first load the page opens on the **home view**: the dependency graph scoped to the
+  **current version** (`vX.Y.Z` labels, the current one detected from `snapshot.js`'s
+  `SNAPSHOT_RELEASED_VERSION`), open issues with a PR that is open or not yet merged. The chosen
+  view (graph/cards/table) is persisted in `localStorage`.
+- The **« Charger l'historique »** button runs the heavier work out of the sync loop, on demand:
+  it loads the closed issues/PRs once (then only changes since the last full load via `since=`),
+  backfills CI status for closed PRs (10 per click), and marks the open cases that disappeared
+  from the open lists for re-verification. Switching the version filter to « Toutes les versions »
+  or the issue filter to « Issues Fermées » triggers it automatically.
 - `snapshot.js` is a generated snapshot of public GitHub data used as a fallback when the API
   is rate-limited. It is **not versioned** (see the root `.gitignore`): `scripts/fetch-snapshot.mjs`
   regenerates it at build time (`prebuild` / `predev`, also `npm run snapshot` on demand). It uses
   `GITHUB_TOKEN` when the environment variable is present, and falls back to an empty snapshot
-  (with a warning) when the GitHub API fails, so the build never fails because of GitHub.
+  (with a warning) when the GitHub API fails, so the build never fails because of GitHub. It also
+  writes `SNAPSHOT_RELEASED_VERSION` (read from the repo's `.release-please-manifest.json`).
 - `sync-core.js` is the shared pure merging core (GitHub issues/PRs → dashboard cases) used both
-  by `app.js` at runtime and by `scripts/fetch-snapshot.mjs` at build time.
+  by `app.js` at runtime and by `scripts/fetch-snapshot.mjs` at build time. It also holds the
+  version helpers (`versionLabels`, `currentVersion`, `compareSemver`) and the stale-open
+  detection (whole cases and the linked PRs inside them) used by the incremental sync.
 - A GitHub token entered in the page's token modal (stored in `localStorage`) is optional and
-  client-side only: it is sent only to `api.github.com`.
+  client-side only: it is sent only to `api.github.com`. Without it, the incremental sync still
+  works within the unauthenticated API quota.
 
 ## Adding a new language
 
