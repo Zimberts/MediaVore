@@ -388,6 +388,56 @@ const Map<String, String> embeddedTextFixtures = {
   "total_results": 10000
 }
 ''',
+  'video_links/vimeo_oembed.json': r'''{
+  "type": "video",
+  "version": "1.0",
+  "provider_name": "Vimeo",
+  "provider_url": "https://vimeo.com/",
+  "title": "The New Vimeo Player",
+  "author_name": "Vimeo Staff",
+  "author_url": "https://vimeo.com/staff",
+  "is_plus": "0",
+  "account_type": "staff",
+  "html": "<iframe src=\"https://player.vimeo.com/video/76979871\" width=\"480\" height=\"270\" frameborder=\"0\"></iframe>",
+  "width": 480,
+  "height": 270,
+  "duration": 95,
+  "description": "This is a video about the brand new player.",
+  "thumbnail_url": "https://i.vimeocdn.com/video/511693042_295x166.webp",
+  "thumbnail_width": 295,
+  "thumbnail_height": 166,
+  "thumbnail_url_with_play_button": "https://i.vimeocdn.com/filter/overlay?src0=https%3A%2F%2Fi.vimeocdn.com%2Fvideo%2F511693042_295x166.webp&src1=https%3A%2F%2Ff.vimeocdn.com%2Fimages%2Fv6%2Fplay.png",
+  "upload_date": "2015-04-12 09:14:11",
+  "video_id": 76979871,
+  "uri": "/videos/76979871"
+}
+''',
+  'video_links/youtube_oembed.json': r'''{
+  "title": "Rick Astley - Never Gonna Give You Up (Official Music Video)",
+  "author_name": "Rick Astley",
+  "author_url": "https://www.youtube.com/@RickAstleyYT",
+  "type": "video",
+  "height": 113,
+  "width": 200,
+  "version": "1.0",
+  "provider_name": "YouTube",
+  "provider_url": "https://www.youtube.com/",
+  "thumbnail_height": 360,
+  "thumbnail_width": 480,
+  "thumbnail_url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+  "html": "<iframe width=\"480\" height=\"270\" src=\"https://www.youtube.com/embed/dQw4w9WgXcQ\" frameborder=\"0\" allowfullscreen></iframe>"
+}
+''',
+  'video_links/dailymotion.json': r'''{
+  "id": "x378hbb",
+  "title": "The Dailymotion Video",
+  "description": "A video hosted on Dailymotion with a description.",
+  "thumbnail_720_url": "https://s2.dmcdn.net/v/CUkP21/x720",
+  "owner.screenname": "Dailymotion Creator",
+  "duration": 213,
+  "created_time": 1577836800
+}
+''',
   'wikidata/adaptations_fwd.json': r'''{
   "head" : {
     "vars" : [ "film", "filmLabel", "movieId", "tvId" ]

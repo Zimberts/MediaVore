@@ -37,3 +37,13 @@ class ConfigurationException extends AppException {
 class InvalidMediaIdException extends AppException {
   const InvalidMediaIdException(super.message, [super.cause]);
 }
+
+/// Why a video link could not be resolved to media metadata.
+enum VideoLinkFailure { invalidUrl, notFound, network, noMetadata }
+
+/// Exception thrown when resolving a video link to metadata fails.
+class VideoLinkException extends AppException {
+  final VideoLinkFailure reason;
+
+  const VideoLinkException(this.reason, super.message, [super.cause]);
+}

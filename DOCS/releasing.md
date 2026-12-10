@@ -68,6 +68,9 @@ Run it locally on a build with `tool/check_16kb_alignment.sh build/app/outputs/f
 release-please creates the release; the `github-release` job of the same run then attaches
 `mediavore-vX.Y.Z.apk`, `mediavore-vX.Y.Z.apk.sha256`, and the stable aliases `mediavore.apk` /
 `mediavore.apk.sha256`, and appends the SHA-256 to the notes.
+The job then fails the run if `releases/latest/download/mediavore.apk` (or its `.sha256`) does
+not answer HTTP 200 for the latest release; a manual run of `release.yml` on the tag re-attaches
+the assets.
 The `pages` job then runs `.github/workflows/pages.yml` to rebuild and deploy the showcase website
 (`site/`) with the new version, release date, file size, and SHA-256 fingerprint.
 The release is therefore visible a few minutes before its APK. The job is idempotent

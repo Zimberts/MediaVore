@@ -325,6 +325,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'This will check your seen history and fetch any missing runtimes or genres from TMDb. This might take a while.';
 
   @override
+  String get dataRefetchDone => 'Missing data refetched.';
+
+  @override
+  String dataRefetchFailed(String reason) {
+    return 'Couldn\'t refetch missing data: $reason';
+  }
+
+  @override
   String get dataExportAll => 'Export All Data';
 
   @override
@@ -1312,6 +1320,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get progressImportComplete => 'Import complete';
 
   @override
+  String get progressReloadingCache => 'Reloading cache after import...';
+
+  @override
   String get mediaKindMovie => 'Movie';
 
   @override
@@ -1641,6 +1652,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String libraryListNameTaken(String name) {
     return 'A list named “$name” already exists';
   }
+
+  @override
+  String get listsImportNameTakenTitle =>
+      'A list with this name already exists';
+
+  @override
+  String listsImportNameTakenMessage(String name) {
+    return 'The titles will be added to the existing list “$name”, or imported into a new list.';
+  }
+
+  @override
+  String listsImportMergeInto(String name) {
+    return 'Merge into “$name”';
+  }
+
+  @override
+  String get listsImportCreateNew => 'Create a new list';
 
   @override
   String profileActiveDays(int count) {
@@ -2967,7 +2995,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualMediaKindVideoSeries => 'Video series';
 
   @override
-  String get manualMediaFillFromTitle => 'Fill from…';
+  String get manualMediaFillTitle => 'Fill from a link';
+
+  @override
+  String get manualMediaFillHint =>
+      'Prefill the fields from a YouTube, Vimeo, Dailymotion or any other link.';
+
+  @override
+  String get manualMediaFillUrlLabel => 'Video link (URL)';
+
+  @override
+  String get manualMediaFillButton => 'Fill';
+
+  @override
+  String get manualMediaFillDone => 'Fields filled from the link';
+
+  @override
+  String get manualMediaFillErrorInvalid => 'This link is not valid.';
+
+  @override
+  String get manualMediaFillErrorNotFound => 'No video found at this link.';
+
+  @override
+  String get manualMediaFillErrorNetwork =>
+      'Could not load this link. Check your connection and try again.';
+
+  @override
+  String get manualMediaFillErrorNoMetadata =>
+      'No information could be found at this link.';
+
+  @override
+  String get manualMediaDuplicateTitle => 'Already added';
+
+  @override
+  String manualMediaDuplicateMessage(String title) {
+    return '“$title” is already added from this link. Open it or fill the fields anyway?';
+  }
+
+  @override
+  String get manualMediaDuplicateOpen => 'Open';
+
+  @override
+  String get manualMediaDuplicateFill => 'Fill anyway';
 
   @override
   String get manualMediaTitleLabel => 'Title *';
@@ -3217,6 +3286,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualBookIsbnInvalid => 'Invalid ISBN';
+
+  @override
+  String get manualBookIsbnEmpty => 'Enter an ISBN to look up';
+
+  @override
+  String get manualBookIsbnLookupTooltip => 'Search the book by ISBN';
+
+  @override
+  String get manualBookIsbnScanTooltip => 'Scan the barcode';
+
+  @override
+  String get manualBookScanTitle => 'Scan the barcode';
+
+  @override
+  String get manualBookScanHint =>
+      'Point the camera at the barcode on the back of the book';
+
+  @override
+  String get manualBookIsbnNotFound =>
+      'No book found for this ISBN, fill the form by hand';
+
+  @override
+  String get manualBookLookupError =>
+      'Could not look up this ISBN. Check your connection and try again.';
+
+  @override
+  String get manualBookAddToLibrary => 'Add this book';
+
+  @override
+  String get manualBookFillForm => 'Fill the form';
+
+  @override
+  String get manualBookFoundInCatalogue =>
+      'This book is in the catalogue: add it directly or use it to fill the form.';
+
+  @override
+  String get manualBookAlreadyInLibrary => 'Already in your library';
 
   @override
   String homeUpdateBookPage(String title) {

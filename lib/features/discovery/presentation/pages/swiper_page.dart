@@ -397,7 +397,7 @@ class _SwiperPageState extends State<SwiperPage> {
                           style: IconButton.styleFrom(
                             minimumSize: const Size(56, 56),
                             backgroundColor: primary,
-                            foregroundColor: Colors.white,
+                            foregroundColor: theme.colorScheme.onPrimary,
                           ),
                           tooltip: context.l10n.swiperAdd,
                           onPressed: candidate != null

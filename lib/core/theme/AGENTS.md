@@ -19,7 +19,7 @@ App theming: design tokens, palettes, fonts and the Material theme built from th
   Add a token to `AppPalette` + `AppThemeExtension` (fields, `copyWith`, `lerp`).
 - The primary color is the ink (`text`): no seed, `ColorScheme` is written role by role.
 - Media colors (`movie`, `series`, `book`, `duo`) identify a media type only. States use
-  `danger` / `onDanger`, `success`, `warning`.
+  `danger` / `onDanger`, `success` / `onSuccess`, `warning`.
 - Outlines of state controls (unchecked box, switch off) use `stateOutline` (`text2`,
   3:1); `border` is decorative and does not reach 3:1.
 - Any new token pair that carries text or state must be added to

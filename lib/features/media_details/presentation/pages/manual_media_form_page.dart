@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/domain/entities/manual_media.dart';
+import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/manual_poster_store.dart';
 import 'package:mediavore/core/utils/poster_image_provider.dart';
 import 'package:mediavore/core/utils/tmdb_image_utils.dart';
+import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
+import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
+import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -19,6 +24,7 @@ class ManualMediaFormPage extends StatefulWidget {
     this.initialMedia,
     this.initialTitle,
     this.onPickImage,
+    this.linkResolver,
   });
 
   final ManualMedia? initialMedia;
@@ -26,6 +32,9 @@ class ManualMediaFormPage extends StatefulWidget {
 
   /// Optional override for picking an image path (used in widget tests).
   final Future<String?> Function()? onPickImage;
+
+  /// Optional override for resolving video links (used in widget tests).
+  final VideoLinkResolver? linkResolver;
 
   @visibleForTesting
   static const Key titleFieldKey = Key('manual_media_title_field');
@@ -39,6 +48,10 @@ class ManualMediaFormPage extends StatefulWidget {
   static const Key addSeasonButtonKey = Key('manual_media_add_season_button');
   @visibleForTesting
   static const Key fillFromZoneKey = Key('manual_media_fill_from_zone');
+  @visibleForTesting
+  static const Key fillUrlFieldKey = Key('manual_media_fill_url_field');
+  @visibleForTesting
+  static const Key fillButtonKey = Key('manual_media_fill_button');
 
   @override
   State<ManualMediaFormPage> createState() => _ManualMediaFormPageState();
@@ -56,6 +69,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
   late final TextEditingController _genresController;
   late final TextEditingController _countriesController;
   late final TextEditingController _sourceUrlController;
+  final _fillUrlController = TextEditingController();
   final List<TextEditingController> _seasonControllers = [];
   String? _localPosterPath;
 
@@ -64,6 +78,10 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
   bool _saved = false;
   String? _savedPosterPath;
   bool _isSaving = false;
+  bool _isFilling = false;
+
+  /// Provider detected from the last filled link ("youtube", "vimeo", …).
+  String? _sourceProvider;
 
   bool get _isEditing => widget.initialMedia != null;
 
@@ -97,6 +115,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
       text: m?.originCountries?.join(', ') ?? '',
     );
     _sourceUrlController = TextEditingController(text: m?.sourceUrl ?? '');
+    _sourceProvider = m?.sourceProvider;
 
     final initialSeasons = m?.seasons;
     if (initialSeasons != null && initialSeasons.isNotEmpty) {
@@ -119,6 +138,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
     _genresController.dispose();
     _countriesController.dispose();
     _sourceUrlController.dispose();
+    _fillUrlController.dispose();
     for (final c in _seasonControllers) {
       c.dispose();
     }
@@ -224,6 +244,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
             genres: () => _splitCommaList(_genresController),
             originCountries: () => _splitCommaList(_countriesController),
             sourceUrl: () => _trimmedOrNull(_sourceUrlController),
+            sourceProvider: () => _sourceProvider,
           ),
         );
       } else {
@@ -239,6 +260,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
           genres: _splitCommaList(_genresController),
           originCountries: _splitCommaList(_countriesController),
           sourceUrl: _trimmedOrNull(_sourceUrlController),
+          sourceProvider: _sourceProvider,
         );
       }
 
@@ -258,6 +280,113 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
       if (mounted) {
         setState(() => _isSaving = false);
       }
+    }
+  }
+
+  VideoLinkResolver get _linkResolver =>
+      widget.linkResolver ?? locator<VideoLinkResolver>();
+
+  Future<void> _fillFromLink() async {
+    final link = _fillUrlController.text.trim();
+    if (link.isEmpty) return;
+    setState(() => _isFilling = true);
+    try {
+      final draft = await _linkResolver.resolve(link);
+      if (!mounted) return;
+      final provider = context.read<SearchProvider>();
+      final normalized = VideoLinkResolver.normalizeVideoUrl(link);
+      // Exclude the item being edited: filling from its own link is a refresh,
+      // not a duplicate.
+      final currentId = widget.initialMedia?.localId;
+      final existing = (await provider.getAllManualMedia()).where(
+        (m) =>
+            m.localId != currentId &&
+            m.sourceUrl != null &&
+            VideoLinkResolver.normalizeVideoUrl(m.sourceUrl!) == normalized,
+      );
+      if (!mounted) return;
+      if (existing.isNotEmpty) {
+        await _askOverwriteDuplicate(existing.first, draft);
+        return;
+      }
+      _applyDraft(draft);
+    } on VideoLinkException catch (e) {
+      if (!mounted) return;
+      showAppMessage(_fillErrorText(context.l10n, e.reason));
+    } catch (e) {
+      debugPrint('ManualMediaFormPage: fill failed: $e');
+      if (!mounted) return;
+      showAppMessage(context.l10n.manualMediaFillErrorNoMetadata);
+    } finally {
+      if (mounted) setState(() => _isFilling = false);
+    }
+  }
+
+  /// Resolver failure message for [reason].
+  String _fillErrorText(AppLocalizations l10n, VideoLinkFailure reason) =>
+      switch (reason) {
+        VideoLinkFailure.invalidUrl => l10n.manualMediaFillErrorInvalid,
+        VideoLinkFailure.notFound => l10n.manualMediaFillErrorNotFound,
+        VideoLinkFailure.network => l10n.manualMediaFillErrorNetwork,
+        VideoLinkFailure.noMetadata => l10n.manualMediaFillErrorNoMetadata,
+      };
+
+  /// Overwrites the empty fields with [draft] and remembers its provider.
+  /// The normalized source link always wins: it is the key of the item.
+  void _applyDraft(VideoLinkDraft draft) {
+    setState(() {
+      if (_titleController.text.trim().isEmpty && draft.title != null) {
+        _titleController.text = draft.title!;
+      }
+      if (_releaseDateController.text.trim().isEmpty &&
+          draft.releaseDate != null) {
+        _releaseDateController.text = draft.releaseDate!;
+      }
+      if (_runtimeController.text.trim().isEmpty &&
+          draft.durationMinutes != null) {
+        _runtimeController.text = '${draft.durationMinutes}';
+      }
+      final hasLocalPoster = _localPosterPath != null;
+      if (!hasLocalPoster &&
+          _posterUrlController.text.trim().isEmpty &&
+          draft.thumbnailUrl != null) {
+        _posterUrlController.text = draft.thumbnailUrl!;
+      }
+      if (_overviewController.text.trim().isEmpty &&
+          draft.description != null) {
+        _overviewController.text = draft.description!;
+      }
+      _sourceUrlController.text = draft.sourceUrl;
+      _sourceProvider = draft.sourceProvider.name;
+    });
+    showAppMessage(context.l10n.manualMediaFillDone);
+  }
+
+  /// Asks what to do when [existing] already holds the normalized link: open
+  /// its detail page or fill the fields anyway.
+  Future<void> _askOverwriteDuplicate(
+    ManualMedia existing,
+    VideoLinkDraft draft,
+  ) async {
+    final l10n = context.l10n;
+    final choice = await showAppDialog<String>(
+      context: context,
+      title: l10n.manualMediaDuplicateTitle,
+      message: l10n.manualMediaDuplicateMessage(existing.title),
+      actions: [
+        AppDialogAction(label: l10n.manualMediaDuplicateOpen, value: 'open'),
+        AppDialogAction(label: l10n.manualMediaDuplicateFill, value: 'fill'),
+      ],
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'open') {
+      final navigator = Navigator.of(context);
+      navigator.pop();
+      unawaited(
+        MediaDetailPage.show(navigator.context, existing.toMediaItem()),
+      );
+    } else {
+      _applyDraft(draft);
     }
   }
 
@@ -316,26 +445,63 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
                 ],
               ),
               const SizedBox(height: 16),
-              // Reserved slot for future fill helpers (#455, #457, #458).
-              Container(
-                key: ManualMediaFormPage.fillFromZoneKey,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
+              // Fill helpers: prefill the fields from a video link (#455).
+              if (_kind == ManualMediaKind.video) ...[
+                Container(
+                  key: ManualMediaFormPage.fillFromZoneKey,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n.manualMediaFillTitle,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.manualMediaFillHint,
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: colors.text2),
+                      ),
+                      const SizedBox(height: 8),
+                      TextFormField(
+                        key: ManualMediaFormPage.fillUrlFieldKey,
+                        controller: _fillUrlController,
+                        keyboardType: TextInputType.url,
+                        decoration: InputDecoration(
+                          labelText: l10n.manualMediaFillUrlLabel,
+                          border: const OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: FilledButton.tonalIcon(
+                          key: ManualMediaFormPage.fillButtonKey,
+                          onPressed: _isFilling ? null : _fillFromLink,
+                          icon: _isFilling
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.link),
+                          label: Text(l10n.manualMediaFillButton),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.border),
-                ),
-                child: Text(
-                  l10n.manualMediaFillFromTitle,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colors.text2),
-                ),
-              ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
+              ],
               TextFormField(
                 key: ManualMediaFormPage.titleFieldKey,
                 controller: _titleController,

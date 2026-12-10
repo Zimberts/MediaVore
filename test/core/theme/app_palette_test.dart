@@ -84,6 +84,7 @@ void main() {
         expect(palette.danger, const Color(0xFFB42318));
         expect(palette.onDanger, const Color(0xFFFFFFFF));
         expect(palette.success, const Color(0xFF1A6B33));
+        expect(palette.onSuccess, const Color(0xFFFFFFFF));
       });
     }
 
@@ -105,6 +106,7 @@ void main() {
         expect(palette.danger, const Color(0xFFFF9B8A));
         expect(palette.onDanger, const Color(0xFF121110));
         expect(palette.success, const Color(0xFF86D69C));
+        expect(palette.onSuccess, const Color(0xFF121110));
       });
     }
 
@@ -252,6 +254,7 @@ void main() {
       expect(light.lerp(dark, 0).bg, light.bg);
       expect(light.lerp(dark, 1).bg, dark.bg);
       expect(light.lerp(dark, 1).onSeries, dark.onSeries);
+      expect(light.lerp(dark, 1).onSuccess, dark.onSuccess);
       expect(light.lerp(null, 0.5), same(light));
     });
   });

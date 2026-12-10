@@ -86,7 +86,7 @@ class _DataCacheSettingsPageState extends State<DataCacheSettingsPage> {
                     : IconButton(
                         icon: const Icon(Icons.refresh),
                         tooltip: context.l10n.commonRefresh,
-                        onPressed: provider.updateCacheSize,
+                        onPressed: isBusy ? null : provider.updateCacheSize,
                       ),
               ),
               const Divider(),
@@ -94,7 +94,7 @@ class _DataCacheSettingsPageState extends State<DataCacheSettingsPage> {
                 leading: const Icon(Icons.cleaning_services),
                 title: Text(context.l10n.dataCleanupCache),
                 subtitle: Text(context.l10n.dataCleanupCacheSubtitle),
-                enabled: !isCacheLoading,
+                enabled: !isBusy,
                 onTap: () => _confirmAction(
                   context,
                   title: context.l10n.dataCleanupCache,
@@ -110,7 +110,7 @@ class _DataCacheSettingsPageState extends State<DataCacheSettingsPage> {
                       leading: const Icon(Icons.download),
                       title: Text(context.l10n.dataFillCache),
                       subtitle: Text(context.l10n.dataFillCacheSubtitle),
-                      enabled: !isCacheLoading,
+                      enabled: !isBusy,
                       onTap: () async {
                         await provider.fillCache();
                         if (context.mounted) {
@@ -148,7 +148,7 @@ class _DataCacheSettingsPageState extends State<DataCacheSettingsPage> {
                   style: TextStyle(color: colors.error),
                 ),
                 subtitle: Text(context.l10n.dataWipeCacheSubtitle),
-                enabled: !isCacheLoading,
+                enabled: !isBusy,
                 onTap: () => _confirmAction(
                   context,
                   title: context.l10n.dataWipeCache,
@@ -170,19 +170,36 @@ class _DataCacheSettingsPageState extends State<DataCacheSettingsPage> {
                     : IconButton(
                         icon: const Icon(Icons.refresh),
                         tooltip: context.l10n.commonRefresh,
-                        onPressed: provider.updateSeenDbSize,
+                        onPressed: isBusy ? null : provider.updateSeenDbSize,
                       ),
               ),
               ListTile(
                 leading: const Icon(Icons.update),
                 title: Text(context.l10n.dataRefetchRuntimes),
                 subtitle: Text(context.l10n.dataRefetchRuntimesSubtitle),
-                enabled: !isImporting,
+                enabled: !isBusy,
                 onTap: () => _confirmAction(
                   context,
                   title: context.l10n.dataRefetchTitle,
                   message: context.l10n.dataRefetchMessage,
-                  action: userData.refetchMissingData,
+                  action: () async {
+                    await userData.refetchMissingData();
+                    if (!context.mounted) return;
+                    final message = switch (userData.lastOperationResult) {
+                      StorageOperationResult.failure =>
+                        context.l10n.dataRefetchFailed(
+                          userData.lastOperationError ?? '',
+                        ),
+                      StorageOperationResult.success =>
+                        context.l10n.dataRefetchDone,
+                      StorageOperationResult.none => null,
+                    };
+                    if (message != null) {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(message)));
+                    }
+                  },
                 ),
               ),
               ListTile(

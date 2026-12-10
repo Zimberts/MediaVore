@@ -662,6 +662,18 @@ abstract class AppLocalizations {
   /// **'This will check your seen history and fetch any missing runtimes or genres from TMDb. This might take a while.'**
   String get dataRefetchMessage;
 
+  /// No description provided for @dataRefetchDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing data refetched.'**
+  String get dataRefetchDone;
+
+  /// No description provided for @dataRefetchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t refetch missing data: {reason}'**
+  String dataRefetchFailed(String reason);
+
   /// No description provided for @dataExportAll.
   ///
   /// In en, this message translates to:
@@ -2259,6 +2271,12 @@ abstract class AppLocalizations {
   /// **'Import complete'**
   String get progressImportComplete;
 
+  /// No description provided for @progressReloadingCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Reloading cache after import...'**
+  String get progressReloadingCache;
+
   /// No description provided for @mediaKindMovie.
   ///
   /// In en, this message translates to:
@@ -2744,6 +2762,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A list named “{name}” already exists'**
   String libraryListNameTaken(String name);
+
+  /// Title of the dialog shown when importing a list under an existing list name
+  ///
+  /// In en, this message translates to:
+  /// **'A list with this name already exists'**
+  String get listsImportNameTakenTitle;
+
+  /// Asks what to do when importing a list under an existing list name
+  ///
+  /// In en, this message translates to:
+  /// **'The titles will be added to the existing list “{name}”, or imported into a new list.'**
+  String listsImportNameTakenMessage(String name);
+
+  /// Action adding the imported titles to the existing list {name}
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into “{name}”'**
+  String listsImportMergeInto(String name);
+
+  /// Action importing the titles under a new, free list name
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new list'**
+  String get listsImportCreateNew;
 
   /// No description provided for @profileActiveDays.
   ///
@@ -4515,11 +4557,83 @@ abstract class AppLocalizations {
   /// **'Video series'**
   String get manualMediaKindVideoSeries;
 
-  /// No description provided for @manualMediaFillFromTitle.
+  /// No description provided for @manualMediaFillTitle.
   ///
   /// In en, this message translates to:
-  /// **'Fill from…'**
-  String get manualMediaFillFromTitle;
+  /// **'Fill from a link'**
+  String get manualMediaFillTitle;
+
+  /// No description provided for @manualMediaFillHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefill the fields from a YouTube, Vimeo, Dailymotion or any other link.'**
+  String get manualMediaFillHint;
+
+  /// No description provided for @manualMediaFillUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Video link (URL)'**
+  String get manualMediaFillUrlLabel;
+
+  /// No description provided for @manualMediaFillButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get manualMediaFillButton;
+
+  /// No description provided for @manualMediaFillDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Fields filled from the link'**
+  String get manualMediaFillDone;
+
+  /// No description provided for @manualMediaFillErrorInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is not valid.'**
+  String get manualMediaFillErrorInvalid;
+
+  /// No description provided for @manualMediaFillErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No video found at this link.'**
+  String get manualMediaFillErrorNotFound;
+
+  /// No description provided for @manualMediaFillErrorNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this link. Check your connection and try again.'**
+  String get manualMediaFillErrorNetwork;
+
+  /// No description provided for @manualMediaFillErrorNoMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'No information could be found at this link.'**
+  String get manualMediaFillErrorNoMetadata;
+
+  /// No description provided for @manualMediaDuplicateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already added'**
+  String get manualMediaDuplicateTitle;
+
+  /// No description provided for @manualMediaDuplicateMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” is already added from this link. Open it or fill the fields anyway?'**
+  String manualMediaDuplicateMessage(String title);
+
+  /// No description provided for @manualMediaDuplicateOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get manualMediaDuplicateOpen;
+
+  /// No description provided for @manualMediaDuplicateFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill anyway'**
+  String get manualMediaDuplicateFill;
 
   /// No description provided for @manualMediaTitleLabel.
   ///
@@ -4922,6 +5036,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invalid ISBN'**
   String get manualBookIsbnInvalid;
+
+  /// Hint when the ISBN lookup is triggered with an empty field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an ISBN to look up'**
+  String get manualBookIsbnEmpty;
+
+  /// Tooltip of the ISBN lookup button of the manual book form.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the book by ISBN'**
+  String get manualBookIsbnLookupTooltip;
+
+  /// Tooltip of the barcode scan button of the manual book form.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the barcode'**
+  String get manualBookIsbnScanTooltip;
+
+  /// Title of the camera sheet that scans a book barcode.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the barcode'**
+  String get manualBookScanTitle;
+
+  /// Hint shown in the barcode scan sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the barcode on the back of the book'**
+  String get manualBookScanHint;
+
+  /// Message when the ISBN lookup returns no book.
+  ///
+  /// In en, this message translates to:
+  /// **'No book found for this ISBN, fill the form by hand'**
+  String get manualBookIsbnNotFound;
+
+  /// Message when the ISBN lookup fails because of a network or server error.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not look up this ISBN. Check your connection and try again.'**
+  String get manualBookLookupError;
+
+  /// Dialog action adding the found book directly to the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Add this book'**
+  String get manualBookAddToLibrary;
+
+  /// Dialog action prefilling the form with the found book, keeping the manual save.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the form'**
+  String get manualBookFillForm;
+
+  /// Message of the dialog on a found book, which can be added to the library directly or used to prefill the form.
+  ///
+  /// In en, this message translates to:
+  /// **'This book is in the catalogue: add it directly or use it to fill the form.'**
+  String get manualBookFoundInCatalogue;
+
+  /// Message when the found book is already in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in your library'**
+  String get manualBookAlreadyInLibrary;
 
   /// No description provided for @homeUpdateBookPage.
   ///

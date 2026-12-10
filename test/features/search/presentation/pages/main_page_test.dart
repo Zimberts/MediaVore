@@ -561,14 +561,14 @@ void main() {
       await tester.tap(find.byKey(const Key('incoming_list_import_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Import List'), findsOneWidget);
+      expect(find.text('Confirm Import'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Weekend'), findsOneWidget);
 
-      await tester.tap(find.text('Import'));
+      await tester.tap(find.text('Confirm'));
       await tester.pumpAndSettle();
 
       verify(() => mockRepository.createList('Weekend')).called(1);
-      expect(find.text('Import List'), findsNothing);
+      expect(find.text('Confirm Import'), findsNothing);
       expect(searchProvider.selectedTab, AppTab.library);
       expect(searchProvider.librarySection, LibrarySection.lists);
       expect(find.byType(ListsOverview).hitTestable(), findsOneWidget);
@@ -596,7 +596,7 @@ void main() {
       await tester.tap(find.byKey(const Key('incoming_list_import_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Import List'), findsOneWidget);
+      expect(find.text('Confirm Import'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Cinema'), findsOneWidget);
     });
   });

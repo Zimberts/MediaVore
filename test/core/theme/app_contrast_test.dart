@@ -73,6 +73,12 @@ void main() {
           _aaText,
           'onDanger/danger',
         );
+        expectContrast(
+          palette.onSuccess,
+          palette.success,
+          _aaText,
+          'onSuccess/success',
+        );
       });
 
       test('should keep media colors at AA on their tint and on pages', () {

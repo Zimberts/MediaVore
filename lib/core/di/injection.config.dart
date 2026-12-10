@@ -47,6 +47,8 @@ import '../../features/media_details/data/datasources/manual_media_local_data_so
     as _i642;
 import '../../features/media_details/data/datasources/media_list_local_data_source.dart'
     as _i801;
+import '../../features/media_details/data/datasources/video_link_resolver.dart'
+    as _i321;
 import '../../features/search/data/datasources/media_remote_data_source.dart'
     as _i763;
 import '../../features/search/data/repositories/media_repository_impl.dart'
@@ -94,6 +96,10 @@ Future<_i174.GetIt> init(
     () => registerModule.wikidataDio,
     instanceName: 'wikidata',
   );
+  gh.singleton<_i361.Dio>(
+    () => registerModule.videoLinkDio,
+    instanceName: 'video-link',
+  );
   gh.lazySingleton<_i216.DefinitionsLoader>(
     () => _i719.AssetDefinitionsLoader(),
   );
@@ -124,6 +130,9 @@ Future<_i174.GetIt> init(
     () => _i661.BookRepositoryImpl(
       remoteDataSource: gh<_i906.BookRemoteDataSource>(),
     ),
+  );
+  gh.lazySingleton<_i321.VideoLinkResolver>(
+    () => _i321.VideoLinkResolver(gh<_i361.Dio>(instanceName: 'video-link')),
   );
   gh.lazySingleton<_i1038.ExportLog>(
     () => _i1038.PrefsExportLog(gh<_i460.SharedPreferences>()),

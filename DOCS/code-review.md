@@ -60,7 +60,7 @@ The built-in rules have nothing specific to Dart. `rule.json`:
   effects are read right after, optimistic updates that roll back too much,
   `context` used after `await` without `mounted`, failures not memoised in
   per-item loops;
-- restates the project conventions from `CLAUDE.md` (layers, `debugPrint`,
+- restates the project conventions from `AGENTS.md` (layers, `debugPrint`,
   l10n, `isar_community`, generated files, tests).
 
 Update `rule.json` when a review misses a class of bug the project cares
