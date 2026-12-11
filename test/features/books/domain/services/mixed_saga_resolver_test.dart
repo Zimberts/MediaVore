@@ -79,7 +79,7 @@ void main() {
 
   group('MixedSagaResolver.forBook', () {
     test('should return null when the book has no series', () async {
-      final book = makeBook(seriesName: null, seriesPosition: null);
+      final book = makeBook(seriesName: null);
 
       final saga = await resolver.forBook(book);
 
@@ -89,7 +89,7 @@ void main() {
 
     test('should name the saga after the cycle and keep books when no film '
         'collection is known', () async {
-      final dune = makeBook(id: 1, seriesName: 'Le Cycle de Dune');
+      final dune = makeBook();
       final sandworms = makeBook(
         id: 2,
         title: 'Dune: Sandworms',
@@ -118,7 +118,6 @@ void main() {
       'should sort the cycle: position first, then year, then title',
       () async {
         final a = makeBook(
-          id: 1,
           title: 'A',
           seriesName: 'S',
           seriesPosition: 2,
@@ -135,7 +134,6 @@ void main() {
           id: 3,
           title: 'C',
           seriesName: 's',
-          seriesPosition: null,
           firstPublishYear: 1980,
         );
         when(() => library.getBooks()).thenAnswer((_) async => [a, b, c]);
@@ -153,7 +151,7 @@ void main() {
     );
 
     test('should use the TMDB collection name and films when known', () async {
-      final dune = makeBook(id: 1);
+      final dune = makeBook();
       when(() => library.getBooks()).thenAnswer((_) async => [dune]);
       when(
         () => adaptations.adaptationsOfBook(
@@ -165,11 +163,7 @@ void main() {
           AdaptationLink(tmdbId: 438631, type: MediaType.movie),
         ],
       );
-      final partOne = makeFilm(
-        id: 438631,
-        title: 'Dune',
-        releaseDate: '2021-10-22',
-      );
+      final partOne = makeFilm(id: 438631);
       final partTwo = makeFilm(
         id: 438632,
         title: 'Dune: Part Two',
@@ -191,7 +185,7 @@ void main() {
     });
 
     test('should stay silent and keep the books when details fail', () async {
-      final dune = makeBook(id: 1);
+      final dune = makeBook();
       when(() => library.getBooks()).thenAnswer((_) async => [dune]);
       when(
         () => adaptations.adaptationsOfBook(
@@ -214,7 +208,7 @@ void main() {
 
     test('should pick the collection with the most linked films, tie broken by '
         'the smallest collectionId', () async {
-      final dune = makeBook(id: 1);
+      final dune = makeBook();
       when(() => library.getBooks()).thenAnswer((_) async => [dune]);
       when(
         () => adaptations.adaptationsOfBook(
@@ -231,22 +225,16 @@ void main() {
       // Collection 119 holds the two most-linked films, 120 only one.
       when(() => media.getMediaDetails(10)).thenAnswer(
         (_) async => MediaDetails(
-          item: makeFilm(id: 10, collectionId: 119),
+          item: makeFilm(id: 10),
           cast: const [],
-          collection: [
-            makeFilm(id: 10, collectionId: 119),
-            makeFilm(id: 11, collectionId: 119),
-          ],
+          collection: [makeFilm(id: 10), makeFilm(id: 11)],
         ),
       );
       when(() => media.getMediaDetails(11)).thenAnswer(
         (_) async => MediaDetails(
-          item: makeFilm(id: 11, collectionId: 119),
+          item: makeFilm(id: 11),
           cast: const [],
-          collection: [
-            makeFilm(id: 10, collectionId: 119),
-            makeFilm(id: 11, collectionId: 119),
-          ],
+          collection: [makeFilm(id: 10), makeFilm(id: 11)],
         ),
       );
       when(() => media.getMediaDetails(20)).thenAnswer(
@@ -266,7 +254,7 @@ void main() {
 
   group('MixedSagaResolver.booksForCollection', () {
     test('should only use the cache to link books to the collection', () async {
-      final dune = makeBook(id: 1, seriesName: null, seriesPosition: null);
+      final dune = makeBook(seriesName: null);
       final partOne = makeFilm(id: 438631);
       final partTwo = makeFilm(id: 438632);
       final collection = [partOne, partTwo];
@@ -293,24 +281,13 @@ void main() {
     });
 
     test('should expand a linked book to its whole cycle, sorted', () async {
-      final dune = makeBook(
-        id: 1,
-        title: 'Dune',
-        seriesName: 'Le Cycle de Dune',
-        seriesPosition: 1,
-      );
+      final dune = makeBook(seriesPosition: 1);
       final sandworms = makeBook(
         id: 2,
         title: 'Dune: Sandworms',
-        seriesName: 'Le Cycle de Dune',
         seriesPosition: 2,
       );
-      final other = makeBook(
-        id: 3,
-        title: 'Other',
-        seriesName: null,
-        seriesPosition: null,
-      );
+      final other = makeBook(id: 3, title: 'Other', seriesName: null);
       final collection = [makeFilm(id: 10)];
 
       when(
@@ -343,7 +320,7 @@ void main() {
     });
 
     test('should ignore a book linked only by a TV series', () async {
-      final book = makeBook(id: 1, seriesName: null, seriesPosition: null);
+      final book = makeBook(seriesName: null);
       when(() => library.getBooks()).thenAnswer((_) async => [book]);
       when(
         () => adaptations.adaptationsOfBook(
