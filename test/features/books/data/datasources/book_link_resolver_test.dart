@@ -223,6 +223,27 @@ void main() {
       expect(book.authors, ['Victor Hugo']);
     });
 
+    test('should read a list-valued isbn on a workExample edition', () async {
+      const html = '''
+<html><head><script type="application/ld+json">
+{"@type": "Book", "name": "Notre-Dame de Paris",
+ "workExample": [{"@type": "Book", "isbn": ["9782253001011", "9782253001010"],
+   "numberOfPages": 940}]}
+</script></head></html>''';
+      when(
+        () => mockDio.get<ResponseBody>(
+          'https://example.org/notre-dame',
+          options: any(named: 'options'),
+        ),
+      ).thenAnswer((_) async => webHtml(html));
+
+      final book = await resolver.resolve('https://example.org/notre-dame');
+
+      // The first ISBN has a bad check digit: the second one is kept.
+      expect(book.isbn, '9782253001010');
+      expect(book.pageCount, 940);
+    });
+
     test(
       'should resolve list-valued JSON-LD fields and @id references',
       () async {

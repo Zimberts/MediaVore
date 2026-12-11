@@ -235,13 +235,13 @@ class BookLinkResolver {
   static (String?, int?)? _editionOf(Map<String, Object?> node) {
     for (final key in const ['workExample', 'hasPart']) {
       for (final entry in jsonObjectList(node[key])) {
-        final isbn = _stringOf(entry['isbn']);
+        final isbn = _firstValidIsbn(_jsonLdIsbnValues(entry['isbn']));
         final pages = _positiveInt(entry['numberOfPages']);
         if (isbn != null || pages != null) return (isbn, pages);
       }
       final single = jsonObject(node[key]);
       if (single != null) {
-        final isbn = _stringOf(single['isbn']);
+        final isbn = _firstValidIsbn(_jsonLdIsbnValues(single['isbn']));
         final pages = _positiveInt(single['numberOfPages']);
         if (isbn != null || pages != null) return (isbn, pages);
       }
