@@ -1952,6 +1952,15 @@
       }
     }
   },
+  "manualMediaNotShared": "{count, plural, =1{1 manually added title is not shared} other{{count} manually added titles are not shared}}",
+  "@manualMediaNotShared": {
+    "description": "Warning shown when sharing a list or Together session drops manually added media, which are local-only.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "togetherScanPrompt": "Scan at least one friend to continue",
   "togetherSeeCommonTitles": "See common titles",
   "togetherCommonCount": "{count, plural, =0{No titles in common} =1{1 title in common} other{{count} in common}}",
