@@ -141,7 +141,6 @@ void main() {
           name: 'Le Seigneur des Anneaux',
           books: [
             makeBook(
-              id: 1,
               reads: [BookRead(id: 1, bookId: 1, finishedAt: DateTime(2026))],
             ),
             makeBook(id: 2, title: 'Les Deux Tours', seriesPosition: 2),
@@ -168,7 +167,7 @@ void main() {
         buildWidget(
           name: 'S',
           books: [
-            makeBook(id: 1),
+            makeBook(),
             makeBook(id: 2, title: 'Deux'),
           ],
           films: [tFilm1, tFilm2],
@@ -189,7 +188,7 @@ void main() {
         buildWidget(
           name: 'S',
           books: [
-            makeBook(id: 1),
+            makeBook(),
             makeBook(id: 2, title: 'Deux'),
           ],
           films: [tFilm1, tFilm2],
@@ -212,7 +211,6 @@ void main() {
           name: 'S',
           books: [
             makeBook(
-              id: 1,
               reads: [BookRead(id: 1, bookId: 1, finishedAt: DateTime(2026))],
             ),
             makeBook(id: 2, title: 'Deux'),
@@ -254,7 +252,6 @@ void main() {
           name: 'S',
           books: [
             makeBook(
-              id: 1,
               title: 'Dune',
               status: BookStatus.read,
               seriesPosition: 2.5,
@@ -292,7 +289,7 @@ void main() {
       await tester.pumpWidget(
         buildWidget(
           name: 'S',
-          books: [makeBook(id: 1)],
+          books: [makeBook()],
           films: [tFilm1, tFilm2, tFilm3],
           booksFirst: false,
           currentFilm: tFilm1,
@@ -314,7 +311,7 @@ void main() {
       tester,
     ) async {
       LibraryBook? opened;
-      final current = makeBook(id: 1);
+      final current = makeBook();
       final other = makeBook(id: 2, title: 'Les Deux Tours');
 
       await tester.pumpWidget(
@@ -373,7 +370,6 @@ void main() {
           name: 'Le Seigneur des Anneaux',
           books: [
             makeBook(
-              id: 1,
               reads: [BookRead(id: 1, bookId: 1, finishedAt: DateTime(2026))],
             ),
             makeBook(id: 2, title: 'Les Deux Tours'),
