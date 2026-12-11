@@ -2184,11 +2184,24 @@
   "manualMediaSave": "Save",
   "manualMediaSaveError": "Could not save this media. Try again.",
   "manualMediaEpisodeLinksTitle": "Add episodes from links",
+  "@manualMediaEpisodeLinksTitle": {
+    "description": "Title of the manual video series form section that builds episodes from pasted links"
+  },
   "manualMediaEpisodeLinksHint": "Paste one video link per line — each link becomes one episode of season 1. YouTube, Vimeo, Dailymotion and most web pages work.",
+  "@manualMediaEpisodeLinksHint": {
+    "description": "Explains that each pasted video link becomes one episode of season 1"
+  },
   "manualMediaEpisodeLinksLabel": "Video links (one per line)",
+  "@manualMediaEpisodeLinksLabel": {
+    "description": "Label of the multiline field where video links are pasted, one per line"
+  },
   "manualMediaEpisodeLinksAdd": "Add episodes",
+  "@manualMediaEpisodeLinksAdd": {
+    "description": "Button that resolves the pasted links and adds them as episodes"
+  },
   "manualMediaEpisodeLinksProgress": "{done} / {total}",
   "@manualMediaEpisodeLinksProgress": {
+    "description": "Progress of the link resolution: links done over links to resolve",
     "placeholders": {
       "done": {
         "type": "int"
@@ -2200,6 +2213,7 @@
   },
   "manualMediaEpisodeLinksTooMany": "Only the first {count} links are processed.",
   "@manualMediaEpisodeLinksTooMany": {
+    "description": "Shown when a paste holds more links than the per-paste limit",
     "placeholders": {
       "count": {
         "type": "int"
@@ -2208,6 +2222,7 @@
   },
   "manualMediaEpisodeLinksAdded": "{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}",
   "@manualMediaEpisodeLinksAdded": {
+    "description": "Summary after adding episodes from links, all with information",
     "placeholders": {
       "count": {
         "type": "int"
@@ -2216,6 +2231,7 @@
   },
   "manualMediaEpisodeLinksAddedPartial": "{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}, {missing, plural, =1{1 without information} other{{missing} without information}}",
   "@manualMediaEpisodeLinksAddedPartial": {
+    "description": "Summary after adding episodes from links when some links gave no information",
     "placeholders": {
       "count": {
         "type": "int"
@@ -2226,10 +2242,20 @@
     }
   },
   "manualMediaEpisodeLinksError": "Could not add the episodes. Try again.",
+  "@manualMediaEpisodeLinksError": {
+    "description": "Shown when adding episodes from links failed unexpectedly"
+  },
   "manualMediaEpisodeRemove": "Remove episode",
+  "@manualMediaEpisodeRemove": {
+    "description": "Tooltip of the button removing one episode from the list"
+  },
   "manualMediaEpisodeRemoveAll": "Remove all episodes",
+  "@manualMediaEpisodeRemoveAll": {
+    "description": "Button removing every episode built from links"
+  },
   "manualMediaOneSeasonLine": "{count, plural, =1{1 season · 1 episode} other{1 season · {count} episodes}}",
   "@manualMediaOneSeasonLine": {
+    "description": "Read-only season summary of a video series built from links",
     "placeholders": {
       "count": {
         "type": "int"
