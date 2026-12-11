@@ -2183,6 +2183,59 @@
   "manualMediaSourceUrlLabel": "Source link (URL)",
   "manualMediaSave": "Save",
   "manualMediaSaveError": "Could not save this media. Try again.",
+  "manualMediaEpisodeLinksTitle": "Add episodes from links",
+  "manualMediaEpisodeLinksHint": "Paste one video link per line — each link becomes one episode of season 1. YouTube, Vimeo, Dailymotion and most web pages work.",
+  "manualMediaEpisodeLinksLabel": "Video links (one per line)",
+  "manualMediaEpisodeLinksAdd": "Add episodes",
+  "manualMediaEpisodeLinksProgress": "{done} / {total}",
+  "@manualMediaEpisodeLinksProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksTooMany": "Only the first {count} links are processed.",
+  "@manualMediaEpisodeLinksTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAdded": "{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}",
+  "@manualMediaEpisodeLinksAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAddedPartial": "{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}, {missing, plural, =1{1 without information} other{{missing} without information}}",
+  "@manualMediaEpisodeLinksAddedPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksError": "Could not add the episodes. Try again.",
+  "manualMediaEpisodeRemove": "Remove episode",
+  "manualMediaEpisodeRemoveAll": "Remove all episodes",
+  "manualMediaOneSeasonLine": "{count, plural, =1{1 season · 1 episode} other{1 season · {count} episodes}}",
+  "@manualMediaOneSeasonLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "bookStatusToRead": "To read",
   "bookStatusReading": "Reading",
   "bookStatusRead": "Read",

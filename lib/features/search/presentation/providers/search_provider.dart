@@ -2079,6 +2079,7 @@ class SearchProvider
     List<String>? originCountries,
     String? sourceUrl,
     String? sourceProvider,
+    List<ManualEpisode>? episodes,
   }) async {
     final created = await repository.createManualMedia(
       kind: kind,
@@ -2093,6 +2094,7 @@ class SearchProvider
       originCountries: originCountries,
       sourceUrl: sourceUrl,
       sourceProvider: sourceProvider,
+      episodes: episodes,
     );
     notifyListeners();
     return created;

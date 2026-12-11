@@ -3139,6 +3139,81 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'enregistrer ce média. Réessayez.';
 
   @override
+  String get manualMediaEpisodeLinksTitle =>
+      'Ajouter les épisodes depuis des liens';
+
+  @override
+  String get manualMediaEpisodeLinksHint =>
+      'Collez un lien de vidéo par ligne — chaque lien devient un épisode de la saison 1. YouTube, Vimeo, Dailymotion et la plupart des pages web fonctionnent.';
+
+  @override
+  String get manualMediaEpisodeLinksLabel => 'Liens des vidéos (un par ligne)';
+
+  @override
+  String get manualMediaEpisodeLinksAdd => 'Ajouter les épisodes';
+
+  @override
+  String manualMediaEpisodeLinksProgress(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String manualMediaEpisodeLinksTooMany(int count) {
+    return 'Seuls les $count premiers liens sont traités.';
+  }
+
+  @override
+  String manualMediaEpisodeLinksAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count épisodes ajoutés',
+      one: '1 épisode ajouté',
+      zero: 'Aucun épisode ajouté',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String manualMediaEpisodeLinksAddedPartial(int count, int missing) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count épisodes ajoutés',
+      one: '1 épisode ajouté',
+      zero: 'Aucun épisode ajouté',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      missing,
+      locale: localeName,
+      other: '$missing sans information',
+      one: '1 sans information',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String get manualMediaEpisodeLinksError =>
+      'Impossible d\'ajouter les épisodes. Réessayez.';
+
+  @override
+  String get manualMediaEpisodeRemove => 'Supprimer l\'épisode';
+
+  @override
+  String get manualMediaEpisodeRemoveAll => 'Tout supprimer';
+
+  @override
+  String manualMediaOneSeasonLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '1 saison · $count épisodes',
+      one: '1 saison · 1 épisode',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get bookStatusToRead => 'À lire';
 
   @override

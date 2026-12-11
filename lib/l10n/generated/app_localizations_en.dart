@@ -3117,6 +3117,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualMediaSaveError => 'Could not save this media. Try again.';
 
   @override
+  String get manualMediaEpisodeLinksTitle => 'Add episodes from links';
+
+  @override
+  String get manualMediaEpisodeLinksHint =>
+      'Paste one video link per line — each link becomes one episode of season 1. YouTube, Vimeo, Dailymotion and most web pages work.';
+
+  @override
+  String get manualMediaEpisodeLinksLabel => 'Video links (one per line)';
+
+  @override
+  String get manualMediaEpisodeLinksAdd => 'Add episodes';
+
+  @override
+  String manualMediaEpisodeLinksProgress(int done, int total) {
+    return '$done / $total';
+  }
+
+  @override
+  String manualMediaEpisodeLinksTooMany(int count) {
+    return 'Only the first $count links are processed.';
+  }
+
+  @override
+  String manualMediaEpisodeLinksAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episodes added',
+      one: '1 episode added',
+      zero: 'No episode added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String manualMediaEpisodeLinksAddedPartial(int count, int missing) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episodes added',
+      one: '1 episode added',
+      zero: 'No episode added',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      missing,
+      locale: localeName,
+      other: '$missing without information',
+      one: '1 without information',
+    );
+    return '$_temp0, $_temp1';
+  }
+
+  @override
+  String get manualMediaEpisodeLinksError =>
+      'Could not add the episodes. Try again.';
+
+  @override
+  String get manualMediaEpisodeRemove => 'Remove episode';
+
+  @override
+  String get manualMediaEpisodeRemoveAll => 'Remove all episodes';
+
+  @override
+  String manualMediaOneSeasonLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '1 season · $count episodes',
+      one: '1 season · 1 episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get bookStatusToRead => 'To read';
 
   @override
