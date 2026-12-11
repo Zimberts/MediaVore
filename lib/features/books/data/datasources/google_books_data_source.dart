@@ -55,7 +55,7 @@ class GoogleBooksDataSource {
       }
       final volumes = jsonObjectList(data['items']);
       if (volumes.isEmpty) return null;
-      return _bookFromVolume(isbn13, jsonObject(volumes.first));
+      return _bookFromVolume(isbn13, volumes.first);
     });
   }
 
@@ -115,8 +115,7 @@ class GoogleBooksDataSource {
   /// Maps the first Google Books [volume] to a [Book] keyed by its volume id;
   /// `null` when the volume has no usable title. [isbn13] keeps the requested
   /// ISBN when the volume lists none.
-  static Book? _bookFromVolume(String isbn13, Map<String, dynamic>? volume) {
-    if (volume == null) return null;
+  static Book? _bookFromVolume(String isbn13, Map<String, dynamic> volume) {
     final info = jsonObject(volume['volumeInfo']);
     if (info == null) return null;
     final title = info['title'];
