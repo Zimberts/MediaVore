@@ -18,6 +18,7 @@ import 'package:mediavore/features/books/data/datasources/wikidata_data_source.d
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
+import 'package:mediavore/features/media_details/data/datasources/manual_media_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/video_link_resolver.dart';
 import 'package:mediavore/features/media_details/data/models/swipe_decision_model.dart';
@@ -29,6 +30,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class MockDio extends Mock implements Dio {}
 
 class MockVideoLinkResolver extends Mock implements VideoLinkResolver {}
+
+class MockManualMediaLocalDataSource extends Mock
+    implements ManualMediaLocalDataSource {}
 
 class MockMediaRepository extends Mock implements MediaRepository {
   final Map<int, DateTime> _rewatchStarts = {};

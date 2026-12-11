@@ -839,6 +839,59 @@
   "manualMediaSourceUrlLabel": "Lien d'origine (URL)",
   "manualMediaSave": "Enregistrer",
   "manualMediaSaveError": "Impossible d'enregistrer ce média. Réessayez.",
+  "manualMediaEpisodeLinksTitle": "Ajouter les épisodes depuis des liens",
+  "manualMediaEpisodeLinksHint": "Collez un lien de vidéo par ligne — chaque lien devient un épisode de la saison 1. YouTube, Vimeo, Dailymotion et la plupart des pages web fonctionnent.",
+  "manualMediaEpisodeLinksLabel": "Liens des vidéos (un par ligne)",
+  "manualMediaEpisodeLinksAdd": "Ajouter les épisodes",
+  "manualMediaEpisodeLinksProgress": "{done} / {total}",
+  "@manualMediaEpisodeLinksProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksTooMany": "Seuls les {count} premiers liens sont traités.",
+  "@manualMediaEpisodeLinksTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAdded": "{count, plural, =0{Aucun épisode ajouté} =1{1 épisode ajouté} other{{count} épisodes ajoutés}}",
+  "@manualMediaEpisodeLinksAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksAddedPartial": "{count, plural, =0{Aucun épisode ajouté} =1{1 épisode ajouté} other{{count} épisodes ajoutés}}, {missing, plural, =1{1 sans information} other{{missing} sans information}}",
+  "@manualMediaEpisodeLinksAddedPartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
+  "manualMediaEpisodeLinksError": "Impossible d'ajouter les épisodes. Réessayez.",
+  "manualMediaEpisodeRemove": "Supprimer l'épisode",
+  "manualMediaEpisodeRemoveAll": "Tout supprimer",
+  "manualMediaOneSeasonLine": "{count, plural, =1{1 saison · 1 épisode} other{1 saison · {count} épisodes}}",
+  "@manualMediaOneSeasonLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "bookStatusToRead": "À lire",
   "bookStatusReading": "En cours",
   "bookStatusRead": "Lu",

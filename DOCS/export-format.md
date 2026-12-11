@@ -184,6 +184,24 @@ Columns: `localId`, `kind`, `title`, `originalTitle`, `overview`, `releaseDate`,
 Added without a version bump: older apps skip the unknown entry, and archives
 without it import no manual media.
 
+### `manualepisodes.csv`
+
+Episodes of manual video series (`kind = videoSeries`); always season 1. Only
+written when at least one manual media has episodes.
+
+Columns: `localId`, `episodeNumber`, `title`, `sourceUrl`, `runtime`, `releaseDate`, `thumbnailUrl`
+
+- `localId` — negative integer (`< 0`), the series the episode belongs to, as in
+  `manualmedia.csv`.
+- `episodeNumber` — positive int, 1-based.
+- `title`, `sourceUrl`, `releaseDate`, `thumbnailUrl` — nullable strings.
+- `runtime` — nullable int, minutes.
+
+On import, rows are attached to their `ManualMediaModel` by `localId` and
+sorted by `episodeNumber`. A row whose `localId` matches no manual media row is
+skipped with a warning. Added without a version bump: older apps skip the
+unknown entry, and archives without it import series without episodes.
+
 ### `books.csv`
 
 Columns: `source`, `sourceId`, `isbn13`, `title`, `authors`, `authorIds`, `coverUrl`, `firstPublishYear`, `pageCount`, `pageCountIsManual`, `status`, `currentPage`, `addedAt`, `updatedAt`, `seriesName`, `seriesPosition`, `subjects`, `linkedMedia`

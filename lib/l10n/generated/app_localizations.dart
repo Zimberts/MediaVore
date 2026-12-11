@@ -4785,6 +4785,78 @@ abstract class AppLocalizations {
   /// **'Could not save this media. Try again.'**
   String get manualMediaSaveError;
 
+  /// Title of the manual video series form section that builds episodes from pasted links
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes from links'**
+  String get manualMediaEpisodeLinksTitle;
+
+  /// Explains that each pasted video link becomes one episode of season 1
+  ///
+  /// In en, this message translates to:
+  /// **'Paste one video link per line — each link becomes one episode of season 1. YouTube, Vimeo, Dailymotion and most web pages work.'**
+  String get manualMediaEpisodeLinksHint;
+
+  /// Label of the multiline field where video links are pasted, one per line
+  ///
+  /// In en, this message translates to:
+  /// **'Video links (one per line)'**
+  String get manualMediaEpisodeLinksLabel;
+
+  /// Button that resolves the pasted links and adds them as episodes
+  ///
+  /// In en, this message translates to:
+  /// **'Add episodes'**
+  String get manualMediaEpisodeLinksAdd;
+
+  /// Progress of the link resolution: links done over links to resolve
+  ///
+  /// In en, this message translates to:
+  /// **'{done} / {total}'**
+  String manualMediaEpisodeLinksProgress(int done, int total);
+
+  /// Shown when a paste holds more links than the per-paste limit
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {count} links are processed.'**
+  String manualMediaEpisodeLinksTooMany(int count);
+
+  /// Summary after adding episodes from links, all with information
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}'**
+  String manualMediaEpisodeLinksAdded(int count);
+
+  /// Summary after adding episodes from links when some links gave no information
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No episode added} =1{1 episode added} other{{count} episodes added}}, {missing, plural, =1{1 without information} other{{missing} without information}}'**
+  String manualMediaEpisodeLinksAddedPartial(int count, int missing);
+
+  /// Shown when adding episodes from links failed unexpectedly
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add the episodes. Try again.'**
+  String get manualMediaEpisodeLinksError;
+
+  /// Tooltip of the button removing one episode from the list
+  ///
+  /// In en, this message translates to:
+  /// **'Remove episode'**
+  String get manualMediaEpisodeRemove;
+
+  /// Button removing every episode built from links
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all episodes'**
+  String get manualMediaEpisodeRemoveAll;
+
+  /// Read-only season summary of a video series built from links
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 season · 1 episode} other{1 season · {count} episodes}}'**
+  String manualMediaOneSeasonLine(int count);
+
   /// No description provided for @bookStatusToRead.
   ///
   /// In en, this message translates to:
