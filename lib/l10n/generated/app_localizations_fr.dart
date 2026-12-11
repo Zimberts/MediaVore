@@ -3440,6 +3440,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get manualBookAlreadyInLibrary => 'Déjà dans votre bibliothèque';
 
   @override
+  String get manualBookLinkLabel => 'Lien (Babelio, éditeur, Wikipédia…)';
+
+  @override
+  String get manualBookLinkFillTooltip =>
+      'Remplir le formulaire à partir de ce lien';
+
+  @override
+  String get manualBookLinkEmpty => 'Collez un lien';
+
+  @override
+  String get manualBookLinkInvalid => 'Ce lien n\'est pas valide';
+
+  @override
+  String get manualBookLinkNotFound => 'Aucun livre trouvé à ce lien';
+
+  @override
+  String get manualBookLinkNoMetadata =>
+      'Aucune information de livre sur cette page, remplissez le formulaire à la main';
+
+  @override
+  String get manualBookLinkNetworkError =>
+      'Impossible de récupérer ce lien. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get manualBookLinkFilled => 'Formulaire rempli à partir du lien';
+
+  @override
   String homeUpdateBookPage(String title) {
     return 'Mettre à jour la page de « $title »';
   }
