@@ -86,10 +86,12 @@ class MixedSagaResolver {
     final ids = {for (final item in collection) item.id};
     final linked = <LibraryBook>[];
     for (final book in await _library.getBooks()) {
-      final links = await _adaptations.adaptationsOfBook(
-        book,
-        onlyCached: true,
-      );
+      final List<AdaptationLink> links;
+      try {
+        links = await _adaptations.adaptationsOfBook(book, onlyCached: true);
+      } catch (_) {
+        continue; // One unreadable book never hides the rest of the saga.
+      }
       final linksMovie = links.any(
         (link) => link.type == MediaType.movie && ids.contains(link.tmdbId),
       );

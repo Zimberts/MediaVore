@@ -735,7 +735,10 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                           )
                         else
                           MixedSagaSection(
-                            name: item.collectionName ?? '',
+                            name:
+                                item.collectionName ??
+                                _sagaBooks.first.seriesName ??
+                                '',
                             books: _sagaBooks,
                             films: details.collection!,
                             booksFirst: false,

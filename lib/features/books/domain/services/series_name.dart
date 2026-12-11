@@ -31,6 +31,8 @@ abstract final class SeriesName {
     'ü': 'u',
     'ý': 'y',
     'ÿ': 'y',
+    'œ': 'oe',
+    'æ': 'ae',
   };
 
   /// Case-, whitespace- and accent-insensitive form of [name] used for

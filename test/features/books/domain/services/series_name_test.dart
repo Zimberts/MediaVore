@@ -18,6 +18,10 @@ void main() {
       );
     });
 
+    test('should fold the œ and æ ligatures', () {
+      expect(SeriesName.normalize('Cœur Ætherique'), 'coeur aetherique');
+    });
+
     test('should ignore an empty or whitespace-only name', () {
       expect(SeriesName.normalize(''), '');
       expect(SeriesName.normalize('   '), '');
