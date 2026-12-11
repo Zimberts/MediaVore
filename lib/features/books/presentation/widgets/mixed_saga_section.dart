@@ -260,10 +260,7 @@ class _SagaFilmsRow extends StatelessWidget {
             },
           ),
         ),
-        if (films.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          SagaAddMissingButton(films: films, targetList: targetList),
-        ],
+        SagaAddMissingButton(films: films, targetList: targetList),
       ],
     );
   }

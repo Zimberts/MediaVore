@@ -111,10 +111,7 @@ class MediaDetailSaga extends StatelessWidget {
             },
           ),
         ),
-        if (sorted.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          SagaAddMissingButton(films: sorted, targetList: targetList),
-        ],
+        SagaAddMissingButton(films: sorted, targetList: targetList),
       ],
     );
   }
@@ -140,15 +137,14 @@ class SagaAddMissingButton extends StatelessWidget {
     final searchProvider = context.watch<SearchProvider>();
 
     // Missing films: neither seen nor already present in target list.
-    final missingFilms = films
-        .where((item) {
-          final inList = searchProvider.isItemInList(item, targetList);
-          return searchProvider.getSeenCount(item) == 0 && !inList;
-        })
-        .toList();
+    final missingFilms = films.where((item) {
+      final inList = searchProvider.isItemInList(item, targetList);
+      return searchProvider.getSeenCount(item) == 0 && !inList;
+    }).toList();
     if (missingFilms.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
+    return Container(
       width: double.infinity,
+      padding: const EdgeInsets.only(top: 12),
       child: FilledButton.tonalIcon(
         onPressed: () async {
           await searchProvider.addAllToList(missingFilms, targetList);

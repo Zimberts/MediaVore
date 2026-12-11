@@ -250,6 +250,83 @@ void main() {
       expect(saga!.collectionName, 'Dune Collection');
       expect(saga.films.map((f) => f.id), [10, 11]);
     });
+    test(
+      'should read the collection from the linked film, since TMDB '
+      'collection parts carry no collection id, and look it up once',
+      () async {
+        final dune = makeBook();
+        when(() => library.getBooks()).thenAnswer((_) async => [dune]);
+        when(
+          () => adaptations.adaptationsOfBook(
+            any(),
+            onlyCached: any(named: 'onlyCached'),
+          ),
+        ).thenAnswer(
+          (_) async => const [
+            AdaptationLink(tmdbId: 10, type: MediaType.movie),
+            AdaptationLink(tmdbId: 11, type: MediaType.movie),
+          ],
+        );
+        // Parts as returned by `/collection/{id}`: no `belongs_to_collection`.
+        final parts = [
+          makeFilm(id: 10, collectionId: null, collectionName: null),
+          makeFilm(
+            id: 11,
+            releaseDate: '2024-03-01',
+            collectionId: null,
+            collectionName: null,
+          ),
+        ];
+        when(() => media.getMediaDetails(10)).thenAnswer(
+          (_) async => MediaDetails(
+            item: makeFilm(id: 10),
+            cast: const [],
+            collection: parts,
+          ),
+        );
+
+        final saga = await resolver.forBook(dune);
+
+        expect(saga!.collectionName, 'Dune Collection');
+        expect(saga.films.map((f) => f.id), [10, 11]);
+        verifyNever(() => media.getMediaDetails(11));
+      },
+    );
+
+    test('should break a tie between collections by the smallest id', () async {
+      final dune = makeBook();
+      when(() => library.getBooks()).thenAnswer((_) async => [dune]);
+      when(
+        () => adaptations.adaptationsOfBook(
+          any(),
+          onlyCached: any(named: 'onlyCached'),
+        ),
+      ).thenAnswer(
+        (_) async => const [
+          AdaptationLink(tmdbId: 30, type: MediaType.movie),
+          AdaptationLink(tmdbId: 20, type: MediaType.movie),
+        ],
+      );
+      when(() => media.getMediaDetails(30)).thenAnswer(
+        (_) async => MediaDetails(
+          item: makeFilm(id: 30, collectionId: 130, collectionName: 'B'),
+          cast: const [],
+          collection: [makeFilm(id: 30, collectionId: null)],
+        ),
+      );
+      when(() => media.getMediaDetails(20)).thenAnswer(
+        (_) async => MediaDetails(
+          item: makeFilm(id: 20, collectionId: 120, collectionName: 'A'),
+          cast: const [],
+          collection: [makeFilm(id: 20, collectionId: null)],
+        ),
+      );
+
+      final saga = await resolver.forBook(dune);
+
+      expect(saga!.collectionName, 'A');
+      expect(saga.films.map((f) => f.id), [20]);
+    });
   });
 
   group('MixedSagaResolver.booksForCollection', () {

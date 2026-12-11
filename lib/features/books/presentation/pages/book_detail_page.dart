@@ -171,7 +171,9 @@ class _BookDetailPageState extends State<BookDetailPage> {
   /// Mixed book/film saga of the cycle, loaded without blocking the page.
   MixedSaga? _mixedSaga;
   late final MixedSagaResolver? _mixedSagaResolver;
-  bool _mixedSagaLoading = false;
+
+  /// Latest saga request: an older answer never overwrites a newer one.
+  int _mixedSagaRequest = 0;
 
   /// Tail of the queue of progress changes: each one starts from the result
   /// of the previous one, so fast taps never compute from a stale page.
@@ -598,7 +600,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
         await _repository.setSeries(book.id, seriesName: '');
       } else {
         final trimmedName = name.trim();
-        final trimmedPosition = position.trim();
+        // French keyboards type a decimal comma: « 2,5 » is volume 2.5.
+        final trimmedPosition = position.trim().replaceAll(',', '.');
         if (trimmedName.isEmpty) {
           showAppMessage(l10n.bookSeriesNameRequired);
           return;
@@ -708,25 +711,24 @@ class _BookDetailPageState extends State<BookDetailPage> {
     }
   }
 
+  /// Reloads the saga after every change of the book: a request started
+  /// later always wins, so an edit of the cycle is never lost to a load
+  /// already in flight.
   Future<void> _loadMixedSaga() async {
     final book = _book;
-    if (book == null) return;
-    final hasSeries = (book.seriesName?.trim().isEmpty ?? true) == false;
-    if (!hasSeries) {
+    final request = ++_mixedSagaRequest;
+    final resolver = _mixedSagaResolver;
+    final hasSeries = (book?.seriesName?.trim().isEmpty ?? true) == false;
+    if (book == null || resolver == null || !hasSeries) {
       if (_mixedSaga != null) setState(() => _mixedSaga = null);
       return;
     }
-    final resolver = _mixedSagaResolver;
-    if (resolver == null || _mixedSagaLoading) return;
-    _mixedSagaLoading = true;
     try {
       final saga = await resolver.forBook(book);
-      if (!mounted) return;
+      if (!mounted || request != _mixedSagaRequest) return;
       setState(() => _mixedSaga = saga);
     } catch (error) {
       debugPrint('BookDetailPage: mixed saga failed: $error');
-    } finally {
-      _mixedSagaLoading = false;
     }
   }
 
@@ -1043,7 +1045,7 @@ class _SeriesFieldState extends State<_SeriesField> {
           controller: _positionController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+            FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
           ],
           decoration: InputDecoration(labelText: l10n.bookSeriesPosition),
           onChanged: widget.onPositionChanged,

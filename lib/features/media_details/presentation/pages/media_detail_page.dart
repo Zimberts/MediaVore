@@ -228,7 +228,8 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
           _loadError = null;
         });
 
-        if (details.item.mediaType == MediaType.tv &&            details.item.seasons != null) {
+        if (details.item.mediaType == MediaType.tv &&
+            details.item.seasons != null) {
           for (final s in details.item.seasons!) {
             if (!_episodesBySeason.containsKey(s.seasonNumber)) {
               unawaited(

@@ -138,28 +138,29 @@ class MixedSagaResolver {
     if (linkedIds.isEmpty) return (null, const <MediaItem>[]);
 
     // One candidate per collection id, counting the linked films it holds.
+    // The collection id and name come from the linked film itself: the parts
+    // of a TMDB collection carry no `belongs_to_collection`.
     final candidates = <int, _CollectionCandidate>{};
+    final resolved = <int>{};
     for (final id in linkedIds) {
+      if (resolved.contains(id)) continue;
       final MediaDetails details;
       try {
         details = await _media.getMediaDetails(id);
       } catch (_) {
         continue; // Offline or server error: keep the books-only saga.
       }
+      final collectionId = details.item.collectionId;
       final films = details.collection ?? const <MediaItem>[];
-      if (films.isEmpty) continue;
-      for (final film in films) {
-        final collectionId = film.collectionId;
-        if (collectionId == null) continue;
-        final entry = candidates.putIfAbsent(
-          collectionId,
-          () => _CollectionCandidate(film.collectionName),
-        );
-        entry
-          ..films = films
-          ..linked += linkedIds.contains(film.id) ? 1 : 0;
-        entry.name ??= film.collectionName;
-      }
+      if (collectionId == null || films.isEmpty) continue;
+      final partIds = {for (final film in films) film.id};
+      // Other linked films of this collection need no second lookup.
+      resolved.addAll(partIds);
+      candidates[collectionId] = _CollectionCandidate(
+        name: details.item.collectionName,
+        films: films,
+        linked: linkedIds.where(partIds.contains).length,
+      );
     }
     if (candidates.isEmpty) return (null, const <MediaItem>[]);
 
@@ -193,12 +194,15 @@ class MixedSagaResolver {
   }
 }
 
-/// Mutable scratch state while counting the linked films of one collection
-/// candidate.
+/// Collection candidate of a cycle, with the number of linked films it holds.
 class _CollectionCandidate {
-  _CollectionCandidate(this.name);
+  const _CollectionCandidate({
+    required this.name,
+    required this.films,
+    required this.linked,
+  });
 
-  String? name;
-  List<MediaItem> films = const [];
-  int linked = 0;
+  final String? name;
+  final List<MediaItem> films;
+  final int linked;
 }
