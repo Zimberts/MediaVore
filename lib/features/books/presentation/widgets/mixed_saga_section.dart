@@ -199,7 +199,10 @@ class _SagaBooksRow extends StatelessWidget {
               return _SagaBookCard(
                 book: book,
                 isCurrent: book.id == currentBookId,
-                onTap: onOpen == null ? null : () => onOpen!(book),
+                // The open book is not reopened on top of itself.
+                onTap: book.id == currentBookId || onOpen == null
+                    ? null
+                    : () => onOpen!(book),
               );
             },
           ),

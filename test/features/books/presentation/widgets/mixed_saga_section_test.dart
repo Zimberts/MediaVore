@@ -329,6 +329,11 @@ void main() {
       // The current book's banner says « Cette fiche ».
       expect(find.text('Cette fiche'), findsOneWidget);
 
+      // The current book is not reopened on top of itself.
+      await tester.tap(find.text(current.title).last);
+      await tester.pumpAndSettle();
+      expect(opened, isNull);
+
       await tester.tap(find.text('Les Deux Tours').last);
       await tester.pumpAndSettle();
       expect(opened, equals(other));
