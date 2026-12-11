@@ -120,7 +120,7 @@ class GoogleBooksDataSource {
           : null,
       isbn: _isbn13Of(info) ?? isbn13,
       title: title,
-      authors: BookRemoteDataSource.extractStringList(info['authors']),
+      authors: jsonStringList(info['authors']),
       coverUrl: _toHttps(thumbnail as String?),
       publisher: info['publisher'] as String?,
       publishYear: BookRemoteDataSource.parseYear(
@@ -128,7 +128,7 @@ class GoogleBooksDataSource {
       ),
       pageCount: (info['pageCount'] as num?)?.toInt(),
       description: info['description'] as String?,
-      subjects: BookRemoteDataSource.extractStringList(info['categories']),
+      subjects: jsonStringList(info['categories']),
       language: info['language'] as String?,
     );
   }

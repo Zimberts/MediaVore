@@ -208,10 +208,10 @@ void main() {
       },
     );
 
-    test('formatMaskedTmdbKey reveals only last 4 characters', () {
-      expect(formatMaskedTmdbKey(''), '');
-      expect(formatMaskedTmdbKey('1234'), '••••1234');
-      expect(formatMaskedTmdbKey('abcdef0123456789'), '••••6789');
+    test('formatMaskedKey reveals only last 4 characters', () {
+      expect(formatMaskedKey(''), '');
+      expect(formatMaskedKey('1234'), '••••1234');
+      expect(formatMaskedKey('abcdef0123456789'), '••••6789');
     });
   });
 

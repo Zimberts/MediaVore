@@ -61,8 +61,9 @@ List<Achievement> selectPreviewAchievements(List<Achievement> all) {
   return preview;
 }
 
-/// Formats the TMDB API key to reveal only the last 4 characters.
-String formatMaskedTmdbKey(String key) {
+/// Formats a credential key (TMDB API key, Google Books key) to reveal only
+/// the last 4 characters.
+String formatMaskedKey(String key) {
   if (key.isEmpty) return '';
   final last4 = key.length > 4 ? key.substring(key.length - 4) : key;
   return '••••$last4';
@@ -233,7 +234,7 @@ class ProfilePage extends StatelessWidget {
             subtitle: Text(
               settingsProvider.tmdbApiKey.isEmpty
                   ? l10n.settingsNotSet
-                  : formatMaskedTmdbKey(settingsProvider.tmdbApiKey),
+                  : formatMaskedKey(settingsProvider.tmdbApiKey),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context).push(
@@ -305,7 +306,7 @@ class _GoogleBooksKeyTileState extends State<_GoogleBooksKeyTile> {
       leading: const Icon(Icons.key_outlined),
       title: Text(l10n.settingsGoogleBooksCredential),
       subtitle: Text(
-        _key.isEmpty ? l10n.settingsNotSet : formatMaskedTmdbKey(_key),
+        _key.isEmpty ? l10n.settingsNotSet : formatMaskedKey(_key),
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: _open,
