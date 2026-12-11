@@ -165,6 +165,8 @@ void main() {
           'https://www.babelio.com/couv/CVT_LEtranger_6254.jpg',
         );
         expect(book.description, isNotEmpty);
+        // The page is served in ISO-8859-1: nothing may decode to U+FFFD.
+        expect(book.description, isNot(contains('\uFFFD')));
       },
     );
 

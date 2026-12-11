@@ -137,6 +137,51 @@ void main() {
     });
   });
 
+  group('decodeHtmlBytes', () {
+    test('should decode UTF-8 when no charset is declared', () {
+      expect(
+        decodeHtmlBytes(utf8.encode("<title>L'Étranger</title>")),
+        "<title>L'Étranger</title>",
+      );
+    });
+
+    test('should decode Latin-1 bytes declared by the Content-Type header', () {
+      expect(
+        decodeHtmlBytes(
+          latin1.encode("L'Étranger"),
+          contentType: 'text/html; charset=ISO-8859-1',
+        ),
+        "L'Étranger",
+      );
+    });
+
+    test('should decode Latin-1 bytes declared by a meta charset', () {
+      final bytes = latin1.encode(
+        '<head><meta charset="iso-8859-1"><title>Crème</title></head>',
+      );
+      expect(decodeHtmlBytes(bytes), contains('<title>Crème</title>'));
+    });
+
+    test('should map the Windows-1252 range 0x80-0x9F', () {
+      // 0x92 = right single quote, 0x9C = « œ », 0x85 = ellipsis.
+      final bytes = [0x6C, 0x92, 0x9C, 0x75, 0x76, 0x72, 0x65, 0x85];
+      expect(
+        decodeHtmlBytes(bytes, contentType: 'text/html; charset=windows-1252'),
+        'l\u2019œuvre\u2026',
+      );
+    });
+
+    test('should let the header charset win over the meta one', () {
+      final bytes = utf8.encode(
+        '<meta charset="iso-8859-1"><title>Étranger</title>',
+      );
+      expect(
+        decodeHtmlBytes(bytes, contentType: 'text/html; charset=UTF-8'),
+        contains('<title>Étranger</title>'),
+      );
+    });
+  });
+
   group('fetchHtmlPage', () {
     late MockDio mockDio;
 

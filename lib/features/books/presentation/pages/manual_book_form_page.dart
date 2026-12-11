@@ -201,7 +201,7 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
       final book = await resolver.resolve(link);
       if (!mounted) return;
       if (_title.text.trim().isEmpty ||
-          _title.text.trim() == (widget.initialTitle ?? '')) {
+          _title.text.trim() == (widget.initialTitle ?? '').trim()) {
         _title.text = book.title;
       }
       if (_authors.text.trim().isEmpty && book.authors.isNotEmpty) {

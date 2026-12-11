@@ -144,7 +144,80 @@ Future<String> fetchHtmlPage(
           : chunk;
     }
   }
+  return decodeHtmlBytes(
+    bytes,
+    contentType: response.headers.value(Headers.contentTypeHeader),
+  );
+}
+
+/// Decodes the bytes of an HTML page with its declared charset: the
+/// `charset` of [contentType] (the HTTP header), else the `<meta charset>` /
+/// `http-equiv` declaration of the page itself. Latin-1 and Windows-1252
+/// pages (still served by some French sites) are decoded as Windows-1252, a
+/// superset of Latin-1 in practice; anything else is read as UTF-8, with
+/// malformed sequences replaced.
+String decodeHtmlBytes(List<int> bytes, {String? contentType}) {
+  final charset =
+      _charsetOf(contentType) ??
+      _charsetOf(
+        latin1.decode(
+          bytes.length > _charsetSniffBytes
+              ? bytes.sublist(0, _charsetSniffBytes)
+              : bytes,
+          allowInvalid: true,
+        ),
+      );
+  if (charset != null && _singleByteCharsets.contains(charset)) {
+    return _decodeWindows1252(bytes);
+  }
   return utf8.decode(bytes, allowMalformed: true);
+}
+
+/// How many leading bytes are searched for a `<meta>` charset declaration.
+const int _charsetSniffBytes = 4096;
+
+/// Charset labels decoded as Windows-1252 (WHATWG maps them all to it).
+const Set<String> _singleByteCharsets = {
+  'iso-8859-1',
+  'iso8859-1',
+  'latin1',
+  'latin-1',
+  'l1',
+  'windows-1252',
+  'cp1252',
+  'us-ascii',
+  'ascii',
+};
+
+/// The lowercased `charset=` value of [text] (a Content-Type header or the
+/// head of a page), or `null`.
+String? _charsetOf(String? text) {
+  if (text == null) return null;
+  final match = RegExp(
+    r'''charset\s*=\s*["']?([A-Za-z0-9._:-]+)''',
+    caseSensitive: false,
+  ).firstMatch(text);
+  return match?.group(1)?.toLowerCase();
+}
+
+/// Windows-1252 code points of bytes 0x80–0x9F (`null` = undefined byte,
+/// kept as the Latin-1 control character); other bytes map 1:1.
+const List<int?> _windows1252High = [
+  0x20AC, null, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, //
+  0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, null, 0x017D, null, //
+  null, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, //
+  0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, null, 0x017E, 0x0178, //
+];
+
+String _decodeWindows1252(List<int> bytes) {
+  final codes = List<int>.filled(bytes.length, 0);
+  for (var i = 0; i < bytes.length; i++) {
+    final byte = bytes[i] & 0xFF;
+    codes[i] = byte >= 0x80 && byte <= 0x9F
+        ? (_windows1252High[byte - 0x80] ?? byte)
+        : byte;
+  }
+  return String.fromCharCodes(codes);
 }
 
 /// Decodes the HTML entities of [input], both named (`&amp;`, `&nbsp;`) and
