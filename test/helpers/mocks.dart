@@ -9,11 +9,13 @@ import 'package:mediavore/core/domain/entities/person_summary.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
+import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/features/achievements/domain/repositories/achievement_repository.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/data/datasources/adaptation_cache.dart';
 import 'package:mediavore/features/books/data/datasources/book_local_data_source.dart';
+import 'package:mediavore/features/books/data/datasources/google_books_data_source.dart';
 import 'package:mediavore/features/books/data/datasources/wikidata_data_source.dart';
 import 'package:mediavore/features/books/domain/repositories/adaptation_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
@@ -377,6 +379,8 @@ class MockBookRepository extends Mock implements BookRepository {}
 
 class MockBookLibraryRepository extends Mock implements BookLibraryRepository {}
 
+class MockGoogleBooksDataSource extends Mock implements GoogleBooksDataSource {}
+
 class MockBookLocalDataSource extends Mock implements BookLocalDataSource {}
 
 class MockWikidataDataSource extends Mock implements WikidataDataSource {}
@@ -396,6 +400,22 @@ class FakeTmdbCredentialStore extends Fake implements TmdbCredentialStore {
 
   @override
   Future<void> save(String value) async => _credential = value.trim();
+}
+
+/// In-memory stand-in for [GoogleBooksKeyStore].
+class FakeGoogleBooksKeyStore extends Fake implements GoogleBooksKeyStore {
+  FakeGoogleBooksKeyStore([this._key = '']);
+
+  String _key;
+
+  @override
+  String get value => _key;
+
+  @override
+  bool get hasValue => _key.trim().isNotEmpty;
+
+  @override
+  Future<void> save(String value) async => _key = value.trim();
 }
 
 /// [LocaleService] stand-in exposing a fixed TMDB language and app language.

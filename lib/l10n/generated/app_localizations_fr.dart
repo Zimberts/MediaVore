@@ -256,6 +256,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsTmdbCredential => 'Identifiant d\'API TMDB';
 
   @override
+  String get settingsGoogleBooksCredential => 'Identifiant d\'API Google Books';
+
+  @override
   String get settingsNotSet => 'Non défini';
 
   @override
@@ -3438,6 +3441,47 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get manualBookAlreadyInLibrary => 'Déjà dans votre bibliothèque';
+
+  @override
+  String get googleBooksKeyExplanation =>
+      'Lorsqu\'un livre n\'est pas trouvé par ISBN sur Open Library, MediaVore peut le rechercher sur Google Books avec une clé d\'API gratuite. Votre clé est stockée de façon sécurisée sur cet appareil.';
+
+  @override
+  String get googleBooksKeyOpen => 'Obtenir une clé d\'API Google Books';
+
+  @override
+  String get googleBooksKeyHint => 'Collez votre clé d\'API Google Books';
+
+  @override
+  String get googleBooksKeySaved => 'Clé Google Books enregistrée.';
+
+  @override
+  String get googleBooksKeyRemove => 'Supprimer la clé';
+
+  @override
+  String get googleBooksKeyPromptTitle =>
+      'Ajouter une clé d\'API Google Books ?';
+
+  @override
+  String get googleBooksKeyPromptMessage =>
+      'Aucun livre trouvé pour cet ISBN. Une clé d\'API Google Books gratuite permet à MediaVore de rechercher les livres qu\'Open Library ne connaît pas.';
+
+  @override
+  String get googleBooksKeyPromptDismiss => 'Ne plus me demander';
+
+  @override
+  String get googleBooksKeyPromptNotNow => 'Plus tard';
+
+  @override
+  String get googleBooksKeyPromptAddKey => 'Ajouter une clé';
+
+  @override
+  String get googleBooksQuotaExceeded =>
+      'Le quota de recherche Google Books est épuisé. Réessayez dans quelques minutes.';
+
+  @override
+  String get googleBooksInvalidApiKey =>
+      'Votre clé d\'API Google Books a été refusée. Vérifiez-la dans vos paramètres et réessayez.';
 
   @override
   String homeUpdateBookPage(String title) {

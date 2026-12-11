@@ -207,8 +207,10 @@ unknown entry, and archives without it import series without episodes.
 Columns: `source`, `sourceId`, `isbn13`, `title`, `authors`, `authorIds`, `coverUrl`, `firstPublishYear`, `pageCount`, `pageCountIsManual`, `status`, `currentPage`, `addedAt`, `updatedAt`, `seriesName`, `seriesPosition`, `subjects`, `linkedMedia`
 
 - `source`, `sourceId` — strings, required; together they identify the book
-  (`openlibrary` + work key such as `OL893415W`, `isbn` + ISBN-13, or `manual`
-  + local id).
+  (`openlibrary` + work key such as `OL893415W`, `isbn` + ISBN-13, `google` +
+  volume id such as `zyTCAlFPjgYC`, or `manual` + local id). `google` was
+  added without a version bump: older apps import such a book as stored, they
+  only cannot refresh it from its source.
 - `isbn13`, `coverUrl`, `seriesName` — nullable strings.
 - `title` — string, required.
 - `authors`, `authorIds`, `subjects` — nullable pipe-separated lists of strings.
