@@ -95,6 +95,7 @@
   "settingsStorage": "Storage & Data",
   "settingsStorageSubtitle": "Manage cache, exports, and viewing history database.",
   "settingsTmdbCredential": "TMDB API Credential",
+  "settingsGoogleBooksCredential": "Google Books API Key",
   "settingsNotSet": "Not set",
   "settingsSectionAbout": "About",
   "settingsAboutDescription": "A simple media tracking app using TMDB.",
@@ -2390,6 +2391,54 @@
   "manualBookAlreadyInLibrary": "Already in your library",
   "@manualBookAlreadyInLibrary": {
     "description": "Message when the found book is already in the library."
+  },
+  "googleBooksKeyExplanation": "When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.",
+  "@googleBooksKeyExplanation": {
+    "description": "Explanation of the Google Books API key page."
+  },
+  "googleBooksKeyOpen": "Get a Google Books API key",
+  "@googleBooksKeyOpen": {
+    "description": "Button of the Google Books key page opening the Google API console."
+  },
+  "googleBooksKeyHint": "Paste your Google Books API key",
+  "@googleBooksKeyHint": {
+    "description": "Hint of the Google Books key field."
+  },
+  "googleBooksKeySaved": "Google Books key saved.",
+  "@googleBooksKeySaved": {
+    "description": "Message after saving the Google Books API key."
+  },
+  "googleBooksKeyRemove": "Remove key",
+  "@googleBooksKeyRemove": {
+    "description": "Button clearing the stored Google Books API key."
+  },
+  "googleBooksKeyPromptTitle": "Add a Google Books API key?",
+  "@googleBooksKeyPromptTitle": {
+    "description": "Title of the dialog suggesting a Google Books key after an ISBN lookup found nothing."
+  },
+  "googleBooksKeyPromptMessage": "No book was found for this ISBN. A free Google Books API key lets MediaVore look up books that Open Library does not know.",
+  "@googleBooksKeyPromptMessage": {
+    "description": "Message of the dialog suggesting a Google Books key."
+  },
+  "googleBooksKeyPromptDismiss": "Don't ask me again",
+  "@googleBooksKeyPromptDismiss": {
+    "description": "Checkbox of the Google Books key dialog hiding it forever once checked."
+  },
+  "googleBooksKeyPromptNotNow": "Not now",
+  "@googleBooksKeyPromptNotNow": {
+    "description": "Action closing the Google Books key dialog without adding a key."
+  },
+  "googleBooksKeyPromptAddKey": "Add a key",
+  "@googleBooksKeyPromptAddKey": {
+    "description": "Action of the Google Books key dialog opening the key page."
+  },
+  "googleBooksQuotaExceeded": "The Google Books lookup quota is used up. Try again in a few minutes.",
+  "@googleBooksQuotaExceeded": {
+    "description": "Message when the Google Books API quota is exhausted during an ISBN lookup."
+  },
+  "googleBooksInvalidApiKey": "Your Google Books API key was rejected. Check it in your settings and try again.",
+  "@googleBooksInvalidApiKey": {
+    "description": "Message when the Google Books API rejects the stored key during an ISBN lookup."
   },
   "homeUpdateBookPage": "Update the page of {title}",
   "@homeUpdateBookPage": {

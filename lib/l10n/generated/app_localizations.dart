@@ -542,6 +542,12 @@ abstract class AppLocalizations {
   /// **'TMDB API Credential'**
   String get settingsTmdbCredential;
 
+  /// No description provided for @settingsGoogleBooksCredential.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Books API Key'**
+  String get settingsGoogleBooksCredential;
+
   /// No description provided for @settingsNotSet.
   ///
   /// In en, this message translates to:
@@ -5120,6 +5126,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Already in your library'**
   String get manualBookAlreadyInLibrary;
+
+  /// Explanation of the Google Books API key page.
+  ///
+  /// In en, this message translates to:
+  /// **'When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.'**
+  String get googleBooksKeyExplanation;
+
+  /// Button of the Google Books key page opening the Google API console.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a Google Books API key'**
+  String get googleBooksKeyOpen;
+
+  /// Hint of the Google Books key field.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste your Google Books API key'**
+  String get googleBooksKeyHint;
+
+  /// Message after saving the Google Books API key.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Books key saved.'**
+  String get googleBooksKeySaved;
+
+  /// Button clearing the stored Google Books API key.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove key'**
+  String get googleBooksKeyRemove;
+
+  /// Title of the dialog suggesting a Google Books key after an ISBN lookup found nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a Google Books API key?'**
+  String get googleBooksKeyPromptTitle;
+
+  /// Message of the dialog suggesting a Google Books key.
+  ///
+  /// In en, this message translates to:
+  /// **'No book was found for this ISBN. A free Google Books API key lets MediaVore look up books that Open Library does not know.'**
+  String get googleBooksKeyPromptMessage;
+
+  /// Checkbox of the Google Books key dialog hiding it forever once checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t ask me again'**
+  String get googleBooksKeyPromptDismiss;
+
+  /// Action closing the Google Books key dialog without adding a key.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get googleBooksKeyPromptNotNow;
+
+  /// Action of the Google Books key dialog opening the key page.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a key'**
+  String get googleBooksKeyPromptAddKey;
+
+  /// Message when the Google Books API quota is exhausted during an ISBN lookup.
+  ///
+  /// In en, this message translates to:
+  /// **'The Google Books lookup quota is used up. Try again in a few minutes.'**
+  String get googleBooksQuotaExceeded;
+
+  /// Message when the Google Books API rejects the stored key during an ISBN lookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Google Books API key was rejected. Check it in your settings and try again.'**
+  String get googleBooksInvalidApiKey;
 
   /// No description provided for @homeUpdateBookPage.
   ///

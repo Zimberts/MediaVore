@@ -38,6 +38,26 @@ class InvalidMediaIdException extends AppException {
   const InvalidMediaIdException(super.message, [super.cause]);
 }
 
+/// Why a Google Books request was rejected for lack of quota.
+enum GoogleBooksQuotaReason {
+  rateLimitExceeded,
+  dailyLimitExceeded,
+  userRateLimitExceeded,
+  quotaExceeded,
+}
+
+/// Exception thrown when the Google Books API quota is exhausted.
+class QuotaExceededException extends AppException {
+  final GoogleBooksQuotaReason reason;
+
+  const QuotaExceededException(this.reason, super.message, [super.cause]);
+}
+
+/// Exception thrown when an API key was rejected by the service using it.
+class InvalidApiKeyException extends AppException {
+  const InvalidApiKeyException(super.message, [super.cause]);
+}
+
 /// Why a video link could not be resolved to media metadata.
 enum VideoLinkFailure { invalidUrl, notFound, network, noMetadata }
 

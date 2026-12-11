@@ -256,6 +256,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTmdbCredential => 'TMDB API Credential';
 
   @override
+  String get settingsGoogleBooksCredential => 'Google Books API Key';
+
+  @override
   String get settingsNotSet => 'Not set';
 
   @override
@@ -3332,6 +3335,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get manualBookAlreadyInLibrary => 'Already in your library';
+
+  @override
+  String get googleBooksKeyExplanation =>
+      'When a book is not found by ISBN on Open Library, MediaVore can look it up on Google Books with a free API key. Your key is stored securely on this device.';
+
+  @override
+  String get googleBooksKeyOpen => 'Get a Google Books API key';
+
+  @override
+  String get googleBooksKeyHint => 'Paste your Google Books API key';
+
+  @override
+  String get googleBooksKeySaved => 'Google Books key saved.';
+
+  @override
+  String get googleBooksKeyRemove => 'Remove key';
+
+  @override
+  String get googleBooksKeyPromptTitle => 'Add a Google Books API key?';
+
+  @override
+  String get googleBooksKeyPromptMessage =>
+      'No book was found for this ISBN. A free Google Books API key lets MediaVore look up books that Open Library does not know.';
+
+  @override
+  String get googleBooksKeyPromptDismiss => 'Don\'t ask me again';
+
+  @override
+  String get googleBooksKeyPromptNotNow => 'Not now';
+
+  @override
+  String get googleBooksKeyPromptAddKey => 'Add a key';
+
+  @override
+  String get googleBooksQuotaExceeded =>
+      'The Google Books lookup quota is used up. Try again in a few minutes.';
+
+  @override
+  String get googleBooksInvalidApiKey =>
+      'Your Google Books API key was rejected. Check it in your settings and try again.';
 
   @override
   String homeUpdateBookPage(String title) {

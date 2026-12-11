@@ -189,8 +189,10 @@ without it import no manual media.
 Columns: `source`, `sourceId`, `isbn13`, `title`, `authors`, `authorIds`, `coverUrl`, `firstPublishYear`, `pageCount`, `pageCountIsManual`, `status`, `currentPage`, `addedAt`, `updatedAt`, `seriesName`, `seriesPosition`, `subjects`, `linkedMedia`
 
 - `source`, `sourceId` — strings, required; together they identify the book
-  (`openlibrary` + work key such as `OL893415W`, `isbn` + ISBN-13, or `manual`
-  + local id).
+  (`openlibrary` + work key such as `OL893415W`, `isbn` + ISBN-13, `google` +
+  volume id such as `zyTCAlFPjgYC`, or `manual` + local id). `google` was
+  accepted without a version bump: older apps skip the unknown `source` value
+  just like an unknown file name, keeping the book out of their library.
 - `isbn13`, `coverUrl`, `seriesName` — nullable strings.
 - `title` — string, required.
 - `authors`, `authorIds`, `subjects` — nullable pipe-separated lists of strings.

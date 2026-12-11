@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/di/injection.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
 import 'package:mediavore/core/widgets/code_scanner_sheet.dart';
@@ -15,7 +18,9 @@ import 'package:mediavore/features/books/domain/entities/library_book.dart';
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/books/domain/services/isbn.dart';
+import 'package:mediavore/features/settings/presentation/pages/google_books_key_page.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Prefill of the form or add-to-library choice of a book found by ISBN.
 enum _FoundBookAction { add, fill }
@@ -29,6 +34,8 @@ class ManualBookFormPage extends StatefulWidget {
     this.repository,
     this.bookRepository,
     this.scannerBuilder,
+    this.googleBooksKeyStore,
+    this.prefs,
   });
 
   /// Prefills the title (e.g. the query that found nothing).
@@ -43,6 +50,14 @@ class ManualBookFormPage extends StatefulWidget {
   /// Builds the camera view when scanning an ISBN; tests replace it, the
   /// camera being unavailable there.
   final CodeScannerBuilder? scannerBuilder;
+
+  /// Defaults to the registered [GoogleBooksKeyStore]; the key prompt is only
+  /// offered when none is set.
+  final GoogleBooksKeyStore? googleBooksKeyStore;
+
+  /// Defaults to [SharedPreferences.getInstance]; holds the « don't ask me
+  /// again » flag.
+  final SharedPreferences? prefs;
 
   static const Key titleFieldKey = Key('manualBook.title');
   static const Key authorsFieldKey = Key('manualBook.authors');
@@ -142,16 +157,80 @@ class _ManualBookFormPageState extends State<ManualBookFormPage> {
       // message, otherwise it would keep animating underneath them.
       setState(() => _lookingUp = false);
       if (book == null) {
-        showAppMessage(context.l10n.manualBookIsbnNotFound);
+        await _onLookupMiss(isbn13);
         return;
       }
       await _showFoundDialog(book);
+    } on QuotaExceededException {
+      debugPrint('ManualBookFormPage: ISBN lookup quota exceeded');
+      if (!mounted) return;
+      setState(() => _lookingUp = false);
+      showAppMessage(context.l10n.googleBooksQuotaExceeded);
+    } on InvalidApiKeyException {
+      debugPrint('ManualBookFormPage: ISBN lookup rejected the API key');
+      if (!mounted) return;
+      setState(() => _lookingUp = false);
+      showAppMessage(context.l10n.googleBooksInvalidApiKey);
     } on AppException catch (e) {
       debugPrint('ManualBookFormPage: ISBN lookup failed: $e');
       if (!mounted) return;
       setState(() => _lookingUp = false);
       showAppMessage(context.l10n.manualBookLookupError);
     }
+  }
+
+  /// After a lookup found nothing: when no Google Books key is set, offers to
+  /// add one (unless the user asked never to see this again), then retries.
+  /// Otherwise reports the miss.
+  Future<void> _onLookupMiss(String isbn13) async {
+    final l10n = context.l10n;
+    final keyStore =
+        widget.googleBooksKeyStore ?? locateOrNull<GoogleBooksKeyStore>();
+    // Without a key store the miss is reported right away: readable from the
+    // settings page, a missing registration must not trigger the prompt.
+    if (keyStore == null || keyStore.hasValue) {
+      if (mounted) showAppMessage(l10n.manualBookIsbnNotFound);
+      return;
+    }
+    final prefs = widget.prefs ?? await SharedPreferences.getInstance();
+    final dismissed =
+        prefs.getBool(StorageKeys.googleBooksKeyPromptDismissed) ?? false;
+    if (!mounted) return;
+    if (dismissed) {
+      showAppMessage(l10n.manualBookIsbnNotFound);
+      return;
+    }
+    var dontAskAgain = false;
+    final addKey = await showAppDialog<bool>(
+      context: context,
+      title: l10n.googleBooksKeyPromptTitle,
+      message: l10n.googleBooksKeyPromptMessage,
+      content: StatefulBuilder(
+        builder: (context, setState) => CheckboxListTile(
+          value: dontAskAgain,
+          onChanged: (checked) =>
+              setState(() => dontAskAgain = checked ?? false),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.googleBooksKeyPromptDismiss),
+        ),
+      ),
+      actions: [
+        AppDialogAction(label: l10n.googleBooksKeyPromptNotNow, value: false),
+        AppDialogAction(label: l10n.googleBooksKeyPromptAddKey, value: true),
+      ],
+    );
+    if (dontAskAgain) {
+      await prefs.setBool(StorageKeys.googleBooksKeyPromptDismissed, true);
+    }
+    if (!mounted || addKey != true) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            GoogleBooksKeyPage(keyStore: widget.googleBooksKeyStore),
+      ),
+    );
+    if (saved == true && mounted) await _lookupIsbn(isbn13);
   }
 
   Future<void> _scanIsbn() async {

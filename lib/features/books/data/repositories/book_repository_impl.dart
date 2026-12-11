@@ -1,5 +1,7 @@
 import 'package:injectable/injectable.dart';
+import 'package:mediavore/core/error/exceptions.dart';
 import 'package:mediavore/features/books/data/datasources/book_remote_data_source.dart';
+import 'package:mediavore/features/books/data/datasources/google_books_data_source.dart';
 import 'package:mediavore/features/books/domain/entities/book.dart';
 import 'package:mediavore/features/books/domain/entities/book_author.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
@@ -8,12 +10,26 @@ import 'package:mediavore/features/books/domain/repositories/book_repository.dar
 @LazySingleton(as: BookRepository)
 class BookRepositoryImpl implements BookRepository {
   final BookRemoteDataSource remoteDataSource;
+  final GoogleBooksDataSource googleBooksDataSource;
 
-  BookRepositoryImpl({required this.remoteDataSource});
+  BookRepositoryImpl({
+    required this.remoteDataSource,
+    required this.googleBooksDataSource,
+  });
 
   @override
-  Future<Book?> fetchBookByIsbn(String isbn) =>
-      remoteDataSource.fetchBookByIsbn(isbn);
+  Future<Book?> fetchBookByIsbn(String isbn) async {
+    Book? openLibrary;
+    try {
+      openLibrary = await remoteDataSource.fetchBookByIsbn(isbn);
+    } on AppException {
+      // Open Library failed; the Google Books fallback may still answer.
+    }
+    if (openLibrary != null && openLibrary.title.trim().isNotEmpty) {
+      return openLibrary;
+    }
+    return googleBooksDataSource.fetchBookByIsbn(isbn);
+  }
 
   @override
   Future<Book?> fetchBookByWorkKey(String workKey) =>
