@@ -4,14 +4,33 @@
 /// Pure and dependency-free so it can be unit-tested in isolation.
 abstract final class SeriesName {
   static const Map<String, String> _accents = {
-    'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a',
+    'à': 'a',
+    'á': 'a',
+    'â': 'a',
+    'ã': 'a',
+    'ä': 'a',
+    'å': 'a',
     'ç': 'c',
-    'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
-    'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+    'è': 'e',
+    'é': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'ì': 'i',
+    'í': 'i',
+    'î': 'i',
+    'ï': 'i',
     'ñ': 'n',
-    'ò': 'o', 'ó': 'o', 'ô': 'o', 'õ': 'o', 'ö': 'o',
-    'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
-    'ý': 'y', 'ÿ': 'y',
+    'ò': 'o',
+    'ó': 'o',
+    'ô': 'o',
+    'õ': 'o',
+    'ö': 'o',
+    'ù': 'u',
+    'ú': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ý': 'y',
+    'ÿ': 'y',
   };
 
   /// Case-, whitespace- and accent-insensitive form of [name] used for
@@ -25,7 +44,9 @@ abstract final class SeriesName {
         .join(' ');
     final buffer = StringBuffer();
     for (final rune in collapsed.runes) {
-      buffer.write(_accents[String.fromCharCode(rune)] ?? String.fromCharCode(rune));
+      buffer.write(
+        _accents[String.fromCharCode(rune)] ?? String.fromCharCode(rune),
+      );
     }
     return buffer.toString();
   }

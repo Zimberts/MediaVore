@@ -564,8 +564,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
       for (final b in all)
         if ((b.seriesName?.trim().isEmpty ?? true) == false)
           b.seriesName!.trim(),
-    }.toList()
-      ..sort();
+    }.toList()..sort();
+    if (!mounted) return;
 
     var name = book.seriesName ?? '';
     var position = book.seriesPosition == null
@@ -583,7 +583,11 @@ class _BookDetailPageState extends State<BookDetailPage> {
       ),
       actions: [
         AppDialogAction(label: l10n.commonCancel),
-        AppDialogAction(label: l10n.bookSeriesRemove, value: false, danger: true),
+        AppDialogAction(
+          label: l10n.bookSeriesRemove,
+          value: false,
+          danger: true,
+        ),
         AppDialogAction(label: l10n.commonSave, value: true),
       ],
     );
@@ -602,7 +606,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
         final parsed = trimmedPosition.isEmpty
             ? null
             : double.tryParse(trimmedPosition);
-        if (trimmedPosition.isNotEmpty && (parsed == null || parsed! <= 0)) {
+        if (trimmedPosition.isNotEmpty && (parsed == null || parsed <= 0)) {
           showAppMessage(l10n.bookSeriesInvalid);
           return;
         }
@@ -888,9 +892,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
                         onOpenBook: (b) => unawaited(
                           BookDetailPage.showLibraryBook(context, b),
                         ),
-                        onOpenFilm: (item) => unawaited(
-                          MediaDetailPage.show(context, item),
-                        ),
+                        onOpenFilm: (item) =>
+                            unawaited(MediaDetailPage.show(context, item)),
                       ),
                     ],
                   ] else if (_loaded && remote != null)
@@ -965,6 +968,7 @@ class _SeriesField extends StatefulWidget {
 
 class _SeriesFieldState extends State<_SeriesField> {
   late final _nameController = TextEditingController(text: widget.initialName);
+  late final _nameFocusNode = FocusNode();
   late final _positionController = TextEditingController(
     text: widget.initialPosition,
   );
@@ -972,6 +976,7 @@ class _SeriesFieldState extends State<_SeriesField> {
   @override
   void dispose() {
     _nameController.dispose();
+    _nameFocusNode.dispose();
     _positionController.dispose();
     super.dispose();
   }
@@ -984,6 +989,7 @@ class _SeriesFieldState extends State<_SeriesField> {
       children: [
         RawAutocomplete<String>(
           textEditingController: _nameController,
+          focusNode: _nameFocusNode,
           optionsBuilder: (TextEditingValue value) {
             final text = value.text.trim().toLowerCase();
             if (text.isEmpty) return const Iterable<String>.empty();
@@ -996,6 +1002,29 @@ class _SeriesFieldState extends State<_SeriesField> {
             );
             widget.onNameChanged(option);
           },
+          optionsViewBuilder: (context, onSelected, options) => Align(
+            alignment: Alignment.topLeft,
+            child: Material(
+              elevation: 4,
+              borderRadius: BorderRadius.circular(8),
+              clipBehavior: Clip.antiAlias,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final option in options)
+                      ListTile(
+                        dense: true,
+                        title: Text(option),
+                        onTap: () => onSelected(option),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
             return TextField(
               key: const Key('bookSeriesNameField'),
@@ -1059,7 +1088,10 @@ class _Header extends StatelessWidget {
         ? null
         : seriesPosition == null
         ? seriesName
-        : l10n.bookSeriesChip(seriesName, SeriesName.formatPosition(seriesPosition!));
+        : l10n.bookSeriesChip(
+            seriesName,
+            SeriesName.formatPosition(seriesPosition!),
+          );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

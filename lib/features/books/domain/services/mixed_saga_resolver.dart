@@ -39,7 +39,7 @@ class MixedSaga extends Equatable {
 /// cache (`onlyCached: true`) — never a network request in the resolver
 /// itself. `getMediaDetails` may hit the network for the collection, but its
 /// failures stay silent so a saga keeps its books.
-@LazySingleton
+@LazySingleton()
 class MixedSagaResolver {
   MixedSagaResolver({
     required BookLibraryRepository libraryRepository,
@@ -80,11 +80,16 @@ class MixedSagaResolver {
   /// Library books linked to a film of [collection] (manual link or Wikidata
   /// cache only), expanded to their whole cycle. A linked book without a
   /// cycle is included alone. Same sort as [forBook].
-  Future<List<LibraryBook>> booksForCollection(List<MediaItem> collection) async {
+  Future<List<LibraryBook>> booksForCollection(
+    List<MediaItem> collection,
+  ) async {
     final ids = {for (final item in collection) item.id};
     final linked = <LibraryBook>[];
     for (final book in await _library.getBooks()) {
-      final links = await _adaptations.adaptationsOfBook(book, onlyCached: true);
+      final links = await _adaptations.adaptationsOfBook(
+        book,
+        onlyCached: true,
+      );
       final linksMovie = links.any(
         (link) => link.type == MediaType.movie && ids.contains(link.tmdbId),
       );
@@ -109,7 +114,8 @@ class MixedSagaResolver {
     final series = SeriesName.normalize(book.seriesName ?? '');
     final cycle = [
       for (final candidate in await _library.getBooks())
-        if (SeriesName.normalize(candidate.seriesName ?? '') == series) candidate,
+        if (SeriesName.normalize(candidate.seriesName ?? '') == series)
+          candidate,
     ]..sort(_compareBooks);
     return cycle;
   }
@@ -129,14 +135,14 @@ class MixedSagaResolver {
         if (link.type == MediaType.movie) linkedIds.add(link.tmdbId);
       }
     }
-    if (linkedIds.isEmpty) return (null, const []);
+    if (linkedIds.isEmpty) return (null, const <MediaItem>[]);
 
     // One candidate per collection id, counting the linked films it holds.
     final candidates = <int, _CollectionCandidate>{};
     for (final id in linkedIds) {
       final MediaDetails details;
       try {
-        details = await _media.getMediaDetails(id, type: MediaType.movie);
+        details = await _media.getMediaDetails(id);
       } catch (_) {
         continue; // Offline or server error: keep the books-only saga.
       }
@@ -152,10 +158,10 @@ class MixedSagaResolver {
         entry
           ..films = films
           ..linked += linkedIds.contains(film.id) ? 1 : 0;
-        if (entry.name == null) entry.name = film.collectionName;
+        entry.name ??= film.collectionName;
       }
     }
-    if (candidates.isEmpty) return (null, const []);
+    if (candidates.isEmpty) return (null, const <MediaItem>[]);
 
     final best = candidates.entries.reduce((a, b) {
       if (a.value.linked != b.value.linked) {

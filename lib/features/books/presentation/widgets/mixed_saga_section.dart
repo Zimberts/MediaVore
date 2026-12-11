@@ -64,8 +64,9 @@ class MixedSagaSection extends StatelessWidget {
 
     final sortedFilms = sortSagaByDate(films);
     final searchProvider = context.watch<SearchProvider>();
-    final seenFilms =
-        sortedFilms.where((f) => searchProvider.getSeenCount(f) > 0).length;
+    final seenFilms = sortedFilms
+        .where((f) => searchProvider.getSeenCount(f) > 0)
+        .length;
     final readBooks = books
         .where((b) => b.readCount > 0 || b.status == BookStatus.read)
         .length;
@@ -108,6 +109,27 @@ class MixedSagaSection extends StatelessWidget {
       onOpen: onOpenBook,
     );
 
+    // A row is only rendered when it has content: a book cycle alone never
+    // shows an empty « Films » row, and vice-versa.
+    final List<Widget> rows;
+    if (booksFirst) {
+      rows = [
+        if (books.isNotEmpty) ...[
+          booksRow,
+          if (films.isNotEmpty) const SizedBox(height: 16),
+        ],
+        if (films.isNotEmpty) filmsRow,
+      ];
+    } else {
+      rows = [
+        if (films.isNotEmpty) ...[
+          filmsRow,
+          if (books.isNotEmpty) const SizedBox(height: 16),
+        ],
+        if (books.isNotEmpty) booksRow,
+      ];
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -133,15 +155,7 @@ class MixedSagaSection extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        if (booksFirst) ...[
-          booksRow,
-          const SizedBox(height: 16),
-          filmsRow,
-        ] else ...[
-          filmsRow,
-          const SizedBox(height: 16),
-          booksRow,
-        ],
+        ...rows,
       ],
     );
   }
@@ -295,7 +309,9 @@ class _SagaBookCard extends StatelessWidget {
                     Positioned(
                       top: 6,
                       left: 6,
-                      child: _SagaBadge(text: SeriesName.formatPosition(position)),
+                      child: _SagaBadge(
+                        text: SeriesName.formatPosition(position),
+                      ),
                     ),
                   // Read checkmark on top-right.
                   if (isRead)
