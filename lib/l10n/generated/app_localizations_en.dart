@@ -3334,6 +3334,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualBookAlreadyInLibrary => 'Already in your library';
 
   @override
+  String get manualBookLinkLabel => 'Link (Babelio, publisher, Wikipedia…)';
+
+  @override
+  String get manualBookLinkFillTooltip => 'Fill the form from this link';
+
+  @override
+  String get manualBookLinkEmpty => 'Paste a link';
+
+  @override
+  String get manualBookLinkInvalid => 'This is not a valid link';
+
+  @override
+  String get manualBookLinkNotFound => 'No book found at this link';
+
+  @override
+  String get manualBookLinkNoMetadata =>
+      'No book information in this page, fill the form by hand';
+
+  @override
+  String get manualBookLinkNetworkError =>
+      'Could not fetch this link. Check your connection and try again.';
+
+  @override
+  String get manualBookLinkFilled => 'Form filled from the link';
+
+  @override
   String homeUpdateBookPage(String title) {
     return 'Update the page of $title';
   }

@@ -26,6 +26,7 @@ import '../../features/achievements/domain/repositories/achievement_repository.d
 import '../../features/achievements/presentation/providers/achievement_provider.dart'
     as _i393;
 import '../../features/books/data/datasources/adaptation_cache.dart' as _i201;
+import '../../features/books/data/datasources/book_link_resolver.dart' as _i98;
 import '../../features/books/data/datasources/book_local_data_source.dart'
     as _i120;
 import '../../features/books/data/datasources/book_remote_data_source.dart'
@@ -142,6 +143,12 @@ Future<_i174.GetIt> init(
   );
   gh.lazySingleton<_i379.AppUpdateService>(
     () => _i379.AppUpdateService(gh<_i361.Dio>(instanceName: 'github')),
+  );
+  gh.lazySingleton<_i98.BookLinkResolver>(
+    () => _i98.BookLinkResolver(
+      gh<_i361.Dio>(instanceName: 'video-link'),
+      gh<_i674.BookRepository>(),
+    ),
   );
   gh.lazySingleton<_i356.CacheWarmupPolicy>(
     () => _i356.CacheWarmupPolicy(gh<_i460.SharedPreferences>()),
