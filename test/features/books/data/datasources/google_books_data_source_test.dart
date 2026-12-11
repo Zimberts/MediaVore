@@ -149,12 +149,31 @@ void main() {
     });
 
     test(
-      'should throw an invalid key exception on a keyInvalid response',
+      'should throw an invalid key exception on an API_KEY_INVALID response',
       () async {
         mockError(
           400,
           jsonDecode(fixture('google_books/invalid_key_400.json')),
         );
+
+        await expectLater(
+          dataSource.fetchBookByIsbn(isbn),
+          throwsA(isA<InvalidApiKeyException>()),
+        );
+      },
+    );
+
+    test(
+      'should throw an invalid key exception on a legacy keyInvalid reason',
+      () async {
+        mockError(400, {
+          'error': {
+            'code': 400,
+            'errors': [
+              {'reason': 'keyInvalid'},
+            ],
+          },
+        });
 
         await expectLater(
           dataSource.fetchBookByIsbn(isbn),

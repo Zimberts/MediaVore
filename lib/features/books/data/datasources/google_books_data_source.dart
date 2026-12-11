@@ -20,6 +20,13 @@ class GoogleBooksDataSource {
     'dailyLimitExceeded',
     'userRateLimitExceeded',
     'quotaExceeded',
+    'RATE_LIMIT_EXCEEDED',
+  };
+
+  /// Google Books error reasons that mean the API key was rejected.
+  static const Set<String> _invalidKeyReasons = {
+    'keyInvalid',
+    'API_KEY_INVALID',
   };
 
   final Dio dio;
@@ -71,15 +78,15 @@ class GoogleBooksDataSource {
   /// Maps a Google Books [DioException] to the matching [AppException], or
   /// `null` when [guardDioRequest] should normalize it as a generic failure.
   AppException? _mapError(DioException e) {
-    final reason = _errorReason(e);
-    if (e.response?.statusCode == 429 || _quotaReasons.contains(reason)) {
+    final reasons = _errorReasons(e);
+    if (e.response?.statusCode == 429 || reasons.any(_quotaReasons.contains)) {
       return QuotaExceededException(
         'Google Books',
         'Google Books API quota exceeded',
         e,
       );
     }
-    if (reason == 'keyInvalid') {
+    if (reasons.any(_invalidKeyReasons.contains)) {
       return const InvalidApiKeyException(
         'The Google Books API key was rejected',
       );
@@ -87,17 +94,22 @@ class GoogleBooksDataSource {
     return null;
   }
 
-  /// Google Books `error.reason` (or the first `error.errors[].reason`) of a
-  /// failed response, or `null` when absent.
-  static String? _errorReason(DioException e) {
+  /// Every reason of a failed Google Books response: `error.reason`,
+  /// `error.errors[].reason` and `error.details[].reason` (the current API
+  /// reports an invalid key only there, as `API_KEY_INVALID`, with a generic
+  /// `badRequest` in `errors`).
+  static Set<String> _errorReasons(DioException e) {
     final error = jsonObject(jsonObject(e.response?.data)?['error']);
-    if (error == null) return null;
-    final reason = error['reason'];
-    if (reason is String && reason.isNotEmpty) return reason;
-    final errors = jsonObjectList(error['errors']);
-    if (errors.isEmpty) return null;
-    final firstReason = errors.first['reason'];
-    return firstReason is String && firstReason.isNotEmpty ? firstReason : null;
+    if (error == null) return const {};
+    return {
+      for (final entry in [
+        error,
+        ...jsonObjectList(error['errors']),
+        ...jsonObjectList(error['details']),
+      ])
+        if (entry['reason'] case final String reason when reason.isNotEmpty)
+          reason,
+    };
   }
 
   /// Maps the first Google Books [volume] to a [Book] keyed by its volume id;

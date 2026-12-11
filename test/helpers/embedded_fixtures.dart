@@ -492,10 +492,25 @@ const Map<String, String> embeddedTextFixtures = {
       {
         "message": "API key not valid. Please pass a valid API key.",
         "domain": "global",
-        "reason": "keyInvalid"
+        "reason": "badRequest"
       }
     ],
-    "status": "INVALID_ARGUMENT"
+    "status": "INVALID_ARGUMENT",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "API_KEY_INVALID",
+        "domain": "googleapis.com",
+        "metadata": {
+          "service": "books.googleapis.com"
+        }
+      },
+      {
+        "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+        "locale": "en-US",
+        "message": "API key not valid. Please pass a valid API key."
+      }
+    ]
   }
 }
 ''',
