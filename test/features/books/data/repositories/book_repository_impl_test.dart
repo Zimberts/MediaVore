@@ -116,21 +116,52 @@ void main() {
     });
 
     test(
-      'should propagate a Google Books exception when it also fails',
+      'should rethrow a Google Books quota exception when Open Library fails',
       () async {
         when(
           () => mockRemoteDataSource.fetchBookByIsbn(any()),
         ).thenThrow(const NetworkException('offline'));
-        when(() => mockGoogleDataSource.fetchBookByIsbn(any())).thenThrow(
-          const QuotaExceededException(
-            GoogleBooksQuotaReason.quotaExceeded,
-            'quota',
-          ),
-        );
+        when(
+          () => mockGoogleDataSource.fetchBookByIsbn(any()),
+        ).thenThrow(const QuotaExceededException('Google Books', 'quota'));
 
         await expectLater(
           repository.fetchBookByIsbn('9780441172719'),
           throwsA(isA<QuotaExceededException>()),
+        );
+      },
+    );
+
+    test(
+      'should rethrow the Open Library error when Google Books has no entry',
+      () async {
+        when(
+          () => mockRemoteDataSource.fetchBookByIsbn(any()),
+        ).thenThrow(const NetworkException('offline'));
+        when(
+          () => mockGoogleDataSource.fetchBookByIsbn(any()),
+        ).thenAnswer((_) async => null);
+
+        await expectLater(
+          repository.fetchBookByIsbn('9780441172719'),
+          throwsA(isA<NetworkException>()),
+        );
+      },
+    );
+
+    test(
+      'should rethrow the Open Library error when Google Books also fails',
+      () async {
+        when(
+          () => mockRemoteDataSource.fetchBookByIsbn(any()),
+        ).thenThrow(const NetworkException('offline'));
+        when(
+          () => mockGoogleDataSource.fetchBookByIsbn(any()),
+        ).thenThrow(const ServerException('Google Books down', 500));
+
+        await expectLater(
+          repository.fetchBookByIsbn('9780441172719'),
+          throwsA(isA<NetworkException>()),
         );
       },
     );

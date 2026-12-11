@@ -431,12 +431,9 @@ void main() {
     testWidgets('should report a quota error and keep the form editable', (
       tester,
     ) async {
-      when(() => bookRepo.fetchBookByIsbn(any())).thenThrow(
-        const QuotaExceededException(
-          GoogleBooksQuotaReason.quotaExceeded,
-          'quota',
-        ),
-      );
+      when(
+        () => bookRepo.fetchBookByIsbn(any()),
+      ).thenThrow(const QuotaExceededException('Google Books', 'quota'));
       await pumpForm(tester);
       await enterIsbn(tester, _isbn13);
       await tester.tap(find.byKey(ManualBookFormPage.isbnLookupKey));

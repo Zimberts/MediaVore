@@ -74,7 +74,7 @@ class GoogleBooksDataSource {
     final reason = _errorReason(e);
     if (e.response?.statusCode == 429 || _quotaReasons.contains(reason)) {
       return QuotaExceededException(
-        _quotaReason(reason),
+        'Google Books',
         'Google Books API quota exceeded',
         e,
       );
@@ -98,22 +98,6 @@ class GoogleBooksDataSource {
     if (errors.isEmpty) return null;
     final firstReason = errors.first['reason'];
     return firstReason is String && firstReason.isNotEmpty ? firstReason : null;
-  }
-
-  /// Maps a Google Books error reason to [GoogleBooksQuotaReason]; unknown or
-  /// absent reasons get the generic [GoogleBooksQuotaReason.quotaExceeded].
-  static GoogleBooksQuotaReason _quotaReason(String? reason) {
-    switch (reason) {
-      case 'rateLimitExceeded':
-        return GoogleBooksQuotaReason.rateLimitExceeded;
-      case 'dailyLimitExceeded':
-        return GoogleBooksQuotaReason.dailyLimitExceeded;
-      case 'userRateLimitExceeded':
-        return GoogleBooksQuotaReason.userRateLimitExceeded;
-      case 'quotaExceeded':
-        return GoogleBooksQuotaReason.quotaExceeded;
-    }
-    return GoogleBooksQuotaReason.quotaExceeded;
   }
 
   /// Maps the first Google Books [volume] to a [Book] keyed by its volume id;

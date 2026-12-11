@@ -38,19 +38,12 @@ class InvalidMediaIdException extends AppException {
   const InvalidMediaIdException(super.message, [super.cause]);
 }
 
-/// Why a Google Books request was rejected for lack of quota.
-enum GoogleBooksQuotaReason {
-  rateLimitExceeded,
-  dailyLimitExceeded,
-  userRateLimitExceeded,
-  quotaExceeded,
-}
-
-/// Exception thrown when the Google Books API quota is exhausted.
+/// Exception thrown when the request quota of a remote service is exhausted.
 class QuotaExceededException extends AppException {
-  final GoogleBooksQuotaReason reason;
+  /// Name of the service whose quota was exhausted (e.g. 'Google Books').
+  final String source;
 
-  const QuotaExceededException(this.reason, super.message, [super.cause]);
+  const QuotaExceededException(this.source, super.message, [super.cause]);
 }
 
 /// Exception thrown when an API key was rejected by the service using it.

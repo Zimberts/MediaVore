@@ -191,8 +191,8 @@ Columns: `source`, `sourceId`, `isbn13`, `title`, `authors`, `authorIds`, `cover
 - `source`, `sourceId` — strings, required; together they identify the book
   (`openlibrary` + work key such as `OL893415W`, `isbn` + ISBN-13, `google` +
   volume id such as `zyTCAlFPjgYC`, or `manual` + local id). `google` was
-  accepted without a version bump: older apps skip the unknown `source` value
-  just like an unknown file name, keeping the book out of their library.
+  added without a version bump: older apps import such a book as stored, they
+  only cannot refresh it from its source.
 - `isbn13`, `coverUrl`, `seriesName` — nullable strings.
 - `title` — string, required.
 - `authors`, `authorIds`, `subjects` — nullable pipe-separated lists of strings.

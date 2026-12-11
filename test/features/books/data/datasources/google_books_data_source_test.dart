@@ -142,11 +142,7 @@ void main() {
         dataSource.fetchBookByIsbn(isbn),
         throwsA(
           isA<QuotaExceededException>()
-              .having(
-                (e) => e.reason,
-                'reason',
-                GoogleBooksQuotaReason.rateLimitExceeded,
-              )
+              .having((e) => e.source, 'source', 'Google Books')
               .having((e) => e.cause, 'cause', isNotNull),
         ),
       );
@@ -182,9 +178,9 @@ void main() {
         dataSource.fetchBookByIsbn(isbn),
         throwsA(
           isA<QuotaExceededException>().having(
-            (e) => e.reason,
-            'reason',
-            GoogleBooksQuotaReason.dailyLimitExceeded,
+            (e) => e.source,
+            'source',
+            'Google Books',
           ),
         ),
       );
