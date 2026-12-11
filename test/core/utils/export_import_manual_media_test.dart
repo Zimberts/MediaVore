@@ -73,12 +73,7 @@ void main() {
           likes: [LikedItem(tmdbId: -1, type: 'movie', title: 'Local Video')],
           lists: {
             'watchlist': [
-              MediaListItem(
-                id: -2,
-                type: 'tv',
-                title: 'Web Series',
-                listName: 'watchlist',
-              ),
+              MediaListItem(id: -2, type: 'tv', title: 'Web Series'),
             ],
           },
         );
@@ -386,17 +381,12 @@ void main() {
           ],
           lists: {
             'watchlist': [
-              MediaListItem(
-                id: -1,
-                type: 'movie',
-                title: 'Imported Video',
-                listName: 'watchlist',
-              ),
+              MediaListItem(id: -1, type: 'movie', title: 'Imported Video'),
             ],
           },
         ).toZipBytes();
 
-        await service.importAllData(archiveBytes, mode: ImportMode.append);
+        await service.importAllData(archiveBytes);
 
         final allManual = await manualDs.getAll();
         expect(allManual.length, 2);
@@ -457,7 +447,7 @@ void main() {
           ],
         ).toZipBytes();
 
-        await service.importAllData(archiveBytes, mode: ImportMode.append);
+        await service.importAllData(archiveBytes);
 
         final all = await manualDs.getAll();
         expect(all.map((m) => m.title).toSet(), {

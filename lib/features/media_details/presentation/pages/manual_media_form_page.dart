@@ -286,7 +286,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
 
       // Prefill the series fields only when they are still empty, never
       // overwriting what the user already filled.
-      final first = results.firstOrNull;
+      final first = results.where((r) => r.hasMetadata).firstOrNull;
       if (first != null) {
         if (_titleController.text.trim().isEmpty) {
           final title = first.author ?? first.title;
@@ -310,7 +310,7 @@ class _ManualMediaFormPageState extends State<ManualMediaFormPage> {
             .map((r) => r.sourceProvider)
             .whereType<VideoLinkProvider>()
             .toSet();
-        if (providers.length == 1) {
+        if (_sourceProvider == null && providers.length == 1) {
           _sourceProvider = providers.first.name;
         }
       }
