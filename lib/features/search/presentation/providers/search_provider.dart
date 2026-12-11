@@ -588,6 +588,9 @@ class SearchProvider
   String getShareLinkForList(String listName) =>
       _libraryProvider.getShareLinkForList(listName);
 
+  int manualEntryCountForList(String listName) =>
+      _libraryProvider.manualEntryCountForList(listName);
+
   String getCustomSchemeShareLinkForList(String listName) =>
       _libraryProvider.getCustomSchemeShareLinkForList(listName);
 

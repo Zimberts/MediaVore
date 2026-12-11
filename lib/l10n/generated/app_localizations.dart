@@ -4209,6 +4209,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{0 titles} =1{1 title} other{{count} titles}}'**
   String togetherItemsCount(int count);
 
+  /// Warning shown when sharing a list or Together session drops manually added media, which are local-only.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 manually added title is not shared} other{{count} manually added titles are not shared}}'**
+  String manualMediaNotShared(int count);
+
   /// No description provided for @togetherScanPrompt.
   ///
   /// In en, this message translates to:

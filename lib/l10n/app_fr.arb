@@ -736,6 +736,7 @@
   "togetherYouHost": "Moi (Hôte)",
   "togetherFriendName": "Ami",
   "togetherItemsCount": "{count, plural, =0{0 titre} =1{1 titre} other{{count} titres}}",
+  "manualMediaNotShared": "{count, plural, =1{1 média ajouté à la main n'est pas partagé} other{{count} médias ajoutés à la main ne sont pas partagés}}",
   "togetherScanPrompt": "Scannez au moins un ami pour continuer",
   "togetherSeeCommonTitles": "Voir les titres en commun",
   "togetherCommonCount": "{count, plural, =0{Aucun titre en commun} =1{1 titre en commun} other{{count} en commun}}",

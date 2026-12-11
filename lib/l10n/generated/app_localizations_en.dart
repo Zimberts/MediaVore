@@ -2764,6 +2764,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String manualMediaNotShared(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count manually added titles are not shared',
+      one: '1 manually added title is not shared',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get togetherScanPrompt => 'Scan at least one friend to continue';
 
   @override
