@@ -56,6 +56,15 @@ describe('renderMarkdown', () => {
     assert.equal(md('voir https://x.dev/p.'), `<p>voir ${a('https://x.dev/p')}https://x.dev/p</a>.</p>`);
   });
 
+  it('should keep balanced parentheses in link URLs', () => {
+    assert.equal(md('[a](https://x.dev/a_(b))'),
+      '<p><a href="https://x.dev/a_(b)" target="_blank" rel="noopener noreferrer">a</a></p>');
+  });
+
+  it('should keep character references written in the body', () => {
+    assert.equal(md('x &amp; y &copy; &#233;'), '<p>x &amp; y &copy; &#233;</p>');
+  });
+
   it('should link issue references only when issueUrl is given', () => {
     assert.equal(md('Dépend de #12'), '<p>Dépend de #12</p>');
     assert.equal(md('Dépend de #12', { issueUrl: n => `https://github.com/o/r/issues/${n}` }),
@@ -85,6 +94,11 @@ describe('renderMarkdown', () => {
       assert.ok(!/href="[^"]*"\s*onmouseover/i.test(out), out);
       const bare = md('https://a.dev/"><img src=x onerror=alert(1)>');
       assert.ok(!/<img/i.test(bare), bare);
+    });
+
+    it('should not turn a character reference into markup or a javascript link', () => {
+      assert.equal(md('&lt;img src=x&gt;'), '<p>&lt;img src=x&gt;</p>');
+      assert.ok(!md('[x](&#106;avascript:alert(1))').includes('<a '));
     });
 
     it('should escape HTML inside table cells, headings and list items', () => {

@@ -52,7 +52,7 @@
     return `<a href="${escapeHtml(raw)}" target="_blank" rel="noopener noreferrer">${labelHtml}</a>`;
   }
 
-  // Inline formatting of one escaped-on-the-fly text run. `issueUrl(n)` builds
+  // Inline formatting of one raw text run (escaped here). `issueUrl(n)` builds
   // the link of a `#n` reference (null → plain text).
   function renderInline(text, opts) {
     // 1. Pull code spans out first: their content is literal.
@@ -69,7 +69,7 @@
 
     // 4. Autolinks <https://...> then [label](url "title").
     s = s.replace(/&lt;(https?:\/\/[^\s&]*(?:&amp;[^\s&]*)*?)&gt;/gi, (m, url) => hold(link(url, url)));
-    s = s.replace(/!?\[([^\]]*)\]\(\s*([^\s)]+)(?:\s+&quot;[^)]*&quot;)?\s*\)/g, (m, label, url) =>
+    s = s.replace(/!?\[([^\]]*)\]\(\s*([^\s()]*(?:\([^\s()]*\)[^\s()]*)*)(?:\s+&quot;[^)]*&quot;)?\s*\)/g, (m, label, url) =>
       hold(link(url, label || url)));
 
     // 5. Bare URLs (not inside an already built tag, protected by the slots).
@@ -95,7 +95,11 @@
       });
     }
 
-    // 8. Put the held fragments back (they may nest: resolve until stable).
+    // 8. Character references written in the body (&amp; &copy; &#233;) were
+    // double-escaped by step 2: restore them. They only ever decode to text.
+    s = s.replace(/&amp;(#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,31});/gi, '&$1;');
+
+    // 9. Put the held fragments back (they may nest: resolve until stable).
     let prev;
     do {
       prev = s;
