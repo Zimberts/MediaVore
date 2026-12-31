@@ -123,7 +123,7 @@ class ActivityChart extends StatelessWidget {
             touchTooltipData: BarTouchTooltipData(
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
                 final value = metric == StatsMetric.entries
-                    ? '${rod.toY.toInt()} ${context.l10n.statsMetricLogs}'
+                    ? context.l10n.statsLogCount(rod.toY.toInt())
                     : Formatters.formatWatchTime(rod.toY.round(), context.l10n);
                 return BarTooltipItem(
                   context.l10n.statsTooltip(sortedKeys[groupIndex], value),

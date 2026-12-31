@@ -57,7 +57,7 @@ void main() {
       expect(tooltip!.text, contains('1 j 15 h'));
     });
 
-    testWidgets('should keep the logs suffix on the entries metric', (
+    testWidgets('should show the log count on the entries metric', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -80,10 +80,13 @@ void main() {
         ),
       );
 
-      final tooltip = tooltipItem(tester, 1.0);
+      final single = tooltipItem(tester, 1.0);
+      final several = tooltipItem(tester, 3.0);
 
-      expect(tooltip, isNotNull);
-      expect(tooltip!.text, endsWith('1 entrées'));
+      expect(single, isNotNull);
+      expect(single!.text, endsWith('1 entrée'));
+      expect(several, isNotNull);
+      expect(several!.text, endsWith('3 entrées'));
     });
   });
 }
