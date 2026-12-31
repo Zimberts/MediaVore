@@ -4,6 +4,7 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
+import 'package:mediavore/features/media_details/presentation/pages/hall_of_fame_ranking_page.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_stats_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_activity_chart.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_decade_section.dart';
@@ -504,5 +505,267 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    group('Hall of Fame ranking', () {
+      // 3 movies with distinct counts/runtimes, a 2x series, and episodes:
+      // - Inception (101) seen 3x, The Matrix (102) 2x, Pulp Fiction (103) 1x.
+      // - The Office (202) seen 2x, Breaking Bad (201) 1x.
+      // - Episodes: The Office S2E1 2x, Breaking Bad S1E1 1x, The Office S2E2 1x.
+      final seenList = [
+        for (var day = 10; day <= 12; day++)
+          SeenItem(
+            tmdbId: 101,
+            type: MediaType.movie,
+            title: 'Inception',
+            runtime: 148,
+            seenDate: DateTime(2026, 5, day),
+          ),
+        for (var day = 13; day <= 14; day++)
+          SeenItem(
+            tmdbId: 102,
+            type: MediaType.movie,
+            title: 'The Matrix',
+            runtime: 136,
+            seenDate: DateTime(2026, 5, day),
+          ),
+        SeenItem(
+          tmdbId: 103,
+          type: MediaType.movie,
+          title: 'Pulp Fiction',
+          runtime: 154,
+          seenDate: DateTime(2026, 5, 15),
+        ),
+        for (var day = 1; day <= 2; day++)
+          SeenItem(
+            tmdbId: 202,
+            type: MediaType.tv,
+            title: 'The Office',
+            seasonNumber: 2,
+            episodeNumber: 1,
+            runtime: 22,
+            seenDate: DateTime(2026, 6, day),
+          ),
+        SeenItem(
+          tmdbId: 201,
+          type: MediaType.tv,
+          title: 'Breaking Bad',
+          seasonNumber: 1,
+          episodeNumber: 1,
+          runtime: 58,
+          seenDate: DateTime(2026, 6, 3),
+        ),
+        SeenItem(
+          tmdbId: 202,
+          type: MediaType.tv,
+          title: 'The Office',
+          seasonNumber: 2,
+          episodeNumber: 2,
+          runtime: 22,
+          seenDate: DateTime(2026, 6, 4),
+        ),
+      ];
+
+      setUp(() {
+        when(() => mockRepository.getSeenItems()).thenAnswer((_) async {
+          return seenList;
+        });
+        searchProvider = SearchProvider(mockRepository);
+      });
+
+      Future<void> pumpStatsPage(WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 2400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+        await searchProvider.loadAllSeenStatus();
+        await tester.pumpWidget(createWidgetUnderTest());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      testWidgets(
+        'should open the movie ranking when the movie row is tapped',
+        (tester) async {
+          await pumpStatsPage(tester);
+
+          await tester.tap(find.byKey(const Key('stats_hof_movie')));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(HallOfFameRankingPage), findsOneWidget);
+          expect(find.text('Classement : films les plus vus'), findsOneWidget);
+          // All-time scope: metric + period label under the AppBar.
+          expect(find.text('entrées · Tout'), findsOneWidget);
+
+          // Rows sorted for the entries metric: 3, 2, 1 logs.
+          expect(find.text('Inception'), findsOneWidget);
+          expect(find.text('The Matrix'), findsOneWidget);
+          expect(find.text('Pulp Fiction'), findsOneWidget);
+          expect(
+            tester.getTopLeft(find.text('Inception')).dy,
+            lessThan(tester.getTopLeft(find.text('The Matrix')).dy),
+          );
+          expect(
+            tester.getTopLeft(find.text('The Matrix')).dy,
+            lessThan(tester.getTopLeft(find.text('Pulp Fiction')).dy),
+          );
+          expect(find.text('3 entrées'), findsOneWidget);
+          expect(find.text('2 entrées'), findsOneWidget);
+          expect(find.text('1 entrée'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'should open the series and episode rankings from their rows',
+        (tester) async {
+          await pumpStatsPage(tester);
+
+          await tester.tap(find.byKey(const Key('stats_hof_series')));
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Classement : séries les plus vues'),
+            findsOneWidget,
+          );
+          // The Office (2) above Breaking Bad (1).
+          expect(
+            tester.getTopLeft(find.text('The Office')).dy,
+            lessThan(tester.getTopLeft(find.text('Breaking Bad')).dy),
+          );
+          // Back to the stats page (pageBack looks for the English tooltip,
+          // so tap the Material back button directly under the fr locale).
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byKey(const Key('stats_hof_episode')));
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Classement : épisodes les plus vus'),
+            findsOneWidget,
+          );
+          // Most watched episode first.
+          expect(
+            tester.getTopLeft(find.text('The Office S2E1')).dy,
+            lessThan(tester.getTopLeft(find.text('Breaking Bad S1E1')).dy),
+          );
+        },
+      );
+
+      testWidgets('should rank by runtime when the runtime metric is chosen', (
+        tester,
+      ) async {
+        await pumpStatsPage(tester);
+
+        await tester.tap(find.byKey(const Key('stats_toggle_metric')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('stats_hof_movie')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('durée · Tout'), findsOneWidget);
+        // Runtimes: Inception 444, The Matrix 272, Pulp Fiction 154.
+        expect(
+          tester.getTopLeft(find.text('Inception')).dy,
+          lessThan(tester.getTopLeft(find.text('The Matrix')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('The Matrix')).dy,
+          lessThan(tester.getTopLeft(find.text('Pulp Fiction')).dy),
+        );
+        // Trailing values are the watch times.
+        expect(find.text('7 h 24 min'), findsOneWidget);
+        expect(find.text('4 h 32 min'), findsOneWidget);
+        expect(find.text('2 h 34 min'), findsOneWidget);
+      });
+
+      testWidgets('should carry the selected period label into the ranking', (
+        tester,
+      ) async {
+        await pumpStatsPage(tester);
+
+        await tester.tap(find.text('Année'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('stats_hof_movie')));
+        await tester.pumpAndSettle();
+
+        final year = seenList.first.seenDate.year.toString();
+        expect(find.text('entrées · $year'), findsOneWidget);
+      });
+
+      testWidgets('should expose the three Palmarès rows as buttons', (
+        tester,
+      ) async {
+        await pumpStatsPage(tester);
+
+        final handle = tester.ensureSemantics();
+        await tester.pump();
+
+        for (final key in const [
+          Key('stats_hof_movie'),
+          Key('stats_hof_series'),
+          Key('stats_hof_episode'),
+        ]) {
+          expect(
+            tester.getSemantics(find.byKey(key)),
+            isSemantics(isButton: true),
+          );
+        }
+
+        handle.dispose();
+      });
+
+      testWidgets(
+        'should drop a movie from the ranking outside the selected year',
+        (tester) async {
+          final now = DateTime.now();
+          // Local fixture: one movie seen this year, one seen two years ago,
+          // so the default year scope (this year) keeps only the former.
+          final localSeen = [
+            SeenItem(
+              tmdbId: 101,
+              type: MediaType.movie,
+              title: 'Inception',
+              runtime: 148,
+              seenDate: DateTime(now.year, 5, 10),
+            ),
+            SeenItem(
+              tmdbId: 103,
+              type: MediaType.movie,
+              title: 'Pulp Fiction',
+              runtime: 154,
+              seenDate: DateTime(now.year - 2, 7, 4),
+            ),
+          ];
+          when(() => mockRepository.getSeenItems()).thenAnswer((_) async {
+            return localSeen;
+          });
+          searchProvider = SearchProvider(mockRepository);
+          await searchProvider.loadAllSeenStatus();
+
+          tester.view.physicalSize = const Size(800, 2400);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() => tester.view.resetPhysicalSize());
+
+          await tester.pumpWidget(createWidgetUnderTest());
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          // All-time scope: both movies are listed in the movie ranking.
+          await tester.tap(find.byKey(const Key('stats_hof_movie')));
+          await tester.pumpAndSettle();
+          expect(find.text('Inception'), findsOneWidget);
+          expect(find.text('Pulp Fiction'), findsOneWidget);
+
+          // Back to the stats page, then switch to the year scope, which
+          // defaults to the current year (the one without Pulp Fiction).
+          await tester.tap(find.byType(BackButton));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Année'));
+          await tester.pumpAndSettle();
+
+          // Reopen the movie ranking: only Inception remains.
+          await tester.tap(find.byKey(const Key('stats_hof_movie')));
+          await tester.pumpAndSettle();
+          expect(find.text('Inception'), findsOneWidget);
+          expect(find.text('Pulp Fiction'), findsNothing);
+        },
+      );
+    });
   });
 }
