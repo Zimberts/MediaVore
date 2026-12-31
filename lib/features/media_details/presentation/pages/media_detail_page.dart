@@ -157,7 +157,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     _adaptationRepository =
         widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
     _mixedSagaResolver = locateOrNull<MixedSagaResolver>();
-    _preferredTrailerLanguage = locateOrNull<LocaleService>()?.current.code;
+    _preferredTrailerLanguage = locateOrNull<LocaleService>()?.languageCode;
     _fetchMediaDetails();
     _fetchSeenStatus();
     _openNextSeason();
