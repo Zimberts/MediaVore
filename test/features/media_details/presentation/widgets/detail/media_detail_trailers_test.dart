@@ -63,56 +63,63 @@ void main() {
 
   final tile = find.byType(GestureDetector);
 
-  testWidgets('tapping a trailer calls onOpen with its YouTube link', (
-    tester,
-  ) async {
-    final opened = <String>[];
-    await pumpTrailers(tester, videos: _videos, onOpen: opened.add);
+  group('MediaDetailTrailers', () {
+    testWidgets('should call onOpen with the YouTube link of the tapped '
+        'trailer', (tester) async {
+      final opened = <String>[];
+      await pumpTrailers(tester, videos: _videos, onOpen: opened.add);
 
-    expect(find.text('Trailers'), findsOneWidget);
-    await tester.tap(tile);
-    await tester.pump();
+      expect(find.text('Trailers'), findsOneWidget);
+      await tester.tap(tile);
+      await tester.pump();
 
-    expect(opened, [_youtubeUrl]);
-    await flushCacheTimers(tester);
-  });
+      expect(opened, [_youtubeUrl]);
+      await flushCacheTimers(tester);
+    });
 
-  testWidgets('long-pressing a trailer calls onShare with the same link', (
-    tester,
-  ) async {
-    final shared = <String>[];
-    await pumpTrailers(tester, videos: _videos, onShare: shared.add);
+    testWidgets('should call onShare with the YouTube link of the '
+        'long-pressed trailer', (tester) async {
+      final shared = <String>[];
+      await pumpTrailers(tester, videos: _videos, onShare: shared.add);
 
-    await tester.longPress(tile);
-    await tester.pump();
+      await tester.longPress(tile);
+      await tester.pump();
 
-    expect(shared, [_youtubeUrl]);
-    await flushCacheTimers(tester);
-  });
+      expect(shared, [_youtubeUrl]);
+      await flushCacheTimers(tester);
+    });
 
-  testWidgets('draws nothing when no video is a YouTube trailer', (
-    tester,
-  ) async {
-    await pumpTrailers(
+    testWidgets('should draw nothing when no video is a YouTube trailer', (
       tester,
-      videos: const [
-        {'key': 'clip1', 'name': 'Clip', 'site': 'Vimeo', 'type': 'Trailer'},
-        {'key': 'clip2', 'name': 'Teaser', 'site': 'YouTube', 'type': 'Teaser'},
-      ],
-    );
+    ) async {
+      await pumpTrailers(
+        tester,
+        videos: const [
+          {'key': 'clip1', 'name': 'Clip', 'site': 'Vimeo', 'type': 'Trailer'},
+          {
+            'key': 'clip2',
+            'name': 'Teaser',
+            'site': 'YouTube',
+            'type': 'Teaser',
+          },
+        ],
+      );
 
-    expect(find.text('Trailers'), findsNothing);
-    expect(tile, findsNothing);
-    expect(find.byType(CachedNetworkImage), findsNothing);
-  });
+      expect(find.text('Trailers'), findsNothing);
+      expect(tile, findsNothing);
+      expect(find.byType(CachedNetworkImage), findsNothing);
+    });
 
-  testWidgets('uses the mqdefault thumbnail of the video', (tester) async {
-    await pumpTrailers(tester, videos: _videos);
+    testWidgets('should use the mqdefault thumbnail of the video', (
+      tester,
+    ) async {
+      await pumpTrailers(tester, videos: _videos);
 
-    final image = tester.widget<CachedNetworkImage>(
-      find.byType(CachedNetworkImage),
-    );
-    expect(image.imageUrl, 'https://img.youtube.com/vi/abc123/mqdefault.jpg');
-    await flushCacheTimers(tester);
+      final image = tester.widget<CachedNetworkImage>(
+        find.byType(CachedNetworkImage),
+      );
+      expect(image.imageUrl, 'https://img.youtube.com/vi/abc123/mqdefault.jpg');
+      await flushCacheTimers(tester);
+    });
   });
 }

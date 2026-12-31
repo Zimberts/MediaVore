@@ -718,7 +718,8 @@ void main() {
       });
 
       testWidgets(
-        'tapping a trailer calls the injected onOpenUrl, not onShare',
+        'should call the injected onOpenUrl, not onShare, when tapping a '
+        'trailer',
         (tester) async {
           final tWithVideos = MediaDetails(
             item: tItem,
