@@ -10,6 +10,7 @@ import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/genres.dart';
@@ -139,6 +140,10 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
 
   late final MixedSagaResolver? _mixedSagaResolver;
 
+  /// ISO 639-1 code of the language whose trailers come first; `null` when
+  /// no [LocaleService] is registered (bare widget tests).
+  late final String? _preferredTrailerLanguage;
+
   /// Books of the saga, loaded when the collection is known; the « Livres »
   /// row appears only when a book of the library is linked to it.
   List<LibraryBook> _sagaBooks = const [];
@@ -152,6 +157,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     _adaptationRepository =
         widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
     _mixedSagaResolver = locateOrNull<MixedSagaResolver>();
+    _preferredTrailerLanguage = locateOrNull<LocaleService>()?.current.code;
     _fetchMediaDetails();
     _fetchSeenStatus();
     _openNextSeason();
@@ -766,6 +772,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                       if (!item.isManual)
                         MediaDetailTrailers(
                           videos: details?.videos,
+                          preferredLanguage: _preferredTrailerLanguage,
                           onOpen: (url) => unawaited(
                             (widget.onOpenUrl ?? openExternalUrl)(url),
                           ),
