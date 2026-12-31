@@ -11,6 +11,7 @@ class MediaDetailTrailers extends StatelessWidget {
     super.key,
     required this.videos,
     required this.onOpen,
+    this.onShare,
   });
 
   /// TMDB `videos` entries.
@@ -18,6 +19,9 @@ class MediaDetailTrailers extends StatelessWidget {
 
   /// Called with the YouTube link of the tapped trailer.
   final ValueChanged<String> onOpen;
+
+  /// Called with the YouTube link of the long-pressed trailer (sharing it).
+  final ValueChanged<String>? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -38,11 +42,13 @@ class MediaDetailTrailers extends StatelessWidget {
             itemBuilder: (context, index) {
               final key = trailers[index]['key'];
               final name = trailers[index]['name'];
+              final url = 'https://www.youtube.com/watch?v=$key';
               return Semantics(
                 button: true,
                 label: name is String ? name : context.l10n.detailTrailers,
                 child: GestureDetector(
-                  onTap: () => onOpen('https://www.youtube.com/watch?v=$key'),
+                  onTap: () => onOpen(url),
+                  onLongPress: onShare == null ? null : () => onShare!(url),
                   child: Container(
                     width: 160,
                     margin: const EdgeInsetsDirectional.only(end: 8),
@@ -56,7 +62,8 @@ class MediaDetailTrailers extends StatelessWidget {
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
                           child: CachedNetworkImage(
-                            imageUrl: 'https://img.youtube.com/vi/$key/0.jpg',
+                            imageUrl:
+                                'https://img.youtube.com/vi/$key/mqdefault.jpg',
                             fit: BoxFit.cover,
                             width: 160,
                           ),

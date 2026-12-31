@@ -47,6 +47,9 @@ import 'package:share_plus/share_plus.dart';
 /// Shares a piece of text (a link) through the system sheet.
 typedef MediaTextShare = Future<void> Function(String text);
 
+/// Opens a URL (a trailer link) in an external application.
+typedef MediaUrlOpener = Future<void> Function(String url);
+
 Future<void> _shareWithSystem(String text) =>
     SharePlus.instance.share(ShareParams(text: text));
 
@@ -71,6 +74,10 @@ class MediaDetailPage extends StatefulWidget {
   /// Replaces the system share sheet (tests).
   final MediaTextShare? onShare;
 
+  /// Opens the YouTube link of a tapped trailer (tests); defaults to
+  /// [openExternalUrl].
+  final MediaUrlOpener? onOpenUrl;
+
   /// Defaults to the registered [AdaptationRepository]; optional so widget
   /// tests can run without one.
   final AdaptationRepository? adaptationRepository;
@@ -79,6 +86,7 @@ class MediaDetailPage extends StatefulWidget {
     super.key,
     required this.item,
     this.onShare,
+    this.onOpenUrl,
     this.adaptationRepository,
   });
 
@@ -758,7 +766,10 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                       if (!item.isManual)
                         MediaDetailTrailers(
                           videos: details?.videos,
-                          onOpen: widget.onShare ?? _shareWithSystem,
+                          onOpen: (url) => unawaited(
+                            (widget.onOpenUrl ?? openExternalUrl)(url),
+                          ),
+                          onShare: widget.onShare ?? _shareWithSystem,
                         ),
                       MediaDetailInfos(
                         item: item,
