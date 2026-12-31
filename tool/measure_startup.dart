@@ -129,7 +129,7 @@ String renderReport(List<RunMeasurement> runs) {
   if (totalMedian != null) {
     buffer.writeln(
       '**TotalTime** (app process, `am start -W`): '
-      'median ${_minMax(totalTimes)}',
+      'median $totalMedian (${_minMax(totalTimes)})',
     );
     buffer.writeln();
   }

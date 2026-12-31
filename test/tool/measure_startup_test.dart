@@ -105,7 +105,7 @@ Complete''';
         report,
         contains('| di_init | 1 | 40 | 40..40 | 400 | 400..400 |'),
       );
-      expect(report, contains('median 900..1100'));
+      expect(report, contains('median 1000 (900..1100)'));
     });
 
     test(

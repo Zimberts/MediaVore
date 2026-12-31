@@ -36,6 +36,12 @@ class StartupTrace {
   /// from the top of `main`.
   static StartupTrace start() => _instance = _create();
 
+  /// Silences the trace of the current isolate. Called by the workmanager
+  /// background isolate, whose own `init` would otherwise log a second set of
+  /// `[startup]` lines in the same logcat as the foreground launch.
+  static void disable() =>
+      _instance = StartupTrace._(Stopwatch(), false, debugPrint);
+
   /// Times [body], logging one `[startup]` line when it completes, whether it
   /// succeeded or failed. Errors propagate unchanged.
   ///

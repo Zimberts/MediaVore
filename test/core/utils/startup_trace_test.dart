@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/utils/startup_trace.dart';
 
@@ -117,5 +118,20 @@ void main() {
         expect(identical(StartupTrace.instance, trace), isFalse);
       },
     );
+
+    test('should silence the process-wide instance once disabled', () async {
+      addTearDown(StartupTrace.reset);
+      final printed = <String?>[];
+      final previous = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) => printed.add(message);
+      addTearDown(() => debugPrint = previous);
+
+      StartupTrace.disable();
+      final value = await StartupTrace.instance.span('di_init', () async => 3);
+      StartupTrace.instance.mark('app_first_frame');
+
+      expect(value, 3);
+      expect(printed, isEmpty);
+    });
   });
 }
