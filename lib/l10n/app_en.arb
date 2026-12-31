@@ -369,6 +369,18 @@
   "statsMostWatchedMovie": "Most Watched Movie",
   "statsMostWatchedSeries": "Most Watched Series",
   "statsMostWatchedEpisode": "Most Watched Episode",
+  "statsRankingMovies": "Ranking: most watched movies",
+  "@statsRankingMovies": {
+    "description": "Title of the full movie ranking opened from the Hall of Fame"
+  },
+  "statsRankingSeries": "Ranking: most watched series",
+  "@statsRankingSeries": {
+    "description": "Title of the full series ranking opened from the Hall of Fame"
+  },
+  "statsRankingEpisodes": "Ranking: most watched episodes",
+  "@statsRankingEpisodes": {
+    "description": "Title of the full episode ranking opened from the Hall of Fame"
+  },
   "statsActivityLogs": "Viewing Activity (logs)",
   "statsActivityMinutes": "Viewing Activity (minutes)",
   "statsLogCount": "{count, plural, =1{1 log} other{{count} logs}}",

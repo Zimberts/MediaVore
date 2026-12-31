@@ -114,24 +114,111 @@ class SeriesProgressionItem {
   }
 }
 
+/// One ranked Hall of Fame entry: a movie, a series or an episode.
+///
+/// [title] is the display label (`Series S1E2` for an episode), while
+/// [mediaTitle] holds the movie/series title used to open the detail page
+/// (the series title for an episode).
 class HallOfFameEntry {
   final String title;
   final int count;
   final int runtime;
+  final int tmdbId;
+  final MediaType mediaType;
+
+  /// Poster of the most recent viewing of this key.
+  final String? posterPath;
+
+  /// Season/episode numbers, episodes only.
+  final int? seasonNumber;
+  final int? episodeNumber;
+
+  /// Movie/series title, used to open the detail page (the series title for
+  /// an episode).
+  final String mediaTitle;
+
+  /// 1-based competition rank on the chosen metric only (ties share a rank).
+  final int rank;
 
   const HallOfFameEntry({
     required this.title,
     required this.count,
     required this.runtime,
+    required this.tmdbId,
+    required this.mediaType,
+    this.posterPath,
+    this.seasonNumber,
+    this.episodeNumber,
+    required this.mediaTitle,
+    required this.rank,
   });
+
+  HallOfFameEntry _withRank(int newRank) => HallOfFameEntry(
+    title: title,
+    count: count,
+    runtime: runtime,
+    tmdbId: tmdbId,
+    mediaType: mediaType,
+    posterPath: posterPath,
+    seasonNumber: seasonNumber,
+    episodeNumber: episodeNumber,
+    mediaTitle: mediaTitle,
+    rank: newRank,
+  );
 }
 
+/// The three Hall of Fame rankings, each sorted top-down for the chosen
+/// [StatsMetric] with deterministic tie-breaking.
 class HallOfFameResult {
-  final HallOfFameEntry? topMovie;
-  final HallOfFameEntry? topTV;
-  final HallOfFameEntry? topEpisode;
+  final List<HallOfFameEntry> movies;
+  final List<HallOfFameEntry> series;
+  final List<HallOfFameEntry> episodes;
 
-  const HallOfFameResult({this.topMovie, this.topTV, this.topEpisode});
+  const HallOfFameResult({
+    this.movies = const [],
+    this.series = const [],
+    this.episodes = const [],
+  });
+
+  HallOfFameEntry? get topMovie => movies.isEmpty ? null : movies.first;
+  HallOfFameEntry? get topTV => series.isEmpty ? null : series.first;
+  HallOfFameEntry? get topEpisode => episodes.isEmpty ? null : episodes.first;
+
+  List<HallOfFameEntry> entriesFor(HallOfFameCategory category) {
+    switch (category) {
+      case HallOfFameCategory.movie:
+        return movies;
+      case HallOfFameCategory.series:
+        return series;
+      case HallOfFameCategory.episode:
+        return episodes;
+    }
+  }
+}
+
+/// Category of a Hall of Fame ranking.
+enum HallOfFameCategory { movie, series, episode }
+
+/// Mutable aggregation while building a [HallOfFameEntry].
+class _HallAccumulator {
+  _HallAccumulator({
+    required this.title,
+    required DateTime seenDate,
+    String? mediaTitle,
+    this.posterPath,
+  }) : mediaTitle = mediaTitle ?? title,
+       latestSeenDate = seenDate;
+
+  /// Display title (for an episode: `Series S1E2`).
+  final String title;
+
+  /// Movie/series title used to open the detail page.
+  final String mediaTitle;
+
+  DateTime latestSeenDate;
+  String? posterPath;
+  int count = 0;
+  int runtime = 0;
 }
 
 /// Pure static calculator extracting all statistical calculations from the UI.
@@ -251,75 +338,158 @@ class StatsCalculator {
   }
 
   /// Computes the Hall of Fame for movies, series, and episodes.
+  ///
+  /// Each category is returned as a full ranking sorted for [metric]:
+  /// chosen metric desc, other metric desc, title (case-insensitive) asc,
+  /// then tmdbId asc. Ranks use standard competition ranking on the chosen
+  /// metric only: entries sharing its value share a rank.
   static HallOfFameResult calculateHallOfFame(
     List<SeenItem> items, {
     required StatsMetric metric,
   }) {
-    final Map<int, (String title, int count, int runtime)> movieCounts = {};
-    final Map<int, (String title, int count, int runtime)> tvCounts = {};
-    final Map<String, (String title, int count, int runtime)> episodeCounts =
-        {};
+    final movies = <int, _HallAccumulator>{};
+    final series = <int, _HallAccumulator>{};
+    final episodes = <(int, int, int), _HallAccumulator>{};
 
     for (final item in items) {
       if (item.type == MediaType.movie) {
-        final existing = movieCounts[item.tmdbId] ?? (item.title, 0, 0);
-        movieCounts[item.tmdbId] = (
-          existing.$1,
-          existing.$2 + 1,
-          existing.$3 + (item.runtime ?? 0),
+        final accumulator = movies.putIfAbsent(
+          item.tmdbId,
+          () => _HallAccumulator(
+            title: item.title,
+            seenDate: item.seenDate,
+            posterPath: item.posterPath,
+          ),
         );
+        _accumulate(accumulator, item);
       } else {
-        final existing = tvCounts[item.tmdbId] ?? (item.title, 0, 0);
-        tvCounts[item.tmdbId] = (
-          existing.$1,
-          existing.$2 + 1,
-          existing.$3 + (item.runtime ?? 0),
+        final accumulator = series.putIfAbsent(
+          item.tmdbId,
+          () => _HallAccumulator(
+            title: item.title,
+            seenDate: item.seenDate,
+            posterPath: item.posterPath,
+          ),
         );
+        _accumulate(accumulator, item);
 
         if (item.seasonNumber != null && item.episodeNumber != null) {
-          final epKey =
-              '${item.tmdbId}_${item.seasonNumber}_${item.episodeNumber}';
-          final epTitle =
-              '${item.title} S${item.seasonNumber}E${item.episodeNumber}';
-          final existingEp = episodeCounts[epKey] ?? (epTitle, 0, 0);
-          episodeCounts[epKey] = (
-            existingEp.$1,
-            existingEp.$2 + 1,
-            existingEp.$3 + (item.runtime ?? 0),
+          final epKey = (item.tmdbId, item.seasonNumber!, item.episodeNumber!);
+          final epAccumulator = episodes.putIfAbsent(
+            epKey,
+            () => _HallAccumulator(
+              title:
+                  '${item.title} S${item.seasonNumber}E${item.episodeNumber}',
+              mediaTitle: item.title,
+              seenDate: item.seenDate,
+              posterPath: item.posterPath,
+            ),
           );
+          _accumulate(epAccumulator, item);
         }
       }
     }
 
-    HallOfFameEntry? toEntry((String title, int count, int runtime)? record) {
-      if (record == null) return null;
-      return HallOfFameEntry(
-        title: record.$1,
-        count: record.$2,
-        runtime: record.$3,
-      );
-    }
-
     return HallOfFameResult(
-      topMovie: toEntry(_findTop(movieCounts, metric)),
-      topTV: toEntry(_findTop(tvCounts, metric)),
-      topEpisode: toEntry(_findTop(episodeCounts, metric)),
+      movies: _rankedEntries([
+        for (final MapEntry(key: id, value: acc) in movies.entries)
+          _entryFromAccumulator(acc, tmdbId: id, mediaType: MediaType.movie),
+      ], metric),
+      series: _rankedEntries([
+        for (final MapEntry(key: id, value: acc) in series.entries)
+          _entryFromAccumulator(acc, tmdbId: id, mediaType: MediaType.tv),
+      ], metric),
+      episodes: _rankedEntries([
+        for (final MapEntry(key: key, value: acc) in episodes.entries)
+          _entryFromAccumulator(
+            acc,
+            tmdbId: key.$1,
+            mediaType: MediaType.tv,
+            seasonNumber: key.$2,
+            episodeNumber: key.$3,
+          ),
+      ], metric),
     );
   }
 
-  static (String, int, int)? _findTop<K>(
-    Map<K, (String title, int count, int runtime)> map,
+  static void _accumulate(_HallAccumulator accumulator, SeenItem item) {
+    accumulator.count += 1;
+    accumulator.runtime += item.runtime ?? 0;
+    if (item.seenDate.isAfter(accumulator.latestSeenDate)) {
+      accumulator.latestSeenDate = item.seenDate;
+      accumulator.posterPath = item.posterPath;
+    }
+  }
+
+  static HallOfFameEntry _entryFromAccumulator(
+    _HallAccumulator accumulator, {
+    required int tmdbId,
+    required MediaType mediaType,
+    int? seasonNumber,
+    int? episodeNumber,
+  }) {
+    return HallOfFameEntry(
+      title: accumulator.title,
+      count: accumulator.count,
+      runtime: accumulator.runtime,
+      tmdbId: tmdbId,
+      mediaType: mediaType,
+      posterPath: accumulator.posterPath,
+      seasonNumber: seasonNumber,
+      episodeNumber: episodeNumber,
+      mediaTitle: accumulator.mediaTitle,
+      rank: 1,
+    );
+  }
+
+  /// Sorts [entries] for [metric] and assigns standard competition ranks on
+  /// the chosen metric only.
+  static List<HallOfFameEntry> _rankedEntries(
+    List<HallOfFameEntry> entries,
     StatsMetric metric,
   ) {
-    if (map.isEmpty) return null;
-    return map.values.reduce((a, b) {
-      if (metric == StatsMetric.entries) {
-        return a.$2 >= b.$2 ? a : b;
-      } else {
-        return a.$3 >= b.$3 ? a : b;
+    final sorted = List<HallOfFameEntry>.of(entries)
+      ..sort((a, b) => _compareHallOfFame(a, b, metric));
+
+    var rank = 0;
+    int? previousPrimary;
+    final result = <HallOfFameEntry>[];
+    for (var i = 0; i < sorted.length; i++) {
+      final primary = _primaryValue(sorted[i], metric);
+      if (primary != previousPrimary) {
+        rank = i + 1;
+        previousPrimary = primary;
       }
-    });
+      result.add(sorted[i]._withRank(rank));
+    }
+    return result;
   }
+
+  static int _compareHallOfFame(
+    HallOfFameEntry a,
+    HallOfFameEntry b,
+    StatsMetric metric,
+  ) {
+    var comparison = _primaryValue(
+      b,
+      metric,
+    ).compareTo(_primaryValue(a, metric));
+    if (comparison != 0) return comparison;
+    comparison = _secondaryValue(
+      b,
+      metric,
+    ).compareTo(_secondaryValue(a, metric));
+    if (comparison != 0) return comparison;
+    comparison = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    if (comparison != 0) return comparison;
+    return a.tmdbId.compareTo(b.tmdbId);
+  }
+
+  static int _primaryValue(HallOfFameEntry entry, StatsMetric metric) =>
+      metric == StatsMetric.entries ? entry.count : entry.runtime;
+
+  static int _secondaryValue(HallOfFameEntry entry, StatsMetric metric) =>
+      metric == StatsMetric.entries ? entry.runtime : entry.count;
 
   /// Computes stats by release decade.
   /// [cachedItems] maps `tmdbId` to cached [MediaItem].

@@ -1401,6 +1401,24 @@ abstract class AppLocalizations {
   /// **'Most Watched Episode'**
   String get statsMostWatchedEpisode;
 
+  /// Title of the full movie ranking opened from the Hall of Fame
+  ///
+  /// In en, this message translates to:
+  /// **'Ranking: most watched movies'**
+  String get statsRankingMovies;
+
+  /// Title of the full series ranking opened from the Hall of Fame
+  ///
+  /// In en, this message translates to:
+  /// **'Ranking: most watched series'**
+  String get statsRankingSeries;
+
+  /// Title of the full episode ranking opened from the Hall of Fame
+  ///
+  /// In en, this message translates to:
+  /// **'Ranking: most watched episodes'**
+  String get statsRankingEpisodes;
+
   /// No description provided for @statsActivityLogs.
   ///
   /// In en, this message translates to:

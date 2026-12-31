@@ -226,6 +226,18 @@
   "statsMostWatchedMovie": "Film le plus vu",
   "statsMostWatchedSeries": "Série la plus vue",
   "statsMostWatchedEpisode": "Épisode le plus vu",
+  "statsRankingMovies": "Classement : films les plus vus",
+  "@statsRankingMovies": {
+    "description": "Titre du classement complet des films ouvert depuis le palmarès"
+  },
+  "statsRankingSeries": "Classement : séries les plus vues",
+  "@statsRankingSeries": {
+    "description": "Titre du classement complet des séries ouvert depuis le palmarès"
+  },
+  "statsRankingEpisodes": "Classement : épisodes les plus vus",
+  "@statsRankingEpisodes": {
+    "description": "Titre du classement complet des épisodes ouvert depuis le palmarès"
+  },
   "statsActivityLogs": "Activité (entrées)",
   "statsActivityMinutes": "Activité (minutes)",
   "statsLogCount": "{count, plural, =0{0 entrée} =1{1 entrée} other{{count} entrées}}",

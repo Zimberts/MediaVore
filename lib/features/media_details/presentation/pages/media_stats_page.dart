@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
@@ -8,6 +10,7 @@ import 'package:mediavore/features/books/domain/services/reading_stats.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
 import 'package:mediavore/features/books/presentation/widgets/reading_stats_section.dart';
 import 'package:mediavore/features/media_details/domain/services/stats_calculator.dart';
+import 'package:mediavore/features/media_details/presentation/pages/hall_of_fame_ranking_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_activity_chart.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_card.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_decade_section.dart';
@@ -66,6 +69,39 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
       setState(() {
         _cachedSeenItems = cached;
       });
+    }
+  }
+
+  /// Pushes the full [HallOfFameCategory] ranking computed for the current
+  /// metric and period.
+  void _openHallOfFame(
+    HallOfFameCategory category,
+    List<HallOfFameEntry> entries,
+  ) {
+    unawaited(
+      HallOfFameRankingPage.show(
+        context,
+        category: category,
+        entries: entries,
+        metric: _selectedMetric,
+        periodLabel: _periodLabel(context),
+      ),
+    );
+  }
+
+  /// Label of the currently selected period, same text the period selector
+  /// shows (or the all-time label).
+  String _periodLabel(BuildContext context) {
+    switch (_selectedScope) {
+      case StatsScope.allTime:
+        return context.l10n.statsAllTime;
+      case StatsScope.specificYear:
+        return _selectedYear ?? '';
+      case StatsScope.specificMonth:
+        final label =
+            '${_monthLabel(_selectedMonth ?? 'Jan')} '
+            '${_selectedYear ?? ''}';
+        return label.trim();
     }
   }
 
@@ -258,9 +294,7 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
                     }
                   },
                   child: Text(
-                    _selectedScope == StatsScope.specificYear
-                        ? _selectedYear!
-                        : '${_monthLabel(_selectedMonth!)} $_selectedYear',
+                    _periodLabel(context),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -374,21 +408,36 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
               child: Column(
                 children: [
                   HallOfFameItem(
+                    key: const Key('stats_hof_movie'),
                     label: context.l10n.statsMostWatchedMovie,
                     entry: hallOfFame.topMovie,
                     metric: _selectedMetric,
+                    onTap: () => _openHallOfFame(
+                      HallOfFameCategory.movie,
+                      hallOfFame.entriesFor(HallOfFameCategory.movie),
+                    ),
                   ),
                   const Divider(height: 16),
                   HallOfFameItem(
+                    key: const Key('stats_hof_series'),
                     label: context.l10n.statsMostWatchedSeries,
                     entry: hallOfFame.topTV,
                     metric: _selectedMetric,
+                    onTap: () => _openHallOfFame(
+                      HallOfFameCategory.series,
+                      hallOfFame.entriesFor(HallOfFameCategory.series),
+                    ),
                   ),
                   const Divider(height: 16),
                   HallOfFameItem(
+                    key: const Key('stats_hof_episode'),
                     label: context.l10n.statsMostWatchedEpisode,
                     entry: hallOfFame.topEpisode,
                     metric: _selectedMetric,
+                    onTap: () => _openHallOfFame(
+                      HallOfFameCategory.episode,
+                      hallOfFame.entriesFor(HallOfFameCategory.episode),
+                    ),
                   ),
                 ],
               ),
