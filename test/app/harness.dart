@@ -190,7 +190,7 @@ Future<TestApp> bootTestApp(
       wrapApp?.call(const MediaVoreApp()) ?? const MediaVoreApp(),
     );
     await pumpUntilSettled(tester);
-    await _runDeferredCacheWarmup(tester, app);
+    await _runDeferredCacheWarmup(tester, app, seed);
   } catch (_) {
     // Close what the failed boot opened before reporting it.
     try {
@@ -207,12 +207,38 @@ Future<TestApp> bootTestApp(
 /// run to its end at boot, as when it started with the first frame. Started
 /// mid-journey, its Isar writes wait on the fake clock and a read made with
 /// [WidgetTester.runAsync] then never completes.
-Future<void> _runDeferredCacheWarmup(WidgetTester tester, TestApp app) async {
-  await tester.pump(MainPage.warmupDelay);
-  // Bounded: planning (progress still null) then one step per title.
-  for (var round = 0; round < 50; round++) {
-    await pumpUntilSettled(tester, quietSteps: 2);
-    if (app.repository.cacheWarmupProgress.value == null) break;
+///
+/// The end is the warm-up progress going back to null after it was set: it
+/// stays null while the work list is planned, so a null value alone does not
+/// tell a finished run from one that has not counted its titles yet.
+Future<void> _runDeferredCacheWarmup(
+  WidgetTester tester,
+  TestApp app,
+  AppSeed seed,
+) async {
+  final progress = app.repository.cacheWarmupProgress;
+  var started = false;
+  var finished = false;
+  void track() {
+    if (progress.value != null) {
+      started = true;
+    } else if (started) {
+      finished = true;
+    }
+  }
+
+  progress.addListener(track);
+  try {
+    await tester.pump(MainPage.warmupDelay);
+    // No credential: the warm-up returns before it sets any progress.
+    if (seed.tmdbCredential != null) {
+      // Bounded: a warm-up skipped by its 24 h throttle never starts.
+      for (var round = 0; round < 100 && !finished; round++) {
+        await pumpUntilSettled(tester, quietSteps: 2);
+      }
+    }
+  } finally {
+    progress.removeListener(track);
   }
   await pumpUntilSettled(tester);
 }
