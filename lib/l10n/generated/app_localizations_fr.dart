@@ -1239,6 +1239,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notifyEnable => 'M\'avertir à la sortie';
 
   @override
+  String get releaseNotificationNewMovie => 'Sort aujourd\'hui';
+
+  @override
+  String releaseNotificationNewEpisode(int season, int episode) {
+    return 'Épisode S${season}E$episode disponible aujourd\'hui';
+  }
+
+  @override
+  String get releaseNotificationChannelName => 'Sorties';
+
+  @override
   String get watchlistRemove => 'Retirer de la liste À voir';
 
   @override
@@ -2611,6 +2622,17 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsAdvancedTrackingSubtitle =>
       'Saisie de la date et de l\'heure des visionnages, modification d\'entrées passées';
+
+  @override
+  String get settingsReleaseNotifications => 'Notifications de sortie';
+
+  @override
+  String get settingsReleaseNotificationsSubtitle =>
+      'Une notification à 9 h le jour où un film ou un épisode suivi sort';
+
+  @override
+  String get settingsReleaseNotificationsBlocked =>
+      'Notifications refusées dans les réglages du téléphone';
 
   @override
   String get commonMarkAsSeenWithDots => 'Marquer comme vu…';

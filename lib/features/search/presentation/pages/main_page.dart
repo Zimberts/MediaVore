@@ -3,9 +3,11 @@ import 'dart:collection';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/navigation/app_tab_bar.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
@@ -37,6 +39,10 @@ class MainPage extends StatefulWidget {
   /// the Home screen renders first.
   static const Duration warmupDelay = Duration(seconds: 3);
 
+  /// Same window as [warmupDelay]: after the first frame, release
+  /// notifications are reconciled with the tracked items without blocking it.
+  static const Duration releaseResyncDelay = Duration(seconds: 3);
+
   @override
   State<MainPage> createState() => _MainPageState();
 }
@@ -46,6 +52,7 @@ class _MainPageState extends State<MainPage> {
   StreamSubscription<Uri>? _linkSubscription;
   StreamSubscription<void>? _achievementSubscription;
   Timer? _warmupTimer;
+  Timer? _releaseResyncTimer;
 
   // Achievement queue logic
   final Queue<List<Achievement>> _achievementQueue = Queue<List<Achievement>>();
@@ -97,6 +104,15 @@ class _MainPageState extends State<MainPage> {
         unawaited(context.read<SearchProvider>().startAutomaticCacheWarmup());
       });
 
+      // Release reminders, reconciled after the same grace period.
+      _releaseResyncTimer = Timer(MainPage.releaseResyncDelay, () {
+        if (!mounted) return;
+        final releaseService = locateOrNull<ReleaseNotificationService>();
+        if (releaseService != null) {
+          unawaited(releaseService.resync());
+        }
+      });
+
       if (_isOnboardingActive) {
         unawaited(_showOnboarding());
       } else if (context.read<SettingsProvider>().autoCheckUpdates) {
@@ -111,6 +127,7 @@ class _MainPageState extends State<MainPage> {
   @override
   void dispose() {
     _warmupTimer?.cancel();
+    _releaseResyncTimer?.cancel();
     _linkSubscription?.cancel();
     _achievementSubscription?.cancel();
     _achievementQueue.clear();

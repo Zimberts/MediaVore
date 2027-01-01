@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +15,8 @@ import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/app_update_service.dart';
 import 'package:mediavore/core/services/background_task_service.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_routing.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/theme/font_licenses.dart';
 import 'package:mediavore/core/utils/app_distribution.dart';
@@ -46,6 +50,10 @@ const _localizationsDelegates = <LocalizationsDelegate<dynamic>>[
 final _supportedLocales = [
   for (final language in supportedAppLanguages) language.locale,
 ];
+
+/// App-wide navigator, exposed globally so release-notification taps (plugin
+/// callbacks, cold-start launches) can push [MediaDetailPage] from anywhere.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Device locales -> first supported language, else English.
 Locale _resolveLocale(List<Locale>? deviceLocales, Iterable<Locale> _) =>
@@ -99,6 +107,11 @@ Future<void> bootstrapServices({
       debugPrint(stackTrace.toString());
     }
   }
+
+  // Release notifications are NOT initialized here: the timezone database load
+  // + plugin setup + launch-details read are deferred past the first frame in
+  // _MediaVoreAppState (see _initializeReleaseNotifications), so they never
+  // block startup. resync() also initializes lazily.
 }
 
 class BootstrapperApp extends StatefulWidget {
@@ -265,6 +278,39 @@ class _MediaVoreAppState extends State<MediaVoreApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // The release-notification backend (timezone + plugin + launch details)
+    // is set up after the first frame is painted so it never blocks startup
+    // or the first navigation; resync() initializes lazily too.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initializeReleaseNotifications());
+    });
+  }
+
+  /// Initializes the release-notification backend with the tap router, then
+  /// routes the notification that launched the app (cold-start tap), once the
+  /// navigator of [appNavigatorKey] exists. Best-effort: a failure must never
+  /// take the app down.
+  Future<void> _initializeReleaseNotifications() async {
+    final service = locator<ReleaseNotificationService>();
+    try {
+      await service.initialize(
+        onTap: (payload) => openReleaseNotification(appNavigatorKey, payload),
+      );
+    } catch (e, stackTrace) {
+      debugPrint('Failed to init release notifications: $e');
+      debugPrint(stackTrace.toString());
+      return;
+    }
+    try {
+      final payload = await service.consumeLaunchPayload();
+      if (payload == null || payload.isEmpty) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(openReleaseNotification(appNavigatorKey, payload));
+      });
+    } catch (e, stackTrace) {
+      debugPrint('Failed to route release notification: $e');
+      debugPrint(stackTrace.toString());
+    }
   }
 
   @override
@@ -358,6 +404,7 @@ class _MediaVoreAppState extends State<MediaVoreApp>
       builder: (context, child) {
         final settings = context.watch<SettingsProvider>();
         return MaterialApp(
+          navigatorKey: appNavigatorKey,
           onGenerateTitle: (context) => context.l10n.appTitle,
           localizationsDelegates: _localizationsDelegates,
           supportedLocales: _supportedLocales,

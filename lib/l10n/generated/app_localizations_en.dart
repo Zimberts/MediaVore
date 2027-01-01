@@ -1215,6 +1215,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifyEnable => 'Notify me on release';
 
   @override
+  String get releaseNotificationNewMovie => 'Out today';
+
+  @override
+  String releaseNotificationNewEpisode(int season, int episode) {
+    return 'Episode S${season}E$episode available today';
+  }
+
+  @override
+  String get releaseNotificationChannelName => 'Releases';
+
+  @override
   String get watchlistRemove => 'Remove from watchlist';
 
   @override
@@ -2593,6 +2604,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAdvancedTrackingSubtitle =>
       'Choose viewing date and time, edit past viewing logs';
+
+  @override
+  String get settingsReleaseNotifications => 'Release notifications';
+
+  @override
+  String get settingsReleaseNotificationsSubtitle =>
+      'A notification at 9 AM on the day a tracked movie or episode comes out';
+
+  @override
+  String get settingsReleaseNotificationsBlocked =>
+      'Notifications are blocked in the phone settings';
 
   @override
   String get commonMarkAsSeenWithDots => 'Mark as seen…';

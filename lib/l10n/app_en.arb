@@ -681,6 +681,19 @@
   "likeLike": "Like",
   "notifyDisable": "Disable notifications",
   "notifyEnable": "Notify me on release",
+  "releaseNotificationNewMovie": "Out today",
+  "releaseNotificationNewEpisode": "Episode S{season}E{episode} available today",
+  "@releaseNotificationNewEpisode": {
+    "placeholders": {
+      "season": {
+        "type": "int"
+      },
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "releaseNotificationChannelName": "Releases",
   "watchlistRemove": "Remove from watchlist",
   "watchlistAdd": "Add to watchlist",
   "watchNext": "Watch Next: S{season} E{episode}",
@@ -1840,6 +1853,9 @@
   "settingsSectionTracking": "Tracking",
   "settingsAdvancedTracking": "Advanced tracking",
   "settingsAdvancedTrackingSubtitle": "Choose viewing date and time, edit past viewing logs",
+  "settingsReleaseNotifications": "Release notifications",
+  "settingsReleaseNotificationsSubtitle": "A notification at 9 AM on the day a tracked movie or episode comes out",
+  "settingsReleaseNotificationsBlocked": "Notifications are blocked in the phone settings",
   "commonMarkAsSeenWithDots": "Mark as seen…",
   "seenRewatchAction": "Rewatch",
   "seenRewatchActionWithDots": "Rewatch…",
