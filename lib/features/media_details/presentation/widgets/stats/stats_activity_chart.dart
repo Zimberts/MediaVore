@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_types.dart';
 
 class ActivityChart extends StatelessWidget {
@@ -121,14 +122,11 @@ class ActivityChart extends StatelessWidget {
           barTouchData: BarTouchData(
             touchTooltipData: BarTouchTooltipData(
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                final value = metric == StatsMetric.entries
+                    ? context.l10n.statsLogCount(rod.toY.toInt())
+                    : Formatters.formatWatchTime(rod.toY.round(), context.l10n);
                 return BarTooltipItem(
-                  context.l10n.statsTooltip(
-                    sortedKeys[groupIndex],
-                    rod.toY.toInt(),
-                    metric == StatsMetric.entries
-                        ? context.l10n.statsMetricLogs
-                        : 'min',
-                  ),
+                  context.l10n.statsTooltip(sortedKeys[groupIndex], value),
                   const TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,

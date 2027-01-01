@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
+import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/features/media_details/domain/services/stats_calculator.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_types.dart';
 
@@ -67,11 +68,11 @@ class MediaSplitBar extends StatelessWidget {
 
     final movieValueStr = metric == StatsMetric.entries
         ? context.l10n.statsMoviesCount(split.movieCount)
-        : context.l10n.statsHours((split.movieRuntime / 60).toStringAsFixed(1));
+        : Formatters.formatWatchTime(split.movieRuntime, context.l10n);
 
     final tvValueStr = metric == StatsMetric.entries
         ? context.l10n.statsEpisodesCount(split.tvCount)
-        : context.l10n.statsHours((split.tvRuntime / 60).toStringAsFixed(1));
+        : Formatters.formatWatchTime(split.tvRuntime, context.l10n);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
