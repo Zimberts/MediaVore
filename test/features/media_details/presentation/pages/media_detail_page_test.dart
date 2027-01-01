@@ -1,3 +1,6 @@
+import 'dart:io' as io;
+
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/di/injection.dart';
@@ -13,12 +16,14 @@ import 'package:mediavore/features/books/domain/repositories/adaptation_reposito
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/media_details/presentation/pages/person_page.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_saga.dart';
+import 'package:mediavore/features/media_details/presentation/widgets/detail/media_detail_trailers.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mediavore/features/search/presentation/providers/search_provider.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../helpers/fake_image_cache.dart';
 import '../../../../helpers/mocks.dart';
 
 void main() {
@@ -129,6 +134,8 @@ void main() {
   Widget createWidgetUnderTest({
     MediaItem? item,
     AdaptationRepository? adaptationRepository,
+    MediaTextShare? onShare,
+    MediaUrlOpener? onOpenUrl,
   }) {
     return MultiProvider(
       providers: [
@@ -140,6 +147,8 @@ void main() {
         home: MediaDetailPage(
           item: item ?? tItem,
           adaptationRepository: adaptationRepository,
+          onShare: onShare,
+          onOpenUrl: onOpenUrl,
         ),
       ),
     );
@@ -690,5 +699,81 @@ void main() {
         ).called(1);
       },
     );
+
+    group('trailers', () {
+      late io.Directory scratch;
+
+      setUp(() {
+        scratch = io.Directory.systemTemp.createTempSync(
+          'media_detail_trailers_page',
+        );
+        CachedNetworkImageProvider.defaultCacheManager = fakeImageCacheManager(
+          FakeImageService(),
+          scratch,
+        );
+      });
+
+      tearDown(() {
+        if (scratch.existsSync()) scratch.deleteSync(recursive: true);
+      });
+
+      testWidgets(
+        'should call the injected onOpenUrl, not onShare, when tapping a '
+        'trailer',
+        (tester) async {
+          final tWithVideos = MediaDetails(
+            item: tItem,
+            cast: tCast,
+            director: tDirector,
+            videos: const [
+              {
+                'key': 'abc123',
+                'name': 'Official Trailer',
+                'site': 'YouTube',
+                'type': 'Trailer',
+              },
+            ],
+          );
+          when(
+            () => mockMediaRepository.getMediaDetails(
+              tItem.id,
+              type: any(named: 'type'),
+            ),
+          ).thenAnswer((_) async => tWithVideos);
+
+          final opened = <String>[];
+          final shared = <String>[];
+          await tester.pumpWidget(
+            createWidgetUnderTest(
+              onOpenUrl: (url) async => opened.add(url),
+              onShare: (text) async => shared.add(text),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final trailerTile = find.descendant(
+            of: find.byType(MediaDetailTrailers),
+            matching: find.byType(GestureDetector),
+          );
+          await tester.scrollUntilVisible(
+            trailerTile,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(trailerTile);
+          await tester.pump();
+
+          expect(opened, ['https://www.youtube.com/watch?v=abc123']);
+          expect(shared, isEmpty);
+
+          // Let the fake cache manager's delayed cleanup timer fire before the
+          // test ends (a thumbnail file may have been stored).
+          await tester.pump(const Duration(seconds: 11));
+          await tester.pump();
+        },
+      );
+    });
   });
 }
