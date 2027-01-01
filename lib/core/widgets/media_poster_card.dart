@@ -98,7 +98,7 @@ class MediaPosterCard extends StatelessWidget {
   /// part of the selection.
   final bool? selected;
 
-  /// Optional control in the bottom end corner (e.g. a watchlist toggle). It
+  /// Optional control in the top end corner (e.g. a watchlist toggle). It
   /// gets a 48 dp touch area and its own semantics.
   final Widget? action;
 
@@ -120,6 +120,15 @@ class MediaPosterCard extends StatelessWidget {
   /// Background of the type and rating badges: black at 72 %.
   static const Color badgeBackground = Color(0xB8000000);
 
+  /// Distance of the badges from the image edges on a non-compact poster.
+  /// Also the inset the disc of an on-image action draws, so the badges and
+  /// the disc sit on the same line.
+  static const double badgeInset = 6;
+
+  /// Size of the disc an on-image action draws, e.g.
+  /// `WatchlistIconButton(onImage: true, iconSize: 18)`.
+  static const double actionDiscExtent = 28;
+
   @visibleForTesting
   static const Key scrimKey = Key('mediaPosterCard.scrim');
 
@@ -128,6 +137,9 @@ class MediaPosterCard extends StatelessWidget {
 
   @visibleForTesting
   static const Key titleKey = Key('mediaPosterCard.title');
+
+  @visibleForTesting
+  static const Key seenMarkKey = Key('mediaPosterCard.seenMark');
 
   /// Height of the text block of [MediaPosterVariant.captionBelow].
   static double captionBelowExtent(TextScaler textScaler) =>
@@ -242,13 +254,13 @@ class MediaPosterCard extends StatelessWidget {
         card,
         PositionedDirectional(
           end: 0,
-          // Bottom corner of the image, also when the caption is below.
+          // Top end corner of the image, also when the caption is below.
           top: 0,
           start: 0,
           child: AspectRatio(
             aspectRatio: aspectRatio,
             child: Align(
-              alignment: AlignmentDirectional.bottomEnd,
+              alignment: AlignmentDirectional.topEnd,
               child: SizedBox(
                 width: kMinTapTarget,
                 height: kMinTapTarget,
@@ -288,6 +300,15 @@ class _PosterFace extends StatelessWidget {
       captionOnImage &&
       detailed &&
       (data.caption?.isNotEmpty ?? false);
+
+  bool get _showSeenMark =>
+      selected == null && data.seen != MediaSeenState.none;
+
+  /// Diameter of the seen disc, drawn in the bottom end corner.
+  double get _seenSize => compact ? 14.0 : 16.0;
+
+  /// Distance of the corner badges from the poster edges.
+  double get _inset => compact ? 3.0 : MediaPosterCard.badgeInset;
 
   @override
   Widget build(BuildContext context) {
@@ -387,7 +408,8 @@ class _PosterFace extends StatelessWidget {
         if (_showCaption)
           PositionedDirectional(
             start: 8,
-            end: reserveAction ? kMinTapTarget : 8,
+            // Stop before the seen mark, which sits in the bottom end corner.
+            end: _showSeenMark ? 8 + _seenSize + 4 : 8,
             bottom: 8,
             child: _caption(context, MediaPosterCard.onImage),
           ),
@@ -445,7 +467,8 @@ class _PosterFace extends StatelessWidget {
                   const SizedBox(height: 3),
                   Padding(
                     padding: EdgeInsetsDirectional.only(
-                      end: reserveAction ? kMinTapTarget - 8 : 0,
+                      // Stop before the seen mark in the bottom end corner.
+                      end: _showSeenMark ? _seenSize + 4 : 0,
                     ),
                     child: _caption(context, colors.text2),
                   ),
@@ -488,8 +511,6 @@ class _PosterFace extends StatelessWidget {
 
   List<Widget> _badges(BuildContext context) {
     final rating = data.rating;
-    final inset = compact ? 3.0 : 6.0;
-    final seenSize = compact ? 16.0 : 20.0;
 
     return [
       if (data.liked && !compact && !_showCaption)
@@ -506,65 +527,92 @@ class _PosterFace extends StatelessWidget {
           ),
         ),
 
+      if (_showSeenMark)
+        PositionedDirectional(
+          end: _inset,
+          bottom: _inset,
+          child: _SeenMark(
+            key: MediaPosterCard.seenMarkKey,
+            state: data.seen,
+            size: _seenSize,
+          ),
+        ),
+
       PositionedDirectional(
-        top: inset,
-        start: inset,
-        end: inset,
-        child: Row(
-          children: [
-            if (selected != null)
-              _SelectionMark(selected: selected!)
-            else if (showType && !compact) ...[
-              _Badge(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  data.kind.icon,
-                  size: 12,
-                  color: MediaPosterCard.onImage,
+        top: _inset,
+        start: _inset,
+        // Only the rating (drawn when detailed) must stop before the 48 dp
+        // action button: a narrow poster only shows the type badge, so it can
+        // use the full width.
+        end: reserveAction && detailed ? kMinTapTarget : _inset,
+        // With an action the badges read as a row on the disc's line: the row
+        // is at least as tall as the disc and its content is centered.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: reserveAction && detailed
+                ? MediaPosterCard.actionDiscExtent
+                : 0,
+          ),
+          // The row centers its children (its default cross-axis alignment),
+          // so the badges line up with the middle of the disc.
+          child: Row(
+            children: [
+              if (selected != null)
+                _SelectionMark(selected: selected!)
+              else if (showType && !compact) ...[
+                _Badge(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    data.kind.icon,
+                    size: 12,
+                    color: MediaPosterCard.onImage,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            if (selected == null && data.seen != MediaSeenState.none)
-              _SeenMark(state: data.seen, size: seenSize),
-            if (!compact && detailed && rating != null && rating > 0)
-              // Shrinks rather than overflows next to the other badges.
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _Badge(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.star,
-                            size: 10,
-                            color: MediaPosterCard.onImage,
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            rating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              fontFamily: AppFonts.body,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              height: 1,
+                const SizedBox(width: 6),
+              ],
+              if (!compact && detailed && rating != null && rating > 0)
+                // Shrinks rather than overflows next to the other badges.
+                Expanded(
+                  child: Align(
+                    // Next to the type badge when an action holds the end
+                    // corner; in the end corner otherwise.
+                    alignment: reserveAction
+                        ? AlignmentDirectional.centerStart
+                        : AlignmentDirectional.centerEnd,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _Badge(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star,
+                              size: 10,
                               color: MediaPosterCard.onImage,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 2),
+                            Text(
+                              rating.toStringAsFixed(1),
+                              style: const TextStyle(
+                                fontFamily: AppFonts.body,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                height: 1,
+                                color: MediaPosterCard.onImage,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     ];
@@ -590,26 +638,37 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// Seen check: a white disc at the top of the poster.
+/// Seen check: a small disc in the bottom end corner of the poster.
 class _SeenMark extends StatelessWidget {
-  const _SeenMark({required this.state, required this.size});
+  const _SeenMark({super.key, required this.state, required this.size});
 
   final MediaSeenState state;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final seen = state == MediaSeenState.seen;
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
-        color: MediaPosterCard.onImage,
+      decoration: BoxDecoration(
+        color: seen ? MediaPosterCard.onImage : MediaPosterCard.badgeBackground,
         shape: BoxShape.circle,
+        border: seen
+            ? null
+            : Border.all(color: MediaPosterCard.onImage, width: 1.5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ],
       ),
       child: Icon(
-        state == MediaSeenState.seen ? Icons.check : Icons.more_horiz,
-        size: size * 0.7,
-        color: const Color(0xFF111111),
+        seen ? Icons.check_rounded : Icons.more_horiz_rounded,
+        size: size * 0.75,
+        color: seen ? const Color(0xFF111111) : MediaPosterCard.onImage,
       ),
     );
   }

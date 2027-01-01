@@ -243,6 +243,27 @@ void main() {
       expect(find.byIcon(Icons.movie), findsOneWidget);
     });
 
+    testWidgets(
+      'should keep the type badge on a narrow poster next to an action',
+      (tester) async {
+        // A 60 dp poster has no room to reserve 48 dp for the action button;
+        // the top row must not overflow even with a rating in the data.
+        await tester.pumpWidget(
+          card(
+            data(),
+            width: 60,
+            action: IconButton(
+              icon: const Icon(Icons.bookmark_border),
+              onPressed: () {},
+            ),
+          ),
+        );
+
+        expect(find.byIcon(Icons.movie), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('should expose title, type, caption and state to a reader', (
       tester,
     ) async {
@@ -268,14 +289,14 @@ void main() {
 
     testWidgets('should show the seen check only when seen', (tester) async {
       await tester.pumpWidget(card(data()));
-      expect(find.byIcon(Icons.check), findsNothing);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
 
       await tester.pumpWidget(card(data(seen: MediaSeenState.seen)));
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
 
       await tester.pumpWidget(card(data(seen: MediaSeenState.inProgress)));
-      expect(find.byIcon(Icons.check), findsNothing);
-      expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
     });
 
     testWidgets('should show a heart on a liked title', (tester) async {
@@ -323,20 +344,283 @@ void main() {
       );
 
       final action = tester.getRect(find.byType(IconButton));
-      final poster = tester.getRect(find.byType(MediaPosterCard));
+      final image = tester.getRect(find.byType(AspectRatio).first);
       expect(action.width, greaterThanOrEqualTo(kMinTapTarget));
       expect(action.height, greaterThanOrEqualTo(kMinTapTarget));
-      expect(action.bottomRight, poster.bottomRight);
-      // The caption stops before the action.
+      // Top end corner of the image, the caption sits at the bottom.
+      expect(action.topRight, image.topRight);
       expect(
-        tester.getRect(find.byKey(MediaPosterCard.captionKey)).right,
-        lessThanOrEqualTo(action.left),
+        tester.getRect(find.byKey(MediaPosterCard.captionKey)).top,
+        greaterThan(action.bottom),
       );
 
       await tester.tap(find.byType(IconButton));
       expect(actionTaps, 1);
       expect(posterTaps, 0);
     });
+
+    testWidgets(
+      'should give its action a 48 dp target of its own when the caption is below',
+      (tester) async {
+        var posterTaps = 0;
+        var actionTaps = 0;
+        await tester.pumpWidget(
+          card(
+            data(),
+            variant: MediaPosterVariant.captionBelow,
+            onTap: () => posterTaps++,
+            action: IconButton(
+              icon: const Icon(Icons.bookmark_border),
+              onPressed: () => actionTaps++,
+            ),
+          ),
+        );
+
+        final action = tester.getRect(find.byType(IconButton));
+        // The image is the first AspectRatio, the caption is written under it.
+        final image = tester.getRect(find.byType(AspectRatio).first);
+        expect(action.width, greaterThanOrEqualTo(kMinTapTarget));
+        expect(action.height, greaterThanOrEqualTo(kMinTapTarget));
+        expect(action.topRight, image.topRight);
+        expect(
+          tester.getRect(find.byKey(MediaPosterCard.captionKey)).top,
+          greaterThan(action.bottom),
+        );
+
+        await tester.tap(find.byType(IconButton));
+        expect(actionTaps, 1);
+        expect(posterTaps, 0);
+      },
+    );
+
+    testWidgets('should draw the seen mark in the bottom end corner', (
+      tester,
+    ) async {
+      await tester.pumpWidget(card(data(seen: MediaSeenState.seen)));
+
+      final mark = tester.getRect(find.byKey(MediaPosterCard.seenMarkKey));
+      final image = tester.getRect(find.byType(MediaPosterCard));
+      expect(mark.size, const Size(16, 16));
+      // Bottom end corner: within the corner inset of the image.
+      expect(mark.right, closeTo(image.right - 6, 0.01));
+      expect(mark.bottom, closeTo(image.bottom - 6, 0.01));
+      // Its top stays in the lower half of the image.
+      expect(mark.top, greaterThan(image.top + image.height / 2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'should draw the in-progress mark in the same corner, distinct from the seen one',
+      (tester) async {
+        await tester.pumpWidget(card(data(seen: MediaSeenState.inProgress)));
+
+        expect(find.byKey(MediaPosterCard.seenMarkKey), findsOneWidget);
+        expect(find.byIcon(Icons.more_horiz_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+        final mark = tester.getRect(find.byKey(MediaPosterCard.seenMarkKey));
+        final image = tester.getRect(find.byType(MediaPosterCard));
+        expect(mark.size, const Size(16, 16));
+        expect(mark.right, closeTo(image.right - 6, 0.01));
+        expect(mark.bottom, closeTo(image.bottom - 6, 0.01));
+      },
+    );
+
+    testWidgets(
+      'should draw the seen mark in the bottom end corner of a compact thumbnail',
+      (tester) async {
+        await tester.pumpWidget(
+          card(data(seen: MediaSeenState.seen), width: 50, compact: true),
+        );
+
+        final mark = tester.getRect(find.byKey(MediaPosterCard.seenMarkKey));
+        final image = tester.getRect(find.byType(MediaPosterCard));
+        expect(mark.size, const Size(14, 14));
+        expect(mark.right, closeTo(image.right - 3, 0.01));
+        expect(mark.bottom, closeTo(image.bottom - 3, 0.01));
+        expect(mark.top, greaterThan(image.top + image.height / 2));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('should keep the seen mark, rating, action and caption apart', (
+      tester,
+    ) async {
+      for (final width in [92.0, 120.0, 160.0]) {
+        await tester.pumpWidget(
+          card(
+            data(seen: MediaSeenState.seen),
+            width: width,
+            action: IconButton(
+              icon: const Icon(Icons.bookmark_border),
+              onPressed: () {},
+            ),
+          ),
+        );
+
+        final rects = <String, Rect>{
+          'seen mark': tester.getRect(find.byKey(MediaPosterCard.seenMarkKey)),
+          'rating badge': tester.getRect(
+            find
+                .ancestor(
+                  of: find.byIcon(Icons.star),
+                  matching: find.byType(Container),
+                )
+                .first,
+          ),
+          'action': tester.getRect(find.byType(IconButton)),
+          'caption': tester.getRect(find.byKey(MediaPosterCard.captionKey)),
+        };
+        for (final a in rects.entries) {
+          for (final b in rects.entries) {
+            if (a.key == b.key) continue;
+            expect(
+              a.value.overlaps(b.value),
+              isFalse,
+              reason: '${a.key} and ${b.key} overlap at $width dp',
+            );
+          }
+        }
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'no exception at $width dp',
+        );
+      }
+    });
+
+    testWidgets(
+      'should put the rating next to the type badge, on the action disc line',
+      (tester) async {
+        for (final width in [120.0, 160.0]) {
+          await tester.pumpWidget(
+            card(
+              data(),
+              width: width,
+              action: IconButton(
+                icon: const Icon(Icons.bookmark_border),
+                onPressed: () {},
+              ),
+            ),
+          );
+
+          final poster = tester.getRect(find.byType(MediaPosterCard));
+          final rating = tester.getRect(
+            find
+                .ancestor(
+                  of: find.byIcon(Icons.star),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          // The badges row is at least as tall as the 28 dp disc and centered
+          // on it: their middle lines coincide.
+          expect(
+            rating.center.dy,
+            closeTo(
+              poster.top +
+                  MediaPosterCard.badgeInset +
+                  MediaPosterCard.actionDiscExtent / 2,
+              0.5,
+            ),
+            reason: 'rating not on the action disc line at $width dp',
+          );
+          // With an action, the rating sits right after the type badge.
+          final typeBadge = tester.getRect(
+            find
+                .ancestor(
+                  of: find.byIcon(MediaKind.movie.icon),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          expect(
+            rating.left,
+            closeTo(typeBadge.right + 6, 0.5),
+            reason: 'rating not next to the type badge at $width dp',
+          );
+          // The rating still stops before the 48 dp action target.
+          final action = tester.getRect(find.byType(IconButton));
+          expect(
+            rating.overlaps(action),
+            isFalse,
+            reason: 'rating overlaps the action at $width dp',
+          );
+          expect(tester.takeException(), isNull, reason: 'at $width dp');
+        }
+      },
+    );
+
+    testWidgets('should not overlap the liked heart with the seen mark', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        card(
+          const MediaPosterData(
+            title: 'Dune',
+            kind: MediaKind.movie,
+            liked: true,
+            seen: MediaSeenState.seen,
+          ),
+        ),
+      );
+
+      final heart = tester.getRect(find.byIcon(Icons.favorite));
+      final mark = tester.getRect(find.byKey(MediaPosterCard.seenMarkKey));
+      expect(heart.overlaps(mark), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should mirror the seen mark in RTL', (tester) async {
+      await tester.pumpWidget(
+        testApp(
+          const Directionality(
+            textDirection: TextDirection.rtl,
+            child: SizedBox(
+              width: 110,
+              child: MediaPosterCard(
+                data: MediaPosterData(
+                  title: 'Dune',
+                  kind: MediaKind.movie,
+                  caption: '2021 · 2h 35m',
+                  seen: MediaSeenState.seen,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final mark = tester.getRect(find.byKey(MediaPosterCard.seenMarkKey));
+      final image = tester.getRect(find.byType(MediaPosterCard));
+      // The end edge is the left one in RTL: bottom-left corner.
+      expect(mark.left, closeTo(image.left + 6, 0.01));
+      expect(mark.bottom, closeTo(image.bottom - 6, 0.01));
+    });
+
+    testWidgets(
+      'should hide the seen mark and keep the selection mark top-start in selection mode',
+      (tester) async {
+        await tester.pumpWidget(
+          card(data(seen: MediaSeenState.seen), selected: false),
+        );
+
+        expect(find.byKey(MediaPosterCard.seenMarkKey), findsNothing);
+        expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+        final image = tester.getRect(find.byType(MediaPosterCard));
+        final selection = tester.getRect(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.radio_button_unchecked),
+                matching: find.byType(Row),
+              )
+              .first,
+        );
+        expect(selection.top, closeTo(image.top + 6, 0.01));
+        expect(selection.left, closeTo(image.left + 6, 0.01));
+        expect(selection.top, lessThan(image.top + image.height / 2));
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('should show the selection state in selection mode', (
       tester,
@@ -356,7 +640,7 @@ void main() {
         card(data(seen: MediaSeenState.seen), width: 50, compact: true),
       );
       expect(find.byType(Text), findsNothing);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       expect(tester.getSize(find.byType(MediaPosterCard)), const Size(50, 75));
 
       await tester.pumpWidget(
