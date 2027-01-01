@@ -21,7 +21,7 @@ subprojects {
             val android = project.extensions.findByName("android") as? com.android.build.gradle.BaseExtension
             if (android != null) {
                 // Force compileSdk to a recent version to avoid Android resource linking errors (e.g., lStar not found)
-                android.compileSdkVersion(37)
+                android.compileSdkVersion(36)
 
                 if (android.namespace == null) {
                     // Use the package name from manifest if available, or fallback to project name

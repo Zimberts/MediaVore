@@ -46,7 +46,7 @@ val githubUpdates = (findProperty("dart-defines") as String?)
 
 android {
     namespace = "fr.zimberts.mediavore"
-    compileSdk = 37
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -132,11 +132,6 @@ configurations.all {
         force("androidx.datastore:datastore:1.1.7")
         force("androidx.datastore:datastore-core:1.1.7")
         force("androidx.datastore:datastore-preferences:1.1.7")
-        // androidx.core 1.19.0 requires AGP 9.1.0, but this project builds with
-        // AGP 8.11.1 (the root `BaseExtension` workaround is AGP 8-only), so pin
-        // to 1.18.0 — flutter_local_notifications only uses ancient core APIs.
-        force("androidx.core:core:1.18.0")
-        force("androidx.core:core-ktx:1.18.0")
     }
 }
 
