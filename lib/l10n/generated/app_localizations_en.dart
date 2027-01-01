@@ -747,6 +747,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsMostWatchedEpisode => 'Most Watched Episode';
 
   @override
+  String get statsRankingMovies => 'Ranking: most watched movies';
+
+  @override
+  String get statsRankingSeries => 'Ranking: most watched series';
+
+  @override
+  String get statsRankingEpisodes => 'Ranking: most watched episodes';
+
+  @override
   String get statsActivityLogs => 'Viewing Activity (logs)';
 
   @override

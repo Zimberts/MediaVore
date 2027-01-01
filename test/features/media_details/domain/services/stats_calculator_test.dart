@@ -195,6 +195,349 @@ void main() {
     );
   });
 
+  group('StatsCalculator - Hall of fame rankings', () {
+    test('should return full per-category rankings sorted for entries', () {
+      final items = [
+        for (var day = 1; day <= 3; day++)
+          SeenItem(
+            tmdbId: 111,
+            type: MediaType.movie,
+            title: 'Dune 1',
+            seenDate: DateTime(2026, 1, day),
+            runtime: 110,
+          ),
+        for (var day = 1; day <= 2; day++)
+          SeenItem(
+            tmdbId: 222,
+            type: MediaType.movie,
+            title: 'Dune 2',
+            seenDate: DateTime(2026, 2, day),
+            runtime: 150,
+          ),
+        SeenItem(
+          tmdbId: 333,
+          type: MediaType.movie,
+          title: 'Abyss',
+          seenDate: DateTime(2026, 3),
+          runtime: 200,
+        ),
+      ];
+
+      final hof = StatsCalculator.calculateHallOfFame(
+        items,
+        metric: StatsMetric.entries,
+      );
+
+      expect(hof.movies, hasLength(3));
+      expect(hof.movies.map((e) => e.tmdbId).toList(), [111, 222, 333]);
+      expect(hof.movies.map((e) => e.rank).toList(), [1, 2, 3]);
+      expect(hof.movies.first.title, 'Dune 1');
+      expect(hof.movies.first.count, 3);
+      expect(hof.movies.first.runtime, 330);
+      expect(hof.movies.first.mediaType, MediaType.movie);
+      expect(hof.movies.first.mediaTitle, 'Dune 1');
+    });
+
+    test('should sort by runtime when the runtime metric is chosen', () {
+      final items = [
+        for (var day = 1; day <= 2; day++)
+          SeenItem(
+            tmdbId: 1,
+            type: MediaType.movie,
+            title: 'A',
+            seenDate: DateTime(2026, 1, day),
+            runtime: 100,
+          ),
+        for (var day = 1; day <= 3; day++)
+          SeenItem(
+            tmdbId: 2,
+            type: MediaType.movie,
+            title: 'B',
+            seenDate: DateTime(2026, 1, day),
+            runtime: 50,
+          ),
+        SeenItem(
+          tmdbId: 3,
+          type: MediaType.movie,
+          title: 'C',
+          seenDate: DateTime(2026, 3),
+          runtime: 30,
+        ),
+      ];
+
+      final hof = StatsCalculator.calculateHallOfFame(
+        items,
+        metric: StatsMetric.runtime,
+      );
+
+      // A = 200 min (2 entries), B = 150 min (3 entries), C = 30 min.
+      expect(hof.movies.map((e) => e.tmdbId).toList(), [1, 2, 3]);
+      expect(hof.movies.map((e) => e.runtime).toList(), [200, 150, 30]);
+      expect(hof.movies.map((e) => e.rank).toList(), [1, 2, 3]);
+    });
+
+    test(
+      'should share ranks on ties and break order with the secondary metric',
+      () {
+        final items = [
+          for (var day = 1; day <= 3; day++)
+            SeenItem(
+              tmdbId: 1,
+              type: MediaType.movie,
+              title: 'High Runtime',
+              seenDate: DateTime(2026, 1, day),
+              runtime: 100,
+            ),
+          for (var day = 1; day <= 3; day++)
+            SeenItem(
+              tmdbId: 2,
+              type: MediaType.movie,
+              title: 'Low Runtime',
+              seenDate: DateTime(2026, 2, day),
+              runtime: 90,
+            ),
+          for (var day = 1; day <= 2; day++)
+            SeenItem(
+              tmdbId: 3,
+              type: MediaType.movie,
+              title: 'Fewer',
+              seenDate: DateTime(2026, 3, day),
+              runtime: 500,
+            ),
+        ];
+
+        final hof = StatsCalculator.calculateHallOfFame(
+          items,
+          metric: StatsMetric.entries,
+        );
+
+        // Counts 3,3,2: the two 3-entry movies share rank 1 (ordered between
+        // themselves by total runtime desc), 'Fewer' lands on rank 3.
+        expect(hof.movies.map((e) => e.tmdbId).toList(), [1, 2, 3]);
+        expect(hof.movies.map((e) => e.rank).toList(), [1, 1, 3]);
+        expect(hof.movies.map((e) => e.title).toList(), [
+          'High Runtime',
+          'Low Runtime',
+          'Fewer',
+        ]);
+      },
+    );
+
+    test('should break full ties by title case-insensitively', () {
+      final items = [
+        SeenItem(
+          tmdbId: 10,
+          type: MediaType.movie,
+          title: 'Beta',
+          seenDate: DateTime(2026),
+          runtime: 100,
+        ),
+        SeenItem(
+          tmdbId: 5,
+          type: MediaType.movie,
+          title: 'alpha',
+          seenDate: DateTime(2026, 1, 2),
+          runtime: 100,
+        ),
+      ];
+
+      final hof = StatsCalculator.calculateHallOfFame(
+        items,
+        metric: StatsMetric.entries,
+      );
+
+      // Case-insensitive: 'alpha' < 'beta'. Case-sensitive would have put
+      // 'Beta' (capital B) first.
+      expect(hof.movies.map((e) => e.tmdbId).toList(), [5, 10]);
+      expect(hof.movies.map((e) => e.rank).toList(), [1, 1]);
+    });
+
+    test('should break identical titles by tmdbId ascending', () {
+      final items = [
+        SeenItem(
+          tmdbId: 10,
+          type: MediaType.movie,
+          title: 'the lord',
+          seenDate: DateTime(2026),
+          runtime: 100,
+        ),
+        SeenItem(
+          tmdbId: 5,
+          type: MediaType.movie,
+          title: 'The Lord',
+          seenDate: DateTime(2026, 1, 2),
+          runtime: 100,
+        ),
+      ];
+
+      final hof = StatsCalculator.calculateHallOfFame(
+        items,
+        metric: StatsMetric.entries,
+      );
+
+      // Titles are case-insensitively equal, so the lower tmdbId wins.
+      expect(hof.movies.map((e) => e.tmdbId).toList(), [5, 10]);
+    });
+
+    test('should keep series tmdbId, season/episode and series mediaTitle', () {
+      final items = [
+        for (var day = 1; day <= 2; day++)
+          SeenItem(
+            tmdbId: 700,
+            type: MediaType.tv,
+            title: 'Show A',
+            seasonNumber: 1,
+            episodeNumber: 1,
+            seenDate: DateTime(2026, 1, day),
+            runtime: 45,
+          ),
+        SeenItem(
+          tmdbId: 700,
+          type: MediaType.tv,
+          title: 'Show A',
+          seasonNumber: 1,
+          episodeNumber: 2,
+          seenDate: DateTime(2026, 1, 3),
+          runtime: 45,
+        ),
+        SeenItem(
+          tmdbId: 800,
+          type: MediaType.tv,
+          title: 'Show Z',
+          seasonNumber: 2,
+          episodeNumber: 3,
+          seenDate: DateTime(2026, 2),
+          runtime: 45,
+        ),
+      ];
+
+      final hof = StatsCalculator.calculateHallOfFame(
+        items,
+        metric: StatsMetric.entries,
+      );
+
+      final firstEpisode = hof.episodes.first;
+      expect(firstEpisode.title, 'Show A S1E1');
+      expect(firstEpisode.mediaTitle, 'Show A');
+      expect(firstEpisode.tmdbId, 700);
+      expect(firstEpisode.mediaType, MediaType.tv);
+      expect(firstEpisode.seasonNumber, 1);
+      expect(firstEpisode.episodeNumber, 1);
+      expect(firstEpisode.count, 2);
+      expect(firstEpisode.rank, 1);
+
+      expect(hof.episodes, hasLength(3));
+      expect(hof.episodes.map((e) => e.title).toList(), [
+        'Show A S1E1',
+        'Show A S1E2',
+        'Show Z S2E3',
+      ]);
+      final lastEpisode = hof.episodes.last;
+      expect(lastEpisode.mediaTitle, 'Show Z');
+      expect(lastEpisode.seasonNumber, 2);
+      expect(lastEpisode.episodeNumber, 3);
+
+      expect(hof.series.map((e) => e.tmdbId).toList(), [700, 800]);
+      expect(hof.series.map((e) => e.count).toList(), [3, 1]);
+    });
+
+    test('should take the posterPath of the most recent viewing', () {
+      final items = [
+        SeenItem(
+          tmdbId: 5,
+          type: MediaType.movie,
+          title: 'Movie',
+          posterPath: '/old.jpg',
+          seenDate: DateTime(2026),
+          runtime: 100,
+        ),
+        SeenItem(
+          tmdbId: 5,
+          type: MediaType.movie,
+          title: 'Movie',
+          posterPath: '/new.jpg',
+          seenDate: DateTime(2026, 2),
+          runtime: 100,
+        ),
+        SeenItem(
+          tmdbId: 6,
+          type: MediaType.movie,
+          title: 'Other',
+          posterPath: '/solo.jpg',
+          seenDate: DateTime(2026, 1, 15),
+          runtime: 100,
+        ),
+      ];
+
+      final hof = StatsCalculator.calculateHallOfFame(
+        items,
+        metric: StatsMetric.entries,
+      );
+
+      expect(
+        hof.movies.firstWhere((e) => e.tmdbId == 5).posterPath,
+        '/new.jpg',
+      );
+      expect(
+        hof.movies.firstWhere((e) => e.tmdbId == 6).posterPath,
+        '/solo.jpg',
+      );
+    });
+
+    test('should expose the top movie as the first ranked entry', () {
+      final items = [
+        SeenItem(
+          tmdbId: 111,
+          type: MediaType.movie,
+          title: 'Dune 1',
+          seenDate: DateTime(2026),
+          runtime: 110,
+        ),
+        SeenItem(
+          tmdbId: 111,
+          type: MediaType.movie,
+          title: 'Dune 1',
+          seenDate: DateTime(2026, 1, 2),
+          runtime: 110,
+        ),
+        SeenItem(
+          tmdbId: 222,
+          type: MediaType.movie,
+          title: 'Dune 2',
+          seenDate: DateTime(2026, 2),
+          runtime: 150,
+        ),
+      ];
+
+      final hof = StatsCalculator.calculateHallOfFame(
+        items,
+        metric: StatsMetric.entries,
+      );
+
+      expect(hof.topMovie, same(hof.movies.first));
+      expect(hof.topMovie?.title, 'Dune 1');
+      expect(hof.topMovie?.count, 2);
+      expect(hof.topMovie?.rank, 1);
+    });
+
+    test('should return empty rankings and null tops for empty input', () {
+      final hof = StatsCalculator.calculateHallOfFame(
+        const [],
+        metric: StatsMetric.entries,
+      );
+
+      expect(hof.movies, isEmpty);
+      expect(hof.series, isEmpty);
+      expect(hof.episodes, isEmpty);
+      expect(hof.entriesFor(HallOfFameCategory.movie), isEmpty);
+      expect(hof.entriesFor(HallOfFameCategory.series), isEmpty);
+      expect(hof.entriesFor(HallOfFameCategory.episode), isEmpty);
+      expect(hof.topMovie, isNull);
+      expect(hof.topTV, isNull);
+      expect(hof.topEpisode, isNull);
+    });
+  });
+
   group('StatsCalculator - Decade stats', () {
     final seen = [
       SeenItem(
