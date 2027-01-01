@@ -908,6 +908,85 @@ void main() {
     });
   });
 
+  group('include_video_language', () {
+    late MediaRemoteDataSource frenchDataSource;
+
+    void stubGet(Map<String, dynamic> data) {
+      when(
+        () => mockDio.get<dynamic>(
+          any(),
+          queryParameters: any(named: 'queryParameters'),
+          options: any(named: 'options'),
+        ),
+      ).thenAnswer(
+        (_) async => Response(
+          requestOptions: RequestOptions(),
+          data: data,
+          statusCode: 200,
+        ),
+      );
+    }
+
+    Map<String, dynamic> singleCapturedParams() =>
+        verify(
+              () => mockDio.get<dynamic>(
+                any(),
+                queryParameters: captureAny(named: 'queryParameters'),
+                options: any(named: 'options'),
+              ),
+            ).captured.single
+            as Map<String, dynamic>;
+
+    setUp(() {
+      frenchDataSource = MediaRemoteDataSource(
+        dio: mockDio,
+        credentials: FakeTmdbCredentialStore('mock_token'),
+        locale: FakeLocaleService('fr-FR'),
+      );
+    });
+
+    test('getVideos should request the app language, English and no language '
+        'when the app is English', () async {
+      stubGet({'results': <dynamic>[]});
+
+      await dataSource.getVideos(1, MediaType.movie);
+
+      expect(singleCapturedParams()['include_video_language'], 'en,null');
+    });
+
+    test('getVideos should request the app language, English and no language '
+        'when the app is French', () async {
+      stubGet({'results': <dynamic>[]});
+
+      await frenchDataSource.getVideos(1, MediaType.movie);
+
+      expect(singleCapturedParams()['include_video_language'], 'fr,en,null');
+    });
+
+    test('getMediaDetailsBundle should request the app language, English and '
+        'no language when the app is English', () async {
+      stubGet({'id': 5, 'title': 'Movie', 'overview': 'o'});
+
+      await dataSource.getMediaDetailsBundle(5);
+
+      final params = singleCapturedParams();
+      expect(params['include_video_language'], 'en,null');
+      expect(
+        params['append_to_response'],
+        'credits,similar,recommendations,watch/providers,videos',
+      );
+    });
+
+    test('getMediaDetailsBundle should request the app language, English and '
+        'no language when the app is French', () async {
+      stubGet({'id': 5, 'title': 'Movie', 'overview': 'o'});
+
+      await frenchDataSource.getMediaDetailsBundle(5);
+
+      expect(singleCapturedParams()['include_video_language'], 'fr,en,null');
+    });
+  });
+
   group('searchPeople', () {
     test('calls /search/person and parses results', () async {
       when(

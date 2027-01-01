@@ -1484,8 +1484,8 @@
 
           <div class="drawer-section">
             <div class="drawer-section-title">📝 Contenu de la PR</div>
-            <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6; max-height: 250px; overflow-y: auto; white-space: pre-wrap;">
-              ${escapeXml(c.body) || 'Pas de description fournie.'}
+            <div class="md-body">
+              ${renderBody(c.body)}
             </div>
           </div>
         `;
@@ -1521,8 +1521,8 @@
 
           <div class="drawer-section">
             <div class="drawer-section-title">📝 Description de l'Issue</div>
-            <div style="font-size: 12px; color: var(--text-muted); line-height: 1.6; max-height: 250px; overflow-y: auto; white-space: pre-wrap;">
-              ${escapeXml(c.body) || 'Pas de description fournie.'}
+            <div class="md-body">
+              ${renderBody(c.body)}
             </div>
           </div>
         `;
@@ -1963,6 +1963,14 @@
     }
 
     // Only allow http(s) URLs to reach href attributes; anything else becomes a no-op link.
+    // Issue/PR body (GitHub Markdown) → safe HTML; see markdown.js for the security model.
+    function renderBody(body) {
+      const html = TrackingMarkdown.renderMarkdown(body, {
+        issueUrl: n => `https://github.com/Zimberts/MediaVore/issues/${n}`
+      });
+      return html || '<span class="md-empty">Pas de description fournie.</span>';
+    }
+
     function safeUrl(url) {
       return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : '#';
     }

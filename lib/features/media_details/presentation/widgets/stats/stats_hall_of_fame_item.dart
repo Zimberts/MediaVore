@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/features/media_details/domain/services/stats_calculator.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_types.dart';
 
@@ -29,7 +30,7 @@ class HallOfFameItem extends StatelessWidget {
 
     final valueDisplay = metric == StatsMetric.entries
         ? context.l10n.statsLogCount(count)
-        : context.l10n.statsHours((runtime / 60).toStringAsFixed(1));
+        : Formatters.formatWatchTime(runtime, context.l10n);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
