@@ -447,8 +447,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Duration: 0 j 3 h 30 min
-      expect(find.text('0 j 3 h 30 min'), findsOneWidget);
+      // Duration: 3 h 30 min
+      expect(find.text('3 h 30 min'), findsOneWidget);
       expect(find.text('2'), findsWidgets); // 2 movies count
       expect(find.text('1'), findsWidgets); // 1 episode count
     });

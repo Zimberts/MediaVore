@@ -222,7 +222,6 @@
   "statsPreviousPeriod": "Période précédente",
   "statsNextPeriod": "Période suivante",
   "statsTotalWatchTime": "Temps de visionnage total",
-  "statsDuration": "{days} j {hours} h {minutes} min",
   "statsHallOfFame": "Palmarès ({metric})",
   "statsMostWatchedMovie": "Film le plus vu",
   "statsMostWatchedSeries": "Série la plus vue",
@@ -230,9 +229,8 @@
   "statsActivityLogs": "Activité (entrées)",
   "statsActivityMinutes": "Activité (minutes)",
   "statsLogCount": "{count, plural, =0{0 entrée} =1{1 entrée} other{{count} entrées}}",
-  "statsHours": "{hours} h",
   "statsNoActivity": "Aucune activité",
-  "statsTooltip": "{label}\n{value} {unit}",
+  "statsTooltip": "{label}\n{value}",
   "statsMediaSplit": "Films / séries ({metric})",
   "statsTopGenres": "Genres favoris (par {metric})",
   "statsGenreValue": "{value} ({percent} %)",
@@ -387,6 +385,11 @@
       }
     }
   },
+  "watchTimeMinutes": "{minutes} min",
+  "watchTimeHours": "{hours} h",
+  "watchTimeHoursMinutes": "{hours} h {minutes} min",
+  "watchTimeShortDays": "{days} j",
+  "watchTimeShortDaysHours": "{days} j {hours} h",
   "achievementProgressDays": "{current}/{target} {target, plural, one{jour} other{jours}}",
   "@achievementProgressDays": {
     "placeholders": {

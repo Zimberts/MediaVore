@@ -38,6 +38,9 @@ class LocaleService extends ChangeNotifier {
   /// Value for TMDB's `language` request parameter.
   String get tmdbLanguage => _current.tmdbTag;
 
+  /// ISO 639-1 code of the effective app language (e.g. `fr`).
+  String get languageCode => _current.code;
+
   AppLanguage _resolve() => override ?? resolveAppLanguage(_deviceLocales());
 
   /// Sets the language override; `null` follows the device locale again.

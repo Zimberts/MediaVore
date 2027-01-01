@@ -197,6 +197,17 @@ class MediaRemoteDataSource {
     }
   }
 
+  /// Comma-separated `include_video_language` value sent with video
+  /// requests: the app language first, then English, then `null` for videos
+  /// without an ISO code. English alone when the app is already in English,
+  /// so the value has no duplicate entry.
+  String get _includeVideoLanguage {
+    final code = locale.languageCode;
+    return code == englishLanguage.code
+        ? '${englishLanguage.code},null'
+        : '$code,${englishLanguage.code},null';
+  }
+
   /// Fetches the details for a single media item from the TMDB API.
   Future<MediaItem> getMediaItem(int id, {MediaType type = MediaType.movie}) {
     _assertTmdbId(id, 'fetching details');
@@ -242,6 +253,7 @@ class MediaRemoteDataSource {
         url,
         queryParameters: {
           'append_to_response': detailsAppendedResources.join(','),
+          'include_video_language': _includeVideoLanguage,
         },
       );
       final data = Map<String, dynamic>.from(response.data as Map);
@@ -663,6 +675,7 @@ class MediaRemoteDataSource {
     return _guard('fetching videos', () async {
       final response = await _tmdbGet(
         'https://api.themoviedb.org/3/$path/$id/videos',
+        queryParameters: {'include_video_language': _includeVideoLanguage},
       );
       final results = (response.data as Map)['results'] as List<dynamic>;
       return results.cast<Map<String, dynamic>>();

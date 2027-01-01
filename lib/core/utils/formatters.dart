@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:mediavore/l10n/generated/app_localizations.dart';
 
 class Formatters {
   static String formatSeenDate(DateTime date, [String? locale]) {
@@ -103,6 +104,33 @@ class Formatters {
         : formatted;
     final localized = isFr ? trimmed.replaceAll('.', ',') : trimmed;
     return '$prefix$localized h';
+  }
+
+  /// Formats a cumulative watch duration in [minutes] into one readable,
+  /// localized string, using truncating integer arithmetic (never rounding).
+  ///
+  /// Examples:
+  /// - 45 min -> '45 min'
+  /// - 60 min -> '1 h'
+  /// - 3 h 12 min -> '3 h 12 min'
+  /// - 1 day -> '1 j' (fr) / '1 d' (en)
+  /// - 2 days + 3 h (fr) -> '2 j 3 h' / '2 d 3 h' (en)
+  ///
+  /// At or above 24 hours the remaining minutes are dropped (truncated, not
+  /// rounded), and a whole number of days only shows the days.
+  static String formatWatchTime(int minutes, AppLocalizations l10n) {
+    if (minutes <= 0) return l10n.watchTimeMinutes(0);
+    if (minutes < 60) return l10n.watchTimeMinutes(minutes);
+    if (minutes < 1440) {
+      final hours = minutes ~/ 60;
+      final remainingMinutes = minutes % 60;
+      if (remainingMinutes == 0) return l10n.watchTimeHours(hours);
+      return l10n.watchTimeHoursMinutes(hours, remainingMinutes);
+    }
+    final days = minutes ~/ 1440;
+    final hours = (minutes % 1440) ~/ 60;
+    if (hours == 0) return l10n.watchTimeShortDays(days);
+    return l10n.watchTimeShortDaysHours(days, hours);
   }
 }
 
