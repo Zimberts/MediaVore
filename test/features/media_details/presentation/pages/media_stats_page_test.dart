@@ -511,6 +511,9 @@ void main() {
       // - Inception (101) seen 3x, The Matrix (102) 2x, Pulp Fiction (103) 1x.
       // - The Office (202) seen 2x, Breaking Bad (201) 1x.
       // - Episodes: The Office S2E1 2x, Breaking Bad S1E1 1x, The Office S2E2 1x.
+      // Dated in the current year so that the year scope, which starts on
+      // the current year, keeps them.
+      final thisYear = DateTime.now().year;
       final seenList = [
         for (var day = 10; day <= 12; day++)
           SeenItem(
@@ -518,7 +521,7 @@ void main() {
             type: MediaType.movie,
             title: 'Inception',
             runtime: 148,
-            seenDate: DateTime(2026, 5, day),
+            seenDate: DateTime(thisYear, 5, day),
           ),
         for (var day = 13; day <= 14; day++)
           SeenItem(
@@ -526,14 +529,14 @@ void main() {
             type: MediaType.movie,
             title: 'The Matrix',
             runtime: 136,
-            seenDate: DateTime(2026, 5, day),
+            seenDate: DateTime(thisYear, 5, day),
           ),
         SeenItem(
           tmdbId: 103,
           type: MediaType.movie,
           title: 'Pulp Fiction',
           runtime: 154,
-          seenDate: DateTime(2026, 5, 15),
+          seenDate: DateTime(thisYear, 5, 15),
         ),
         for (var day = 1; day <= 2; day++)
           SeenItem(
@@ -543,7 +546,7 @@ void main() {
             seasonNumber: 2,
             episodeNumber: 1,
             runtime: 22,
-            seenDate: DateTime(2026, 6, day),
+            seenDate: DateTime(thisYear, 6, day),
           ),
         SeenItem(
           tmdbId: 201,
@@ -552,7 +555,7 @@ void main() {
           seasonNumber: 1,
           episodeNumber: 1,
           runtime: 58,
-          seenDate: DateTime(2026, 6, 3),
+          seenDate: DateTime(thisYear, 6, 3),
         ),
         SeenItem(
           tmdbId: 202,
@@ -561,7 +564,7 @@ void main() {
           seasonNumber: 2,
           episodeNumber: 2,
           runtime: 22,
-          seenDate: DateTime(2026, 6, 4),
+          seenDate: DateTime(thisYear, 6, 4),
         ),
       ];
 
