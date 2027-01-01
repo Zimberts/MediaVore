@@ -14,7 +14,9 @@ class WatchlistIconButton extends StatelessWidget {
   final BoxConstraints? constraints;
 
   /// Drawn over a poster: white icon on a dark disc instead of the theme
-  /// colors.
+  /// colors. The disc is pulled into the top end corner at the same inset as
+  /// the badges ([MediaPosterCard.badgeInset]) while the button keeps its
+  /// 48 dp tap target.
   final bool onImage;
 
   const WatchlistIconButton({
@@ -39,7 +41,16 @@ class WatchlistIconButton extends StatelessWidget {
 
     return IconButton(
       iconSize: iconSize,
-      padding: padding ?? const EdgeInsets.all(8.0),
+      // On an image the disc anchors to the top end corner at the same inset
+      // as the badges; the 48 dp tap target itself stays put.
+      padding: onImage
+          ? (padding ??
+                const EdgeInsetsDirectional.only(
+                  top: MediaPosterCard.badgeInset,
+                  end: MediaPosterCard.badgeInset,
+                ))
+          : (padding ?? const EdgeInsets.all(8.0)),
+      alignment: onImage ? AlignmentDirectional.topEnd : null,
       constraints: constraints,
       icon: onImage
           ? Container(
