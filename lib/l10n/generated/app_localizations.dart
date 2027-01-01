@@ -1377,12 +1377,6 @@ abstract class AppLocalizations {
   /// **'Total Watch Time'**
   String get statsTotalWatchTime;
 
-  /// No description provided for @statsDuration.
-  ///
-  /// In en, this message translates to:
-  /// **'{days}d {hours}h {minutes}m'**
-  String statsDuration(int days, int hours, int minutes);
-
   /// No description provided for @statsHallOfFame.
   ///
   /// In en, this message translates to:
@@ -1425,12 +1419,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 log} other{{count} logs}}'**
   String statsLogCount(int count);
 
-  /// No description provided for @statsHours.
-  ///
-  /// In en, this message translates to:
-  /// **'{hours}h'**
-  String statsHours(String hours);
-
   /// No description provided for @statsNoActivity.
   ///
   /// In en, this message translates to:
@@ -1440,8 +1428,8 @@ abstract class AppLocalizations {
   /// No description provided for @statsTooltip.
   ///
   /// In en, this message translates to:
-  /// **'{label}\n{value} {unit}'**
-  String statsTooltip(String label, int value, String unit);
+  /// **'{label}\n{value}'**
+  String statsTooltip(String label, String value);
 
   /// No description provided for @statsMediaSplit.
   ///
@@ -2264,6 +2252,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{{value} year} other{{value} years}}'**
   String watchTimeYears(num count, String value);
+
+  /// No description provided for @watchTimeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String watchTimeMinutes(int minutes);
+
+  /// No description provided for @watchTimeHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String watchTimeHours(int hours);
+
+  /// No description provided for @watchTimeHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String watchTimeHoursMinutes(int hours, int minutes);
+
+  /// No description provided for @watchTimeShortDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} d'**
+  String watchTimeShortDays(int days);
+
+  /// No description provided for @watchTimeShortDaysHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} d {hours} h'**
+  String watchTimeShortDaysHours(int days, int hours);
 
   /// No description provided for @achievementProgressDays.
   ///

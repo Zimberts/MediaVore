@@ -455,6 +455,9 @@ class FakeLocaleService extends Fake implements LocaleService {
   String tmdbLanguage;
 
   @override
+  String get languageCode => current.code;
+
+  @override
   AppLanguage get current =>
       appLanguageForCode(tmdbLanguage.split('-').first) ?? englishLanguage;
 }

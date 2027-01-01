@@ -358,20 +358,6 @@
   "statsPreviousPeriod": "Previous period",
   "statsNextPeriod": "Next period",
   "statsTotalWatchTime": "Total Watch Time",
-  "statsDuration": "{days}d {hours}h {minutes}m",
-  "@statsDuration": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      },
-      "hours": {
-        "type": "int"
-      },
-      "minutes": {
-        "type": "int"
-      }
-    }
-  },
   "statsHallOfFame": "Hall of Fame ({metric})",
   "@statsHallOfFame": {
     "placeholders": {
@@ -393,25 +379,14 @@
       }
     }
   },
-  "statsHours": "{hours}h",
-  "@statsHours": {
-    "placeholders": {
-      "hours": {
-        "type": "String"
-      }
-    }
-  },
   "statsNoActivity": "No activity data",
-  "statsTooltip": "{label}\n{value} {unit}",
+  "statsTooltip": "{label}\n{value}",
   "@statsTooltip": {
     "placeholders": {
       "label": {
         "type": "String"
       },
       "value": {
-        "type": "int"
-      },
-      "unit": {
         "type": "String"
       }
     }
@@ -816,6 +791,52 @@
       },
       "value": {
         "type": "String"
+      }
+    }
+  },
+  "watchTimeMinutes": "{minutes} min",
+  "@watchTimeMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "watchTimeHours": "{hours} h",
+  "@watchTimeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "watchTimeHoursMinutes": "{hours} h {minutes} min",
+  "@watchTimeHoursMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "watchTimeShortDays": "{days} d",
+  "@watchTimeShortDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "watchTimeShortDaysHours": "{days} d {hours} h",
+  "@watchTimeShortDaysHours": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
       }
     }
   },

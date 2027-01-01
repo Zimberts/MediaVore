@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/features/books/domain/services/reading_stats.dart';
 import 'package:mediavore/features/books/presentation/providers/book_library_provider.dart';
@@ -312,10 +313,9 @@ class _MediaStatsPageState extends State<MediaStatsPage> {
               child: Column(
                 children: [
                   Text(
-                    context.l10n.statsDuration(
-                      watchTime.days,
-                      watchTime.remainingHours,
-                      watchTime.minutes,
+                    Formatters.formatWatchTime(
+                      watchTime.totalMinutes,
+                      context.l10n,
                     ),
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,

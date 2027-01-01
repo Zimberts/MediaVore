@@ -733,11 +733,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsTotalWatchTime => 'Total Watch Time';
 
   @override
-  String statsDuration(int days, int hours, int minutes) {
-    return '${days}d ${hours}h ${minutes}m';
-  }
-
-  @override
   String statsHallOfFame(String metric) {
     return 'Hall of Fame ($metric)';
   }
@@ -769,16 +764,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String statsHours(String hours) {
-    return '${hours}h';
-  }
-
-  @override
   String get statsNoActivity => 'No activity data';
 
   @override
-  String statsTooltip(String label, int value, String unit) {
-    return '$label\n$value $unit';
+  String statsTooltip(String label, String value) {
+    return '$label\n$value';
   }
 
   @override
@@ -1320,6 +1310,31 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '$value year',
     );
     return '$_temp0';
+  }
+
+  @override
+  String watchTimeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String watchTimeHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String watchTimeHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String watchTimeShortDays(int days) {
+    return '$days d';
+  }
+
+  @override
+  String watchTimeShortDaysHours(int days, int hours) {
+    return '$days d $hours h';
   }
 
   @override

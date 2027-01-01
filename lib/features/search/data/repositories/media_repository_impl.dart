@@ -169,6 +169,9 @@ class MediaRepositoryImpl implements MediaRepository {
   void cancelCacheWarmup() => _warmup.cancel();
 
   @override
+  Future<bool> startAutomaticCacheWarmup() => _lifecycle.startAutomaticWarmup();
+
+  @override
   ValueListenable<CacheWarmupProgress?> get cacheWarmupProgress =>
       _warmup.progress;
 
