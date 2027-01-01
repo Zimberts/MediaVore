@@ -6,6 +6,7 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
+import 'package:mediavore/core/utils/startup_trace.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -23,6 +24,8 @@ void callbackDispatcher() {
       // The daily sync below refreshes what it needs; skip the full cache
       // warm-up that MediaRepositoryImpl would otherwise start on creation.
       CacheWarmupPolicy.isBackgroundIsolate = true;
+      // Keep `[startup]` lines for the foreground launch only.
+      StartupTrace.disable();
 
       // Initialize full DI safely so we can use locator<MediaRepository>()
       // It includes opening Isar gracefully.

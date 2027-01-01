@@ -111,6 +111,7 @@ Future<TestApp> bootTestApp(
   FakeTmdb? tmdb,
   FakeImageService? imageService,
   Widget Function(Widget)? wrapApp,
+  FakeWorkmanager? workmanagerOverride,
 }) async {
   final server = tmdb ?? FakeTmdb();
   final live = _isLiveBinding;
@@ -163,7 +164,7 @@ Future<TestApp> bootTestApp(
   }
   // On a device too: a real periodic sync (no initial delay) can run its
   // background isolate mid-test, against the real TMDB and the same Isar.
-  final workmanager = FakeWorkmanager();
+  final workmanager = workmanagerOverride ?? FakeWorkmanager();
   WorkmanagerPlatform.instance = workmanager;
   // Incoming deep links are pushed by the test, on a device too.
   final links = _mockAppLinks(tester);
@@ -190,7 +191,7 @@ Future<TestApp> bootTestApp(
       wrapApp?.call(const MediaVoreApp()) ?? const MediaVoreApp(),
     );
     await pumpUntilSettled(tester);
-    await _runDeferredCacheWarmup(tester, app);
+    await _runDeferredCacheWarmup(tester, app, seed);
   } catch (_) {
     // Close what the failed boot opened before reporting it.
     try {
@@ -207,12 +208,38 @@ Future<TestApp> bootTestApp(
 /// run to its end at boot, as when it started with the first frame. Started
 /// mid-journey, its Isar writes wait on the fake clock and a read made with
 /// [WidgetTester.runAsync] then never completes.
-Future<void> _runDeferredCacheWarmup(WidgetTester tester, TestApp app) async {
-  await tester.pump(MainPage.warmupDelay);
-  // Bounded: planning (progress still null) then one step per title.
-  for (var round = 0; round < 50; round++) {
-    await pumpUntilSettled(tester, quietSteps: 2);
-    if (app.repository.cacheWarmupProgress.value == null) break;
+///
+/// The end is the warm-up progress going back to null after it was set: it
+/// stays null while the work list is planned, so a null value alone does not
+/// tell a finished run from one that has not counted its titles yet.
+Future<void> _runDeferredCacheWarmup(
+  WidgetTester tester,
+  TestApp app,
+  AppSeed seed,
+) async {
+  final progress = app.repository.cacheWarmupProgress;
+  var started = false;
+  var finished = false;
+  void track() {
+    if (progress.value != null) {
+      started = true;
+    } else if (started) {
+      finished = true;
+    }
+  }
+
+  progress.addListener(track);
+  try {
+    await tester.pump(MainPage.warmupDelay);
+    // No credential: the warm-up returns before it sets any progress.
+    if (seed.tmdbCredential != null) {
+      // Bounded: a warm-up skipped by its 24 h throttle never starts.
+      for (var round = 0; round < 100 && !finished; round++) {
+        await pumpUntilSettled(tester, quietSteps: 2);
+      }
+    }
+  } finally {
+    progress.removeListener(track);
   }
   await pumpUntilSettled(tester);
 }
@@ -420,6 +447,7 @@ void testApp(
   FakeTmdb Function()? tmdb,
   FakeImageService Function()? imageService,
   Widget Function(Widget)? wrapApp,
+  FakeWorkmanager? workmanagerOverride,
   Timeout? timeout,
 }) {
   testWidgets(description, (tester) async {
@@ -429,6 +457,7 @@ void testApp(
       tmdb: tmdb?.call(),
       imageService: imageService?.call(),
       wrapApp: wrapApp,
+      workmanagerOverride: workmanagerOverride,
     );
     try {
       await body(tester, app);
