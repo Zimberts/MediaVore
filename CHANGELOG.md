@@ -3,6 +3,13 @@
 Written by release-please from the Conventional Commits on `main` (see `DOCS/releasing.md`).
 New entries are inserted above the latest one.
 
+## [1.5.3](https://github.com/Zimberts/MediaVore/compare/v1.5.2...v1.5.3) (2027-01-01)
+
+
+### Bug fixes
+
+* **posters:** move the seen mark to the bottom-end corner and the watchlist button to the top ([#685](https://github.com/Zimberts/MediaVore/issues/685)) ([31a5f93](https://github.com/Zimberts/MediaVore/commit/31a5f93bfef85df01218d5b1ee28878ca3c424b7))
+
 ## [1.5.2](https://github.com/Zimberts/MediaVore/compare/v1.5.1...v1.5.2) (2027-01-01)
 
 
