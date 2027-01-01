@@ -120,6 +120,15 @@ class MediaPosterCard extends StatelessWidget {
   /// Background of the type and rating badges: black at 72 %.
   static const Color badgeBackground = Color(0xB8000000);
 
+  /// Distance of the badges from the image edges on a non-compact poster.
+  /// Also the inset the disc of an on-image action draws, so the badges and
+  /// the disc sit on the same line.
+  static const double badgeInset = 6;
+
+  /// Size of the disc an on-image action draws, e.g.
+  /// `WatchlistIconButton(onImage: true, iconSize: 18)`.
+  static const double actionDiscExtent = 28;
+
   @visibleForTesting
   static const Key scrimKey = Key('mediaPosterCard.scrim');
 
@@ -299,7 +308,7 @@ class _PosterFace extends StatelessWidget {
   double get _seenSize => compact ? 14.0 : 16.0;
 
   /// Distance of the corner badges from the poster edges.
-  double get _inset => compact ? 3.0 : 6.0;
+  double get _inset => compact ? 3.0 : MediaPosterCard.badgeInset;
 
   @override
   Widget build(BuildContext context) {
@@ -536,59 +545,70 @@ class _PosterFace extends StatelessWidget {
         // action button: a narrow poster only shows the type badge, so it can
         // use the full width.
         end: reserveAction && detailed ? kMinTapTarget : _inset,
-        child: Row(
-          children: [
-            if (selected != null)
-              _SelectionMark(selected: selected!)
-            else if (showType && !compact) ...[
-              _Badge(
-                padding: const EdgeInsets.all(4),
-                child: Icon(
-                  data.kind.icon,
-                  size: 12,
-                  color: MediaPosterCard.onImage,
+        // With an action the badges read as a row on the disc's line: the row
+        // is at least as tall as the disc and its content is centered.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: reserveAction && detailed
+                ? MediaPosterCard.actionDiscExtent
+                : 0,
+          ),
+          // The row centers its children (its default cross-axis alignment),
+          // so the badges line up with the middle of the disc.
+          child: Row(
+            children: [
+              if (selected != null)
+                _SelectionMark(selected: selected!)
+              else if (showType && !compact) ...[
+                _Badge(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    data.kind.icon,
+                    size: 12,
+                    color: MediaPosterCard.onImage,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-            ],
-            if (!compact && detailed && rating != null && rating > 0)
-              // Shrinks rather than overflows next to the other badges.
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _Badge(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.star,
-                            size: 10,
-                            color: MediaPosterCard.onImage,
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            rating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              fontFamily: AppFonts.body,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              height: 1,
+                const SizedBox(width: 6),
+              ],
+              if (!compact && detailed && rating != null && rating > 0)
+                // Shrinks rather than overflows next to the other badges.
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _Badge(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star,
+                              size: 10,
                               color: MediaPosterCard.onImage,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 2),
+                            Text(
+                              rating.toStringAsFixed(1),
+                              style: const TextStyle(
+                                fontFamily: AppFonts.body,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                height: 1,
+                                color: MediaPosterCard.onImage,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     ];

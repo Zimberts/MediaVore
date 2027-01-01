@@ -488,6 +488,54 @@ void main() {
       }
     });
 
+    testWidgets(
+      'should center the rating on the line of the action disc on a detailed poster',
+      (tester) async {
+        for (final width in [120.0, 160.0]) {
+          await tester.pumpWidget(
+            card(
+              data(),
+              width: width,
+              action: IconButton(
+                icon: const Icon(Icons.bookmark_border),
+                onPressed: () {},
+              ),
+            ),
+          );
+
+          final poster = tester.getRect(find.byType(MediaPosterCard));
+          final rating = tester.getRect(
+            find
+                .ancestor(
+                  of: find.byIcon(Icons.star),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          // The badges row is at least as tall as the 28 dp disc and centered
+          // on it: their middle lines coincide.
+          expect(
+            rating.center.dy,
+            closeTo(
+              poster.top +
+                  MediaPosterCard.badgeInset +
+                  MediaPosterCard.actionDiscExtent / 2,
+              0.5,
+            ),
+            reason: 'rating not on the action disc line at $width dp',
+          );
+          // The rating still stops before the 48 dp action target.
+          final action = tester.getRect(find.byType(IconButton));
+          expect(
+            rating.overlaps(action),
+            isFalse,
+            reason: 'rating overlaps the action at $width dp',
+          );
+          expect(tester.takeException(), isNull, reason: 'at $width dp');
+        }
+      },
+    );
+
     testWidgets('should not overlap the liked heart with the seen mark', (
       tester,
     ) async {
