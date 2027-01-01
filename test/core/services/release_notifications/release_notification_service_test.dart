@@ -330,6 +330,66 @@ void main() {
       expect(notifier.shownNow, hasLength(1));
     });
 
+    test(
+      'should announce a release once when the setting is turned back on after its fire time',
+      () async {
+        items = [_item(tmdbId: 8, releaseDate: DateTime(2025, 1, 15))];
+        final service = makeService();
+
+        // 08:00: the 09:00 reminder is scheduled and written to the history.
+        now = DateTime(2025, 1, 15, 8);
+        await service.resync();
+        expect(notifier.scheduled, hasLength(1));
+        expect(writtenHistory().containsKey('movie:8:x:2025-01-15'), true);
+
+        // 08:30: setting off -> cancelled, and forgotten (never delivered).
+        now = DateTime(2025, 1, 15, 8, 30);
+        boolStore[ReleaseNotificationService.releaseNotificationsKey] = false;
+        await service.resync();
+        expect(notifier.cancelAllCalled, true);
+        expect(writtenHistory().containsKey('movie:8:x:2025-01-15'), false);
+
+        // 10:00: setting on again -> shown right away, once.
+        now = DateTime(2025, 1, 15, 10);
+        boolStore[ReleaseNotificationService.releaseNotificationsKey] = true;
+        await service.resync();
+        expect(notifier.shownNow, hasLength(1));
+        expect(
+          (jsonDecode(notifier.shownNow.single.payload)
+              as Map<String, dynamic>)['id'],
+          8,
+        );
+
+        // 10:05: not again.
+        now = DateTime(2025, 1, 15, 10, 5);
+        await service.resync();
+        expect(notifier.shownNow, hasLength(1));
+      },
+    );
+
+    test(
+      'should keep delivered history when the setting is turned off',
+      () async {
+        final delivered = now.subtract(const Duration(hours: 2));
+        store[ReleaseNotificationService.historyKey] = jsonEncode({
+          'movie:1:x:2025-01-15': delivered.millisecondsSinceEpoch,
+          'movie:2:x:2025-01-20': DateTime(
+            2025,
+            1,
+            20,
+            9,
+          ).millisecondsSinceEpoch,
+        });
+        boolStore[ReleaseNotificationService.releaseNotificationsKey] = false;
+
+        await makeService().resync();
+
+        expect(writtenHistory(), {
+          'movie:1:x:2025-01-15': delivered.millisecondsSinceEpoch,
+        });
+      },
+    );
+
     test('should prune history older than 30 days on every resync', () async {
       final recent = now.subtract(const Duration(days: 5));
       final stale = now.subtract(const Duration(days: 40));

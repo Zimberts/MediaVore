@@ -108,6 +108,16 @@ class ReleaseNotificationService {
 
     if (!(_prefs.getBool(releaseNotificationsKey) ?? true)) {
       await _notifier.cancelAll();
+      // The cancelled reminders were never delivered: forget them, or turning
+      // the setting back on after their fire time would count them as shown
+      // and the today-after-9 exception would never announce them.
+      final history = _readHistory();
+      final nowMillis = _now().millisecondsSinceEpoch;
+      final before = history.length;
+      history.removeWhere((_, fireAt) => fireAt > nowMillis);
+      if (history.length != before) {
+        await _prefs.setString(historyKey, jsonEncode(history));
+      }
       return;
     }
 
