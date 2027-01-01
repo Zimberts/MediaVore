@@ -574,7 +574,11 @@ class _PosterFace extends StatelessWidget {
                 // Shrinks rather than overflows next to the other badges.
                 Expanded(
                   child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
+                    // Next to the type badge when an action holds the end
+                    // corner; in the end corner otherwise.
+                    alignment: reserveAction
+                        ? AlignmentDirectional.centerStart
+                        : AlignmentDirectional.centerEnd,
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: _Badge(

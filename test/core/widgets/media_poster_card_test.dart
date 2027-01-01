@@ -489,7 +489,7 @@ void main() {
     });
 
     testWidgets(
-      'should center the rating on the line of the action disc on a detailed poster',
+      'should put the rating next to the type badge, on the action disc line',
       (tester) async {
         for (final width in [120.0, 160.0]) {
           await tester.pumpWidget(
@@ -523,6 +523,20 @@ void main() {
               0.5,
             ),
             reason: 'rating not on the action disc line at $width dp',
+          );
+          // With an action, the rating sits right after the type badge.
+          final typeBadge = tester.getRect(
+            find
+                .ancestor(
+                  of: find.byIcon(MediaKind.movie.icon),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          expect(
+            rating.left,
+            closeTo(typeBadge.right + 6, 0.5),
+            reason: 'rating not next to the type badge at $width dp',
           );
           // The rating still stops before the 48 dp action target.
           final action = tester.getRect(find.byType(IconButton));
