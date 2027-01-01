@@ -3997,4 +3997,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authorLoadFailed => 'Could not load this author.';
+
+  @override
+  String get widgetUpNextTitle => 'Up next';
+
+  @override
+  String get widgetUpNextDescription =>
+      'Your series in progress, on the home screen.';
+
+  @override
+  String get widgetUpNextEmpty => 'Nothing in progress.';
+
+  @override
+  String get widgetUpcomingTitle => 'Upcoming';
+
+  @override
+  String get widgetUpcomingDescription =>
+      'The releases of the titles you follow.';
+
+  @override
+  String get widgetSearchTitle => 'Search';
 }

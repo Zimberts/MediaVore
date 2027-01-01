@@ -26,6 +26,7 @@ The layers are **asymmetric** — do not assume every feature has all three:
 | --- | --- |
 | `achievements`, `search` | full `data` + `domain` + `presentation` |
 | `media_details` | `data` + `presentation` (no `domain`; entities in `lib/core`) |
+| `home_widgets` | `data` only (widget UI lives on the Android/Kotlin side) |
 | `discovery`, `home`, `library`, `profile`, `settings`, `together` | `presentation` only |
 
 Key wiring:
@@ -40,6 +41,10 @@ Key wiring:
 - **Tabs** — `AppTab` (`lib/core/navigation/app_tab.dart`); never a tab index. The selected
   tab lives in `SearchProvider.selectedTab`; the shell is `MainPage` + `AppTabBar`.
 - **Errors** — `AppException` hierarchy in `lib/core/error/exceptions.dart`.
+- **Home widgets** — `home_widgets` prepares the data of the three Android
+  home-screen widgets (Up next / Upcoming / Search): `HomeWidgetSyncService`
+  rebuilds and pushes JSON payloads (never throws, coalesces concurrent runs)
+  through the `home_widget` plugin; the Kotlin/Glance side renders them.
 
 `test/architecture/layer_dependencies_test.dart` enforces that `domain` imports neither `data` nor
 `presentation`, and `data` does not import `presentation` (pre-existing exceptions are listed there).

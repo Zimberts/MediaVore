@@ -1135,5 +1135,29 @@
   "authorAdaptations": "Adaptations",
   "authorProgressCount": "{count} sur {total} vus ou lus",
   "authorNoWorks": "Aucune œuvre trouvée pour cet auteur.",
-  "authorLoadFailed": "Impossible de charger cet auteur."
+  "authorLoadFailed": "Impossible de charger cet auteur.",
+  "widgetUpNextTitle": "À regarder",
+  "@widgetUpNextTitle": {
+    "description": "Titre du widget d'accueil « À regarder » (séries en cours)."
+  },
+  "widgetUpNextDescription": "Vos séries en cours, sur l'écran d'accueil.",
+  "@widgetUpNextDescription": {
+    "description": "Courte description du widget d'accueil « À regarder », affichée dans le sélecteur de widgets."
+  },
+  "widgetUpNextEmpty": "Rien en cours.",
+  "@widgetUpNextEmpty": {
+    "description": "Texte du widget d'accueil « À regarder » quand aucune série n'est en cours."
+  },
+  "widgetUpcomingTitle": "Prochaines sorties",
+  "@widgetUpcomingTitle": {
+    "description": "Titre du widget d'accueil « Prochaines sorties » (sorties suivies)."
+  },
+  "widgetUpcomingDescription": "Les sorties des titres que vous suivez.",
+  "@widgetUpcomingDescription": {
+    "description": "Courte description du widget d'accueil « Prochaines sorties », affichée dans le sélecteur de widgets."
+  },
+  "widgetSearchTitle": "Recherche",
+  "@widgetSearchTitle": {
+    "description": "Titre du widget d'accueil « Recherche » (raccourci vers la recherche)."
+  }
 }

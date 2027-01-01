@@ -2975,5 +2975,29 @@
   "authorLoadFailed": "Could not load this author.",
   "@authorLoadFailed": {
     "description": "Error message when an author page cannot load."
+  },
+  "widgetUpNextTitle": "Up next",
+  "@widgetUpNextTitle": {
+    "description": "Title of the \"Up next\" home-screen widget (series in progress)."
+  },
+  "widgetUpNextDescription": "Your series in progress, on the home screen.",
+  "@widgetUpNextDescription": {
+    "description": "Short description of the \"Up next\" home-screen widget, shown in the widget picker."
+  },
+  "widgetUpNextEmpty": "Nothing in progress.",
+  "@widgetUpNextEmpty": {
+    "description": "Text of the \"Up next\" home-screen widget when no series is in progress."
+  },
+  "widgetUpcomingTitle": "Upcoming",
+  "@widgetUpcomingTitle": {
+    "description": "Title of the \"Upcoming\" home-screen widget (followed releases)."
+  },
+  "widgetUpcomingDescription": "The releases of the titles you follow.",
+  "@widgetUpcomingDescription": {
+    "description": "Short description of the \"Upcoming\" home-screen widget, shown in the widget picker."
+  },
+  "widgetSearchTitle": "Search",
+  "@widgetSearchTitle": {
+    "description": "Title of the \"Search\" home-screen widget (a shortcut into the search)."
   }
 }
