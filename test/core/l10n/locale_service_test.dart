@@ -23,6 +23,7 @@ void main() {
       final service = build();
       expect(service.override, isNull);
       expect(service.current.code, 'fr');
+      expect(service.languageCode, 'fr');
       expect(service.tmdbLanguage, 'fr-FR');
     });
 

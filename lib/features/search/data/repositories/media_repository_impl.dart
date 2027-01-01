@@ -118,6 +118,7 @@ class MediaRepositoryImpl implements MediaRepository {
       details: _details,
       notifications: _notifications,
       quickAdd: _quickAdd,
+      clearRewatchStart: clearSeriesRewatchStart,
     );
     _warmup = CacheWarmupService(
       localDataSource: localDataSource,
@@ -160,6 +161,9 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   void cancelCacheWarmup() => _warmup.cancel();
+
+  @override
+  Future<bool> startAutomaticCacheWarmup() => _lifecycle.startAutomaticWarmup();
 
   @override
   ValueListenable<CacheWarmupProgress?> get cacheWarmupProgress =>
@@ -805,12 +809,6 @@ class MediaRepositoryImpl implements MediaRepository {
   Future<List<SwipeDecisionModel>> getSwipeDecisions() async {
     await _ensureInitialized();
     return localDataSource.getSwipeDecisions();
-  }
-
-  @override
-  Future<Set<int>> getDecidedTmdbIds() async {
-    await _ensureInitialized();
-    return localDataSource.getDecidedTmdbIds();
   }
 
   @override

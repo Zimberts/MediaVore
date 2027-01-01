@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:mediavore/l10n/generated/app_localizations.dart';
 
 class Formatters {
   static String formatSeenDate(DateTime date, [String? locale]) {
@@ -105,20 +106,31 @@ class Formatters {
     return '$prefix$localized h';
   }
 
-  /// Cumulative watch time with a unit that stays readable at any scale:
-  /// `16h 40m`, `166h`, `41 days`, `1 year`, `1.5 years`.
-  static String formatWatchTime(int minutes) {
-    const day = 24 * 60;
-    const year = 365 * day;
-    if (minutes < day) return minutes == 0 ? '0m' : formatRuntime(minutes);
-    if (minutes < 10 * day) return '${minutes ~/ 60}h';
-    if (minutes < year) return '${minutes ~/ day} days';
-    final years = minutes / year;
-    if (years == years.truncateToDouble()) {
-      final y = years.toInt();
-      return y == 1 ? '1 year' : '$y years';
+  /// Formats a cumulative watch duration in [minutes] into one readable,
+  /// localized string, using truncating integer arithmetic (never rounding).
+  ///
+  /// Examples:
+  /// - 45 min -> '45 min'
+  /// - 60 min -> '1 h'
+  /// - 3 h 12 min -> '3 h 12 min'
+  /// - 1 day -> '1 j' (fr) / '1 d' (en)
+  /// - 2 days + 3 h (fr) -> '2 j 3 h' / '2 d 3 h' (en)
+  ///
+  /// At or above 24 hours the remaining minutes are dropped (truncated, not
+  /// rounded), and a whole number of days only shows the days.
+  static String formatWatchTime(int minutes, AppLocalizations l10n) {
+    if (minutes <= 0) return l10n.watchTimeMinutes(0);
+    if (minutes < 60) return l10n.watchTimeMinutes(minutes);
+    if (minutes < 1440) {
+      final hours = minutes ~/ 60;
+      final remainingMinutes = minutes % 60;
+      if (remainingMinutes == 0) return l10n.watchTimeHours(hours);
+      return l10n.watchTimeHoursMinutes(hours, remainingMinutes);
     }
-    return '${years.toStringAsFixed(1)} years';
+    final days = minutes ~/ 1440;
+    final hours = (minutes % 1440) ~/ 60;
+    if (hours == 0) return l10n.watchTimeShortDays(days);
+    return l10n.watchTimeShortDaysHours(days, hours);
   }
 }
 

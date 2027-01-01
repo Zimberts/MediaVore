@@ -190,6 +190,7 @@ Future<TestApp> bootTestApp(
       wrapApp?.call(const MediaVoreApp()) ?? const MediaVoreApp(),
     );
     await pumpUntilSettled(tester);
+    await _runDeferredCacheWarmup(tester, app);
   } catch (_) {
     // Close what the failed boot opened before reporting it.
     try {
@@ -200,6 +201,20 @@ Future<TestApp> bootTestApp(
     rethrow;
   }
   return app;
+}
+
+/// Lets the cache warm-up that [MainPage] defers by [MainPage.warmupDelay]
+/// run to its end at boot, as when it started with the first frame. Started
+/// mid-journey, its Isar writes wait on the fake clock and a read made with
+/// [WidgetTester.runAsync] then never completes.
+Future<void> _runDeferredCacheWarmup(WidgetTester tester, TestApp app) async {
+  await tester.pump(MainPage.warmupDelay);
+  // Bounded: planning (progress still null) then one step per title.
+  for (var round = 0; round < 50; round++) {
+    await pumpUntilSettled(tester, quietSteps: 2);
+    if (app.repository.cacheWarmupProgress.value == null) break;
+  }
+  await pumpUntilSettled(tester);
 }
 
 /// Simulated keyboard, as under `flutter test`: the integration_test binding
@@ -524,6 +539,42 @@ Future<void> pumpUntilSettled(
     for (var i = 0; i < 60 && _achievementBanner.evaluate().isNotEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+  }
+}
+
+/// Pumps until [future] completes, giving real time to Isar at each step;
+/// rethrows its error. For a chain of Isar writes with no frame or TMDB
+/// request in between, which [pumpUntilSettled] can mistake for idle.
+Future<void> pumpUntilDone(WidgetTester tester, Future<void> future) async {
+  var done = false;
+  Object? error;
+  StackTrace? stack;
+  unawaited(
+    future.then(
+      (_) => done = true,
+      onError: (Object e, StackTrace s) {
+        error = e;
+        stack = s;
+      },
+    ),
+  );
+  await pumpUntil(tester, () => done || error != null);
+  if (error != null) Error.throwWithStackTrace(error!, stack!);
+  expect(done, isTrue, reason: 'still running');
+}
+
+/// Pumps until [condition] holds, giving real time to Isar at each step:
+/// achievements follow the database through a watcher, on real time.
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  int steps = 300,
+}) async {
+  for (var i = 0; i < steps && !condition(); i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
   }
 }
 

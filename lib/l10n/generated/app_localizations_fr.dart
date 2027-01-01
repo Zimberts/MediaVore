@@ -67,18 +67,36 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tmdbOnboardingWhy =>
-      'MediaVore récupère les données des films et séries (affiches, synopsis, dates de sortie) sur The Movie Database (TMDB). TMDB demande à chaque utilisateur une clé personnelle gratuite.';
+      'MediaVore récupère les affiches, résumés et dates de sortie sur The Movie Database (TMDB), une base de données collaborative. Une clé d\'API est un identifiant personnel et gratuit qui permet à l\'app d\'interroger TMDB en votre nom ; elle reste uniquement sur cet appareil.';
 
   @override
-  String get tmdbOnboardingStepGetKey =>
-      '1. Créez un compte TMDB gratuit, puis ouvrez sa page de paramètres de l\'API.';
+  String get tmdbHelpHowToGet =>
+      'Comment obtenir une clé (gratuit, environ 5 min)';
+
+  @override
+  String get tmdbHelpStep1 =>
+      'Créez un compte gratuit sur themoviedb.org et validez-le avec le lien reçu par e-mail.';
+
+  @override
+  String get tmdbHelpOpenSignup => 'Créer un compte TMDB';
+
+  @override
+  String get tmdbHelpStep2 =>
+      'Une fois connecté, ouvrez Paramètres › API et demandez une clé de type « Developer ».';
 
   @override
   String get tmdbOnboardingOpenTmdb => 'Ouvrir la page API de TMDB';
 
   @override
-  String get tmdbOnboardingStepPaste =>
-      '2. Copiez le « Jeton d\'accès en lecture à l\'API » (ou la « Clé d\'API ») et collez-le ci-dessous.';
+  String get tmdbHelpStep3 =>
+      'Acceptez les conditions et remplissez le formulaire : usage personnel, nom de l\'application « MediaVore » ; pour l\'URL, l\'adresse du projet sur GitHub convient.';
+
+  @override
+  String get tmdbHelpStep4 =>
+      'Copiez le « Jeton d\'accès en lecture à l\'API » (recommandé) ou la « Clé d\'API », puis collez-le ci-dessous.';
+
+  @override
+  String get tmdbHelpPasteHere => 'Votre clé ou jeton :';
 
   @override
   String tmdbCredentialLinkCopied(String url) {
@@ -150,6 +168,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get searchErrorUnknown =>
       'Une erreur est survenue lors du chargement des résultats.';
+
+  @override
+  String get shareLinkNothingToImport =>
+      'Ce lien de partage ne contient aucun film ni série à importer.';
 
   @override
   String get settingsTitle => 'Paramètres';
@@ -614,6 +636,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get listsNewList => 'Nouvelle liste';
 
   @override
+  String get listsNewListMediaOnly =>
+      'Une liste contient des films et des séries. Les livres sont rangés dans À lire, En cours et Lus.';
+
+  @override
   String get listsNameHint => 'Nom de la liste';
 
   @override
@@ -721,11 +747,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get statsTotalWatchTime => 'Temps de visionnage total';
 
   @override
-  String statsDuration(int days, int hours, int minutes) {
-    return '$days j $hours h $minutes min';
-  }
-
-  @override
   String statsHallOfFame(String metric) {
     return 'Palmarès ($metric)';
   }
@@ -758,16 +779,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String statsHours(String hours) {
-    return '$hours h';
-  }
-
-  @override
   String get statsNoActivity => 'Aucune activité';
 
   @override
-  String statsTooltip(String label, int value, String unit) {
-    return '$label\n$value $unit';
+  String statsTooltip(String label, String value) {
+    return '$label\n$value';
   }
 
   @override
@@ -1041,6 +1057,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String detailHistoryShareFailed(String error) {
+    return 'Impossible de partager l\'historique : $error';
+  }
+
+  @override
   String get detailExportHistory => 'Exporter l\'historique de ce titre';
 
   @override
@@ -1294,6 +1315,64 @@ class AppLocalizationsFr extends AppLocalizations {
   String get achievementsAllLevelsCompleted => 'Tous les niveaux terminés';
 
   @override
+  String watchTimeDays(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count jours',
+      one: '1 jour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String watchTimeYears(num count, String value) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$value ans',
+      one: '$value an',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String watchTimeMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String watchTimeHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String watchTimeHoursMinutes(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String watchTimeShortDays(int days) {
+    return '$days j';
+  }
+
+  @override
+  String watchTimeShortDaysHours(int days, int hours) {
+    return '$days j $hours h';
+  }
+
+  @override
+  String achievementProgressDays(int current, int target) {
+    String _temp0 = intl.Intl.pluralLogic(
+      target,
+      locale: localeName,
+      other: 'jours',
+      one: 'jour',
+    );
+    return '$current/$target $_temp0';
+  }
+
+  @override
   String get achievementsHiddenMask => '???';
 
   @override
@@ -1429,6 +1508,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get librarySectionLists => 'Listes';
+
+  @override
+  String get libraryMediaListsTitle => 'Films et séries';
 
   @override
   String get homeTitle => 'Ce soir';
@@ -2809,6 +2891,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get togetherYouHost => 'Moi (Hôte)';
 
   @override
+  String get togetherHostInitials => 'MOI';
+
+  @override
   String get togetherFriendName => 'Ami';
 
   @override
@@ -3544,9 +3629,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Lorsqu\'un livre n\'est pas trouvé par ISBN sur Open Library, MediaVore peut le rechercher sur Google Books avec une clé d\'API gratuite. Votre clé est stockée de façon sécurisée sur cet appareil.';
 
   @override
-  String get googleBooksKeyOpen => 'Obtenir une clé d\'API Google Books';
-
-  @override
   String get googleBooksKeyHint => 'Collez votre clé d\'API Google Books';
 
   @override
@@ -3581,6 +3663,49 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre clé d\'API Google Books a été refusée. Vérifiez-la dans vos paramètres et réessayez.';
 
   @override
+  String get googleBooksServiceDisabled =>
+      'Books API n\'est pas activée dans votre projet Google Cloud. Activez-la (étape 2 dans Moi › Identifiant d\'API Google Books) puis réessayez.';
+
+  @override
+  String get googleBooksKeyServiceBlocked =>
+      'Votre clé d\'API est limitée à d\'autres API. Ajoutez Books API aux restrictions de la clé (étape 4 dans Moi › Identifiant d\'API Google Books).';
+
+  @override
+  String get googleBooksKeyStepsTitle => 'Obtenir une clé';
+
+  @override
+  String get googleBooksKeyStep1 =>
+      'Ouvrez la console Google Cloud et créez un projet (ou choisissez-en un existant).';
+
+  @override
+  String get googleBooksKeyStep2 =>
+      'Dans API et services › Bibliothèque, recherchez « Books API » et cliquez sur Activer. À faire en premier : sinon Books API n\'apparaît pas dans les restrictions de la clé et les recherches échouent.';
+
+  @override
+  String get googleBooksKeyStep3 =>
+      'Dans API et services › Identifiants, cliquez sur Créer des identifiants › Clé API.';
+
+  @override
+  String get googleBooksKeyStep4 =>
+      'Modifiez la clé : dans Restrictions relatives aux API, choisissez Restreindre la clé, cochez Books API puis Enregistrer.';
+
+  @override
+  String get googleBooksKeyStep5 => 'Copiez la clé et collez-la ci-dessous.';
+
+  @override
+  String get googleBooksKeyFirstLabel => 'À faire d\'abord';
+
+  @override
+  String get googleBooksKeyEnableApi => 'Activer Books API';
+
+  @override
+  String get googleBooksKeyOpenCredentials => 'Ouvrir les identifiants';
+
+  @override
+  String get googleBooksKeyFreeNote =>
+      'La clé est gratuite : Google accorde un quota quotidien et Books API ne demande aucun compte de facturation. Elle reste enregistrée sur cet appareil.';
+
+  @override
   String homeUpdateBookPage(String title) {
     return 'Mettre à jour la page de « $title »';
   }
@@ -3602,6 +3727,10 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$name, $_temp0';
   }
+
+  @override
+  String get libraryBookListsHelp =>
+      'Les livres sont rangés automatiquement selon leur statut. Changez le statut depuis la fiche du livre. Les listes personnalisées ne contiennent que des films et des séries.';
 
   @override
   String get historyBookFinished => 'Livre terminé';

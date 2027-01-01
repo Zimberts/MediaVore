@@ -1,7 +1,49 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mediavore/core/utils/formatters.dart';
+import 'package:mediavore/l10n/generated/app_localizations.dart';
 
 void main() {
+  group('Formatters.formatWatchTime', () {
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    final en = lookupAppLocalizations(const Locale('en'));
+
+    test('should show "0 min" for zero or negative minutes', () {
+      expect(Formatters.formatWatchTime(0, fr), '0 min');
+      expect(Formatters.formatWatchTime(-5, fr), '0 min');
+      expect(Formatters.formatWatchTime(0, en), '0 min');
+    });
+
+    test('should show only minutes below one hour', () {
+      expect(Formatters.formatWatchTime(59, fr), '59 min');
+      expect(Formatters.formatWatchTime(59, en), '59 min');
+    });
+
+    test('should show only hours for a whole hour below one day', () {
+      expect(Formatters.formatWatchTime(60, fr), '1 h');
+      expect(Formatters.formatWatchTime(60, en), '1 h');
+    });
+
+    test('should show hours and minutes below one day', () {
+      expect(Formatters.formatWatchTime(61, fr), '1 h 1 min');
+      expect(Formatters.formatWatchTime(61, en), '1 h 1 min');
+      expect(Formatters.formatWatchTime(1439, fr), '23 h 59 min');
+      expect(Formatters.formatWatchTime(1439, en), '23 h 59 min');
+    });
+
+    test('should show only days for a whole number of days', () {
+      expect(Formatters.formatWatchTime(1440, fr), '1 j');
+      expect(Formatters.formatWatchTime(1440, en), '1 d');
+    });
+
+    test('should show days and hours, dropping the leftover minutes', () {
+      expect(Formatters.formatWatchTime(1500, fr), '1 j 1 h');
+      expect(Formatters.formatWatchTime(1500, en), '1 d 1 h');
+      expect(Formatters.formatWatchTime(10000, fr), '6 j 22 h');
+      expect(Formatters.formatWatchTime(10000, en), '6 d 22 h');
+    });
+  });
+
   group('Formatters.formatRuntime', () {
     test('should return empty string when minutes is null', () {
       expect(Formatters.formatRuntime(null), '');
@@ -25,29 +67,6 @@ void main() {
         expect(Formatters.formatRuntime(135), '2h 15m');
       },
     );
-  });
-
-  group('Formatters.formatWatchTime', () {
-    test('should use hours and minutes below one day', () {
-      expect(Formatters.formatWatchTime(0), '0m');
-      expect(Formatters.formatWatchTime(1000), '16h 40m');
-    });
-
-    test('should use whole hours below ten days', () {
-      expect(Formatters.formatWatchTime(6000), '100h');
-      expect(Formatters.formatWatchTime(10000), '166h');
-    });
-
-    test('should use days below one year', () {
-      expect(Formatters.formatWatchTime(14400), '10 days');
-      expect(Formatters.formatWatchTime(60000), '41 days');
-    });
-
-    test('should use years from one year', () {
-      expect(Formatters.formatWatchTime(525600), '1 year');
-      expect(Formatters.formatWatchTime(525600 * 2), '2 years');
-      expect(Formatters.formatWatchTime(525600 * 3 ~/ 2), '1.5 years');
-    });
   });
 
   group('Formatters.formatSeasonDuration', () {

@@ -10,10 +10,12 @@ import 'package:mediavore/core/domain/entities/media_details.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/core/utils/open_link.dart';
+import 'package:mediavore/core/utils/safe_file_name.dart';
 import 'package:mediavore/core/widgets/app_dialog.dart';
 import 'package:mediavore/core/widgets/offline_banner.dart';
 import 'package:mediavore/features/books/domain/entities/library_book.dart';
@@ -46,6 +48,9 @@ import 'package:share_plus/share_plus.dart';
 /// Shares a piece of text (a link) through the system sheet.
 typedef MediaTextShare = Future<void> Function(String text);
 
+/// Opens a URL (a trailer link) in an external application.
+typedef MediaUrlOpener = Future<void> Function(String url);
+
 Future<void> _shareWithSystem(String text) =>
     SharePlus.instance.share(ShareParams(text: text));
 
@@ -70,6 +75,10 @@ class MediaDetailPage extends StatefulWidget {
   /// Replaces the system share sheet (tests).
   final MediaTextShare? onShare;
 
+  /// Opens the YouTube link of a tapped trailer (tests); defaults to
+  /// [openExternalUrl].
+  final MediaUrlOpener? onOpenUrl;
+
   /// Defaults to the registered [AdaptationRepository]; optional so widget
   /// tests can run without one.
   final AdaptationRepository? adaptationRepository;
@@ -78,6 +87,7 @@ class MediaDetailPage extends StatefulWidget {
     super.key,
     required this.item,
     this.onShare,
+    this.onOpenUrl,
     this.adaptationRepository,
   });
 
@@ -130,6 +140,10 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
 
   late final MixedSagaResolver? _mixedSagaResolver;
 
+  /// ISO 639-1 code of the language whose trailers come first; `null` when
+  /// no [LocaleService] is registered (bare widget tests).
+  late final String? _preferredTrailerLanguage;
+
   /// Books of the saga, loaded when the collection is known; the « Livres »
   /// row appears only when a book of the library is linked to it.
   List<LibraryBook> _sagaBooks = const [];
@@ -143,6 +157,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     _adaptationRepository =
         widget.adaptationRepository ?? locateOrNull<AdaptationRepository>();
     _mixedSagaResolver = locateOrNull<MixedSagaResolver>();
+    _preferredTrailerLanguage = locateOrNull<LocaleService>()?.languageCode;
     _fetchMediaDetails();
     _fetchSeenStatus();
     _openNextSeason();
@@ -374,43 +389,57 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
 
     final jsonString = jsonEncode(data);
     final fileName =
-        'mediavore_${widget.item.title.replaceAll(' ', '_')}_history.json';
+        'mediavore_${safeFileNamePart(widget.item.title)}_history.json';
 
     if (mounted) {
       unawaited(
         showModalBottomSheet<void>(
           context: context,
-          builder: (context) => SafeArea(
+          builder: (sheetContext) => SafeArea(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
                   leading: const Icon(Icons.save_alt),
-                  title: Text(context.l10n.dataSaveToDevice),
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await _saveFileToDevice(context, jsonString, fileName);
+                  title: Text(sheetContext.l10n.dataSaveToDevice),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    if (mounted) {
+                      unawaited(_saveFileToDevice(jsonString, fileName));
+                    }
                   },
                 ),
                 ListTile(
                   leading: const Icon(Icons.share),
-                  title: Text(context.l10n.dataShareViaSystem),
+                  title: Text(sheetContext.l10n.dataShareViaSystem),
                   onTap: () async {
-                    final shareText = context.l10n.detailHistoryShareText(
+                    final shareText = sheetContext.l10n.detailHistoryShareText(
                       widget.item.title,
                     );
-                    Navigator.pop(context);
-                    final tempDir = await getTemporaryDirectory();
-                    final tempFile = File('${tempDir.path}/$fileName');
-                    await tempFile.writeAsString(jsonString);
-                    await SharePlus.instance.share(
-                      ShareParams(
-                        files: [
-                          XFile(tempFile.path, mimeType: 'application/json'),
-                        ],
-                        text: shareText,
-                      ),
-                    );
+                    Navigator.pop(sheetContext);
+                    try {
+                      final tempDir = await getTemporaryDirectory();
+                      final tempFile = File('${tempDir.path}/$fileName');
+                      await tempFile.writeAsString(jsonString);
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          files: [
+                            XFile(tempFile.path, mimeType: 'application/json'),
+                          ],
+                          text: shareText,
+                        ),
+                      );
+                    } catch (error) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              context.l10n.detailHistoryShareFailed('$error'),
+                            ),
+                          ),
+                        );
+                      }
+                    }
                   },
                 ),
               ],
@@ -421,11 +450,7 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
     }
   }
 
-  Future<void> _saveFileToDevice(
-    BuildContext context,
-    String jsonString,
-    String fileName,
-  ) async {
+  Future<void> _saveFileToDevice(String jsonString, String fileName) async {
     try {
       final bytes = utf8.encode(jsonString);
       final result = await FilePicker.saveFile(
@@ -435,13 +460,13 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
         bytes: bytes,
       );
 
-      if (result != null && context.mounted) {
+      if (result != null && mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(context.l10n.dataFileSaved)));
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.detailSaveFailed('$e'))),
         );
@@ -747,7 +772,11 @@ class _MediaDetailPageState extends State<MediaDetailPage> {
                       if (!item.isManual)
                         MediaDetailTrailers(
                           videos: details?.videos,
-                          onOpen: widget.onShare ?? _shareWithSystem,
+                          preferredLanguage: _preferredTrailerLanguage,
+                          onOpen: (url) => unawaited(
+                            (widget.onOpenUrl ?? openExternalUrl)(url),
+                          ),
+                          onShare: widget.onShare ?? _shareWithSystem,
                         ),
                       MediaDetailInfos(
                         item: item,

@@ -269,16 +269,6 @@ class MockMediaRepository extends Mock implements MediaRepository {
   }
 
   @override
-  Future<Set<int>> getDecidedTmdbIds() {
-    try {
-      return super.noSuchMethod(Invocation.method(#getDecidedTmdbIds, []))
-          as Future<Set<int>>;
-    } catch (_) {
-      return Future.value(<int>{});
-    }
-  }
-
-  @override
   Future<List<SwipeDecisionModel>> getSwipeDecisions() {
     try {
       return super.noSuchMethod(Invocation.method(#getSwipeDecisions, []))
@@ -427,6 +417,9 @@ class FakeLocaleService extends Fake implements LocaleService {
 
   @override
   String tmdbLanguage;
+
+  @override
+  String get languageCode => current.code;
 
   @override
   AppLanguage get current =>

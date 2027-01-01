@@ -6,7 +6,7 @@ import 'package:injectable/injectable.dart';
 import 'package:isar_community/isar.dart';
 import 'package:mediavore/core/constants/storage_keys.dart';
 import 'package:mediavore/core/di/definitions_loader.dart';
-import 'package:mediavore/core/utils/formatters.dart';
+import 'package:mediavore/core/utils/calendar_days.dart';
 import 'package:mediavore/core/utils/genres.dart';
 import 'package:mediavore/features/achievements/data/datasources/achievement_media_source.dart';
 import 'package:mediavore/features/achievements/data/datasources/export_log.dart';
@@ -130,6 +130,9 @@ class AchievementRepositoryImpl implements AchievementRepository {
         unlockedAt: persistedUnlockDate ?? calculatedUnlockDate,
         progress: isUnlocked ? 1.0 : progressData.progress,
         progressLabel: progressData.label,
+        progressUnit: progressData.progressUnit,
+        progressCurrent: progressData.progressCurrent,
+        progressTarget: progressData.progressTarget,
         translations: _parseTranslations(def['translations']),
         group: def['group'] as String?,
         tier: def['tier'] as int?,
@@ -504,9 +507,11 @@ class AchievementRepositoryImpl implements AchievementRepository {
     }
     return _ProgressData(
       (total / targetMinutes).clamp(0.0, 1.0),
-      '${Formatters.formatWatchTime(total)} / '
-      '${Formatters.formatWatchTime(targetMinutes)}',
+      '$total/$targetMinutes',
       milestoneReachedAt: reachedAt,
+      progressUnit: AchievementProgressUnit.watchMinutes,
+      progressCurrent: total,
+      progressTarget: targetMinutes,
     );
   }
 
@@ -558,7 +563,15 @@ class AchievementRepositoryImpl implements AchievementRepository {
   }
 
   _ProgressData _streakMilestone(List<SeenItemModel> items, int target) {
-    if (items.isEmpty) return const _ProgressData(0.0, '0/0');
+    if (items.isEmpty) {
+      return _ProgressData(
+        0.0,
+        '0/$target',
+        progressUnit: AchievementProgressUnit.days,
+        progressCurrent: 0,
+        progressTarget: target,
+      );
+    }
 
     final dates =
         items
@@ -575,7 +588,7 @@ class AchievementRepositoryImpl implements AchievementRepository {
     DateTime? reachedAt;
 
     for (int i = 1; i < dates.length; i++) {
-      if (dates[i].difference(dates[i - 1]).inDays == 1) {
+      if (calendarDaysBetween(dates[i - 1], dates[i]) == 1) {
         currentStreak++;
         if (currentStreak >= target && reachedAt == null) {
           reachedAt = dates[i];
@@ -588,8 +601,11 @@ class AchievementRepositoryImpl implements AchievementRepository {
 
     return _ProgressData(
       (maxStreak / target).clamp(0.0, 1.0),
-      '$maxStreak/$target days',
+      '$maxStreak/$target',
       milestoneReachedAt: reachedAt,
+      progressUnit: AchievementProgressUnit.days,
+      progressCurrent: maxStreak,
+      progressTarget: target,
     );
   }
 
@@ -975,16 +991,13 @@ class AchievementRepositoryImpl implements AchievementRepository {
   }
 
   /// [seen] falls on the calendar day of [releaseDate] (`yyyy-mm-dd`) or at
-  /// most [maxDays] days later. Calendar days are compared in UTC so a DST
-  /// change does not shift the difference.
+  /// most [maxDays] days later. Calendar days are compared in the device's
+  /// local time zone (same rule as [calendarDaysBetween]), so a DST change
+  /// does not shift the difference.
   static bool _isWithinDays(String releaseDate, DateTime seen, int maxDays) {
     final release = DateTime.tryParse(releaseDate);
     if (release == null) return false;
-    final delay = DateTime.utc(
-      seen.year,
-      seen.month,
-      seen.day,
-    ).difference(DateTime.utc(release.year, release.month, release.day)).inDays;
+    final delay = calendarDaysBetween(release, seen);
     return delay >= 0 && delay <= maxDays;
   }
 
@@ -1109,5 +1122,18 @@ class _ProgressData {
   final double progress;
   final String label;
   final DateTime? milestoneReachedAt;
-  const _ProgressData(this.progress, this.label, {this.milestoneReachedAt});
+
+  /// Unit and numeric values of the progress, for localized progress text.
+  final AchievementProgressUnit progressUnit;
+  final int? progressCurrent;
+  final int? progressTarget;
+
+  const _ProgressData(
+    this.progress,
+    this.label, {
+    this.milestoneReachedAt,
+    this.progressUnit = AchievementProgressUnit.count,
+    this.progressCurrent,
+    this.progressTarget,
+  });
 }

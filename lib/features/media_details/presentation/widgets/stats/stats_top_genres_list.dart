@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/utils/formatters.dart';
 import 'package:mediavore/features/media_details/domain/services/stats_calculator.dart';
 import 'package:mediavore/features/media_details/presentation/widgets/stats/stats_types.dart';
 
@@ -19,7 +20,7 @@ class TopGenresList extends StatelessWidget {
       children: genres.map((item) {
         final displayValue = metric == StatsMetric.entries
             ? item.value.toInt().toString()
-            : context.l10n.statsHours((item.value / 60).toStringAsFixed(1));
+            : Formatters.formatWatchTime(item.value.round(), context.l10n);
         final percentStr = item.percentage.toStringAsFixed(1);
 
         return Padding(

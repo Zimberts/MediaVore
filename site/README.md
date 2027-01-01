@@ -33,7 +33,7 @@ npm run build      # Static build into dist/
 `public/tracking/` holds an internal issues/PR tracking dashboard (French UI) that tracks
 issues, PRs, CI status and the dependency graph between issues. It is reachable from the
 footer link on the landing page and is split from `.tracking-source/pr_dependency_graph.html`
-into `index.html`, `styles.css`, `sync-core.js`, `snapshot.js` and `app.js` (relative URLs
+into `index.html`, `styles.css`, `sync-core.js`, `markdown.js`, `snapshot.js` and `app.js` (relative URLs
 only, since the site is served under `/MediaVore/`).
 
 - Live data comes from the GitHub API with an **incremental sync**: every load or manual
@@ -56,6 +56,10 @@ only, since the site is served under `/MediaVore/`).
   `GITHUB_TOKEN` when the environment variable is present, and falls back to an empty snapshot
   (with a warning) when the GitHub API fails, so the build never fails because of GitHub. It also
   writes `SNAPSHOT_RELEASED_VERSION` (read from the repo's `.release-please-manifest.json`).
+- `markdown.js` renders issue/PR bodies (GitHub-flavoured subset: headings, lists, task lists,
+  tables, code, quotes, links, `#123` references) in the inspector drawer. It is escape-first:
+  raw HTML from a body is shown as text, never emitted, and links accept only `http(s)` URLs,
+  because the page keeps a GitHub token in `localStorage`. Tests: `scripts/markdown.test.mjs`.
 - `sync-core.js` is the shared pure merging core (GitHub issues/PRs → dashboard cases) used both
   by `app.js` at runtime and by `scripts/fetch-snapshot.mjs` at build time. It also holds the
   version helpers (`versionLabels`, `currentVersion`, `compareSemver`) and the stale-open
