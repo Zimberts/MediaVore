@@ -46,12 +46,14 @@ val githubUpdates = (findProperty("dart-defines") as String?)
 
 android {
     namespace = "fr.zimberts.mediavore"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications schedules with java.time on API < 26.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -130,9 +132,20 @@ configurations.all {
         force("androidx.datastore:datastore:1.1.7")
         force("androidx.datastore:datastore-core:1.1.7")
         force("androidx.datastore:datastore-preferences:1.1.7")
+        // androidx.core 1.19.0 requires AGP 9.1.0, but this project builds with
+        // AGP 8.11.1 (the root `BaseExtension` workaround is AGP 8-only), so pin
+        // to 1.18.0 — flutter_local_notifications only uses ancient core APIs.
+        force("androidx.core:core:1.18.0")
+        force("androidx.core:core-ktx:1.18.0")
     }
 }
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // java.time for flutter_local_notifications on API < 26 (compileOptions
+    // desugaring above).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

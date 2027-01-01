@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 import workmanager_apple
 
 @main
@@ -15,7 +16,10 @@ import workmanager_apple
       withIdentifier: periodicSyncTaskIdentifier,
       frequency: NSNumber(value: 24 * 60 * 60)
     )
-    
+
+    // Show release notifications while the app is in the foreground.
+    UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
