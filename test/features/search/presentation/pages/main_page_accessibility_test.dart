@@ -20,6 +20,7 @@ import 'package:mediavore/features/together/presentation/providers/together_sess
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../helpers/home_widget_channel_mock.dart';
 import '../../../../helpers/mocks.dart';
 
 /// Accessibility guideline checks (#208) on every tab, with one item
@@ -140,6 +141,10 @@ void main() {
     locator.registerLazySingleton<AchievementProvider>(
       () => mockAchievementProvider,
     );
+
+    // MainPage listens to the home-widget channels on every pump; without a
+    // mock they would raise MissingPluginException.
+    mockHomeWidgetChannels();
   });
 
   tearDown(locator.reset);

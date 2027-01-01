@@ -73,7 +73,14 @@ class AppSeed {
 
 /// The app booted by [bootTestApp].
 class TestApp {
-  TestApp._(this.tmdb, this.images, this.workmanager, this._links, this._dir);
+  TestApp._(
+    this.tmdb,
+    this.images,
+    this.workmanager,
+    this._links,
+    this._widgetClicks,
+    this._dir,
+  );
 
   /// Fake TMDB server answering every API request.
   final FakeTmdb tmdb;
@@ -85,6 +92,7 @@ class TestApp {
   final FakeWorkmanager workmanager;
 
   final StreamController<String> _links;
+  final StreamController<String> _widgetClicks;
   final Directory _dir;
 
   /// Real repository, for assertions on persisted state.
@@ -93,6 +101,12 @@ class TestApp {
   /// Delivers [uri] as an incoming deep link (`app_links`).
   Future<void> openLink(WidgetTester tester, Uri uri) async {
     _links.add(uri.toString());
+    await pumpUntilSettled(tester);
+  }
+
+  /// Delivers [uri] as a tap on a home-screen widget (`home_widget`).
+  Future<void> openWidgetLaunch(WidgetTester tester, Uri uri) async {
+    _widgetClicks.add(uri.toString());
     await pumpUntilSettled(tester);
   }
 }
@@ -168,6 +182,8 @@ Future<TestApp> bootTestApp(
   WorkmanagerPlatform.instance = workmanager;
   // Incoming deep links are pushed by the test, on a device too.
   final links = _mockAppLinks(tester);
+  // Widget taps too; a real widget could otherwise be tapped mid-test.
+  final widgetClicks = _mockHomeWidgetClicks(tester);
 
   final images = imageService ?? FakeImageService();
   CachedNetworkImageProvider.defaultCacheManager = fakeImageCacheManager(
@@ -180,7 +196,14 @@ Future<TestApp> bootTestApp(
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 
-  final app = _current = TestApp._(server, images, workmanager, links, dir);
+  final app = _current = TestApp._(
+    server,
+    images,
+    workmanager,
+    links,
+    widgetClicks,
+    dir,
+  );
   try {
     await tester.runAsync(() async {
       if (!live) await _initializeIsarCore();
@@ -405,6 +428,7 @@ Future<void> disposeTestApp(
     await const FlutterSecureStorage().deleteAll();
   }
   await app._links.close();
+  await app._widgetClicks.close();
   if (app._dir.existsSync()) app._dir.deleteSync(recursive: true);
   if (!verifyTmdb) return;
   expect(
@@ -783,4 +807,31 @@ StreamController<String> _mockAppLinks(WidgetTester tester) {
     messenger.setMockStreamHandler(events, null);
   });
   return links;
+}
+
+/// No initial widget launch; widget taps pushed on the returned controller
+/// reach the app through `HomeWidget.widgetClicked`.
+StreamController<String> _mockHomeWidgetClicks(WidgetTester tester) {
+  const messages = MethodChannel('home_widget');
+  const events = EventChannel('home_widget/updates');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  final clicks = StreamController<String>.broadcast();
+  StreamSubscription<String>? forward;
+  messenger.setMockMethodCallHandler(messages, (call) async => null);
+  messenger.setMockStreamHandler(
+    events,
+    MockStreamHandler.inline(
+      onListen: (arguments, sink) {
+        forward = clicks.stream.listen(sink.success);
+      },
+      onCancel: (arguments) {
+        unawaited(forward?.cancel());
+      },
+    ),
+  );
+  addTearDown(() {
+    messenger.setMockMethodCallHandler(messages, null);
+    messenger.setMockStreamHandler(events, null);
+  });
+  return clicks;
 }

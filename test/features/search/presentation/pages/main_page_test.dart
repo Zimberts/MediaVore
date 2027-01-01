@@ -23,6 +23,7 @@ import 'package:mediavore/features/discovery/presentation/providers/swipe_sessio
 import 'package:mediavore/features/home/presentation/pages/home_page.dart';
 import 'package:mediavore/features/library/presentation/pages/library_page.dart';
 import 'package:mediavore/features/library/presentation/widgets/lists_overview.dart';
+import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/media_details/presentation/pages/seen_history_page.dart';
 import 'package:mediavore/features/onboarding/presentation/pages/onboarding_page.dart';
 import 'package:mediavore/features/profile/presentation/pages/profile_page.dart';
@@ -37,6 +38,7 @@ import 'package:mediavore/features/together/presentation/providers/together_sess
 import 'package:mocktail/mocktail.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../helpers/home_widget_channel_mock.dart';
 import '../../../../helpers/mocks.dart';
 
 void main() {
@@ -50,6 +52,10 @@ void main() {
   late MockBookLibraryRepository bookRepo;
   late BookLibraryProvider bookProvider;
   late StreamController<List<Achievement>> achievements;
+
+  /// Simulates a tap on a home-screen widget; see
+  /// [`mockHomeWidgetChannels`](../../../../helpers/home_widget_channel_mock.dart).
+  late StreamController<String> widgetClicks;
   setUpAll(() {
     registerFallbackValue(MediaType.movie);
     registerFallbackValue(<MediaItem>[]);
@@ -146,6 +152,10 @@ void main() {
     locator.registerLazySingleton<AchievementProvider>(
       () => mockAchievementProvider,
     );
+
+    // MainPage listens to the home-widget channels on every pump; without a
+    // mock they would raise MissingPluginException.
+    widgetClicks = mockHomeWidgetChannels();
   });
 
   tearDown(() {
@@ -770,6 +780,140 @@ void main() {
         find.text('This share link contains no movie or series to import.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('widget launch', () {
+    testWidgets('should open the Discover tab and focus its search field', (
+      tester,
+    ) async {
+      // Installed in the test body (not setUp) so the mock stream lives in
+      // the FakeAsync zone and actually delivers events; see the helper doc.
+      widgetClicks = mockHomeWidgetChannels();
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+      expect(searchProvider.selectedTab, AppTab.home);
+
+      widgetClicks.add('mediavore://widget/search');
+      await tester.pumpAndSettle();
+
+      expect(searchProvider.selectedTab, AppTab.discover);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('discovery_search_field')))
+            .focusNode
+            ?.hasFocus,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should open the media detail page of a widget tap', (
+      tester,
+    ) async {
+      widgetClicks = mockHomeWidgetChannels();
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      widgetClicks.add('mediavore://widget/media?type=tv&id=123');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MediaDetailPage), findsOneWidget);
+      final route = ModalRoute.of(tester.element(find.byType(MediaDetailPage)));
+      expect(route?.settings.name, MediaDetailPage.routeName);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should open a media page when the app was started from a '
+        'widget', (tester) async {
+      mockHomeWidgetChannels(
+        initialLaunch: 'mediavore://widget/media?type=movie&id=7',
+      );
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MediaDetailPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should not treat a widget route as a share link', (
+      tester,
+    ) async {
+      widgetClicks = mockHomeWidgetChannels();
+      const messages = MethodChannel('com.llfbandit.app_links/messages');
+      const events = EventChannel('com.llfbandit.app_links/events');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      MockStreamHandlerEventSink? sink;
+      messenger.setMockMethodCallHandler(messages, (call) async => null);
+      messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(
+          onListen: (args, eventSink) {
+            sink = eventSink;
+          },
+        ),
+      );
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(messages, null);
+        messenger.setMockStreamHandler(events, null);
+      });
+
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+      await goTo(tester, AppTab.discover);
+
+      // A widget URI arriving on the deep-link stream is not a share link:
+      // no import sheet, and the tab stays put.
+      sink!.success('mediavore://widget/home');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('incoming_list_import_button')),
+        findsNothing,
+      );
+      expect(searchProvider.selectedTab, AppTab.discover);
+
+      // The same URI as an actual widget tap does switch the tab.
+      widgetClicks.add('mediavore://widget/home');
+      await tester.pumpAndSettle();
+      expect(searchProvider.selectedTab, AppTab.home);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should replay a widget launch received during the '
+        'onboarding', (tester) async {
+      widgetClicks = mockHomeWidgetChannels();
+      when(
+        () => mockSharedPreferences.setBool(any(), any()),
+      ).thenAnswer((_) async => true);
+      settingsProvider = SettingsProvider(
+        mockSharedPreferences,
+        FakeTmdbCredentialStore(),
+      );
+      await tester.pumpWidget(createWidgetUnderTest());
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingPage), findsOneWidget);
+
+      widgetClicks.add('mediavore://widget/search');
+      await tester.pump();
+
+      // Deferred while the onboarding is up...
+      expect(searchProvider.selectedTab, AppTab.home);
+
+      await tester.tap(find.byKey(const Key('onboarding_skip')));
+      await tester.pumpAndSettle();
+
+      // ...then replayed once it is over.
+      expect(find.byType(OnboardingPage), findsNothing);
+      expect(searchProvider.selectedTab, AppTab.discover);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('discovery_search_field')))
+            .focusNode
+            ?.hasFocus,
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 
