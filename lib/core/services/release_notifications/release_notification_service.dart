@@ -66,14 +66,20 @@ class ReleaseNotificationService {
     return _notifier.permissionStatus();
   }
 
+  /// Whether the app already asked for the permission (bell, watchlist add or
+  /// Settings switch). Until then a "not allowed" status only means "never
+  /// asked", not "refused".
+  bool get permissionAsked => _prefs.getBool(permissionAskedKey) ?? false;
+
   /// Asks the platform for permission; returns the resulting status.
   Future<bool?> requestPermission() async {
     await _notifier.initialize();
+    await _prefs.setBool(permissionAskedKey, true);
     return _notifier.requestPermission();
   }
 
   /// Asks the platform for permission only the first time ever, and only when
-  /// the release setting is on (bell path: never nag again on each bell).
+  /// the release setting is on (bell and watchlist paths: never nag again).
   /// Later calls just report the current status.
   ///
   /// The Settings switch uses [requestPermission] instead, which always asks
@@ -81,10 +87,8 @@ class ReleaseNotificationService {
   Future<bool?> requestPermissionOnce() async {
     await _notifier.initialize();
     final enabled = _prefs.getBool(releaseNotificationsKey) ?? true;
-    final alreadyAsked = _prefs.getBool(permissionAskedKey) ?? false;
-    if (!enabled || alreadyAsked) return _notifier.permissionStatus();
-    await _prefs.setBool(permissionAskedKey, true);
-    return _notifier.requestPermission();
+    if (!enabled || permissionAsked) return _notifier.permissionStatus();
+    return requestPermission();
   }
 
   /// The payload that launched the app, consumed once (cold-start routing).

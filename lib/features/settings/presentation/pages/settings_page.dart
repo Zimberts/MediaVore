@@ -530,8 +530,9 @@ class _ReleaseNotificationsTile extends StatefulWidget {
 }
 
 class _ReleaseNotificationsTileState extends State<_ReleaseNotificationsTile> {
-  /// `null` while unknown: the blocked hint only appears once the platform
-  /// confirmed the permission is denied.
+  /// `null` while unknown: the blocked hint only appears once the permission
+  /// was asked and the platform confirmed it is denied (a fresh install that
+  /// never asked shows the normal subtitle).
   bool? _permissionAllowed;
 
   ReleaseNotificationService? get _service =>
@@ -545,7 +546,7 @@ class _ReleaseNotificationsTileState extends State<_ReleaseNotificationsTile> {
 
   Future<void> _refreshPermission() async {
     final service = _service;
-    if (service == null) return;
+    if (service == null || !service.permissionAsked) return;
     try {
       final allowed = await service.permissionStatus();
       if (!mounted || allowed == null) return;

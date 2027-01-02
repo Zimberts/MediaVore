@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/features/settings/presentation/pages/settings_page.dart';
 import 'package:mediavore/features/settings/presentation/providers/settings_provider.dart';
 import 'package:mocktail/mocktail.dart';
@@ -102,4 +104,62 @@ void main() {
       ).called(1);
     },
   );
+
+  group('release-notifications subtitle', () {
+    late MockReleaseNotificationService releaseService;
+
+    setUp(() {
+      releaseService = MockReleaseNotificationService();
+      when(
+        () => releaseService.permissionStatus(),
+      ).thenAnswer((_) async => false);
+      locator.registerSingleton<ReleaseNotificationService>(releaseService);
+    });
+
+    tearDown(() async {
+      await locator.unregister<ReleaseNotificationService>();
+    });
+
+    Future<void> showTile(WidgetTester tester) async {
+      await pumpSettings(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('settings_release_notifications')),
+        200,
+      );
+    }
+
+    testWidgets(
+      'should show the normal subtitle on a fresh install never asked',
+      (WidgetTester tester) async {
+        when(() => releaseService.permissionAsked).thenReturn(false);
+
+        await showTile(tester);
+
+        expect(
+          find.text(
+            'A notification at 9 AM on the day a tracked movie or episode comes out',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Notifications are blocked in the phone settings'),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'should show the blocked subtitle once the permission was asked and denied',
+      (WidgetTester tester) async {
+        when(() => releaseService.permissionAsked).thenReturn(true);
+
+        await showTile(tester);
+
+        expect(
+          find.text('Notifications are blocked in the phone settings'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
 }

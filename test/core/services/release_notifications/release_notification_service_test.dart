@@ -470,6 +470,21 @@ void main() {
       },
     );
 
+    test(
+      'should remember the Settings switch ask so later bells do not ask again',
+      () async {
+        final service = makeService();
+        expect(service.permissionAsked, false);
+
+        await service.requestPermission();
+        expect(service.permissionAsked, true);
+        expect(notifier.requestPermissionCalls, 1);
+
+        await service.requestPermissionOnce();
+        expect(notifier.requestPermissionCalls, 1);
+      },
+    );
+
     test('should only report status when the release setting is off', () async {
       boolStore[ReleaseNotificationService.releaseNotificationsKey] = false;
       final service = makeService();
