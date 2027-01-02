@@ -77,8 +77,12 @@ abstract class MediaListWidgetProvider(
         val items = RemoteViewsCompat.RemoteCollectionItems.Builder()
             .setHasStableIds(true)
             .setViewTypeCount(1)
-        for (row in rows) {
-            items.addItem(row.tmdbId, WidgetViews.row(context, row))
+        // The stable id must be unique per row: two rows of the same TMDB
+        // title (a movie and a series sharing an id, or two releases of a
+        // series) would collide otherwise. The row index is stable for a
+        // given payload and unique across it.
+        rows.forEachIndexed { index, row ->
+            items.addItem(index.toLong(), WidgetViews.row(context, row))
         }
         RemoteViewsCompat.setRemoteAdapter(
             context,

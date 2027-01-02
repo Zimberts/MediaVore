@@ -12,6 +12,7 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import fr.zimberts.mediavore.MainActivity
 import fr.zimberts.mediavore.R
 import java.io.File
+import kotlin.math.min
 
 /**
  * Builds the `RemoteViews` the widget providers push: the pending intents of
@@ -90,14 +91,27 @@ object WidgetViews {
         val file = File(path)
         if (!file.exists()) return null
         return try {
+            // Widgets push up to 10 posters in one updateAppWidget parcel,
+            // which is limited (~1 MB Binder transaction): decode in RGB_565
+            // and cap the target size at a 2x density, so each poster is at
+            // most ~88x132 px (~23 KB). createScaledBitmap keeps the source
+            // config, so the scaled bitmap stays RGB_565 too.
             val targetWidth = dp(context, POSTER_WIDTH_DP)
             val targetHeight = dp(context, POSTER_HEIGHT_DP)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            val bounds = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
             BitmapFactory.decodeFile(path, bounds)
             val sampleSize = maxOf(1, bounds.outWidth / targetWidth)
             val decoded =
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
-                    ?: return null
+                BitmapFactory.decodeFile(
+                    path,
+                    BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = Bitmap.Config.RGB_565
+                    },
+                ) ?: return null
             if (decoded.width == targetWidth && decoded.height == targetHeight) {
                 decoded
             } else {
@@ -111,8 +125,11 @@ object WidgetViews {
     }
 
     private fun dp(context: Context, value: Float): Int =
-        (value * context.resources.displayMetrics.density + 0.5f).toInt()
+        (value * min(context.resources.displayMetrics.density, MAX_POSTER_DENSITY) + 0.5f).toInt()
 
     private const val POSTER_WIDTH_DP = 44f
     private const val POSTER_HEIGHT_DP = 66f
+
+    /** Density the poster box is laid out at, capped to keep bitmaps small. */
+    private const val MAX_POSTER_DENSITY = 2f
 }
