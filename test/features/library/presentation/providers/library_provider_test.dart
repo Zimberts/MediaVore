@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/features/library/presentation/providers/library_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -345,6 +347,9 @@ void main() {
             autoNotify: any(named: 'autoNotify'),
           ),
         ).thenAnswer((_) async {});
+        when(
+          () => mockRepository.isNotified(any(), any()),
+        ).thenAnswer((_) async => false);
       });
 
       test(
@@ -602,6 +607,76 @@ void main() {
           expect(provider.watchlistIds, ['7001']);
         },
       );
+    });
+  });
+
+  group('LibraryProvider release permission', () {
+    late MockReleaseNotificationService releaseService;
+    const tUpcoming = MediaItem(
+      id: 8001,
+      title: 'Upcoming',
+      overview: '',
+      releaseDate: '2099-01-01',
+    );
+
+    setUp(() {
+      releaseService = MockReleaseNotificationService();
+      when(
+        () => releaseService.requestPermissionOnce(),
+      ).thenAnswer((_) async => true);
+      locator.registerSingleton<ReleaseNotificationService>(releaseService);
+      when(
+        () => mockRepository.toggleNotification(
+          any(),
+          autoNotify: any(named: 'autoNotify'),
+        ),
+      ).thenAnswer((_) async {});
+    });
+
+    tearDown(() async {
+      await locator.unregister<ReleaseNotificationService>();
+    });
+
+    test(
+      'should ask for the permission when a watchlist add starts following the release',
+      () async {
+        when(
+          () => mockRepository.isNotified(any(), any()),
+        ).thenAnswer((_) async => false);
+        await provider.init();
+
+        await provider.addToList(tUpcoming, 'watchlist');
+        await pumpEventQueue();
+
+        verify(
+          () => mockRepository.toggleNotification(tUpcoming, autoNotify: true),
+        ).called(1);
+        verify(() => releaseService.requestPermissionOnce()).called(1);
+      },
+    );
+
+    test(
+      'should not ask for the permission when the release was already followed',
+      () async {
+        when(
+          () => mockRepository.isNotified(any(), any()),
+        ).thenAnswer((_) async => true);
+        await provider.init();
+
+        await provider.addToList(tUpcoming, 'watchlist');
+        await pumpEventQueue();
+
+        verifyNever(() => releaseService.requestPermissionOnce());
+      },
+    );
+
+    test('should not ask for the permission for another list', () async {
+      await provider.init();
+
+      await provider.addToList(tUpcoming, 'Favorites');
+      await pumpEventQueue();
+
+      verifyNever(() => releaseService.requestPermissionOnce());
     });
   });
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/features/home/presentation/providers/notification_provider.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:mocktail/mocktail.dart';
@@ -50,6 +52,82 @@ void main() {
 
   tearDown(() {
     provider.dispose();
+  });
+
+  group('NotificationProvider release permission', () {
+    late MockReleaseNotificationService releaseService;
+    const tMovie = MediaItem(
+      id: 301,
+      title: 'Dune',
+      overview: '',
+      releaseDate: '2099-01-01',
+    );
+    final tMovieNotified = NotifiedItem(
+      tmdbId: 301,
+      title: 'Dune',
+      type: MediaType.movie,
+    );
+
+    setUp(() {
+      releaseService = MockReleaseNotificationService();
+      when(
+        () => releaseService.requestPermissionOnce(),
+      ).thenAnswer((_) async => true);
+      when(() => releaseService.resync()).thenAnswer((_) async {});
+      locator.registerSingleton<ReleaseNotificationService>(releaseService);
+    });
+
+    tearDown(() async {
+      await locator.unregister<ReleaseNotificationService>();
+    });
+
+    test(
+      'should ask for the permission when the bell turns a reminder on',
+      () async {
+        when(
+          () => mockRepository.getNotifiedItems(),
+        ).thenAnswer((_) async => []);
+        await provider.init();
+        when(
+          () => mockRepository.getNotifiedItems(),
+        ).thenAnswer((_) async => [tMovieNotified]);
+
+        await provider.toggleNotification(tMovie);
+        await Future<void>.delayed(Duration.zero);
+
+        verify(() => releaseService.requestPermissionOnce()).called(1);
+      },
+    );
+
+    test(
+      'should not ask for the permission when the bell turns a reminder off',
+      () async {
+        when(
+          () => mockRepository.getNotifiedItems(),
+        ).thenAnswer((_) async => [tMovieNotified]);
+        await provider.init();
+        when(
+          () => mockRepository.getNotifiedItems(),
+        ).thenAnswer((_) async => []);
+
+        await provider.toggleNotification(tMovie);
+        await Future<void>.delayed(Duration.zero);
+
+        verifyNever(() => releaseService.requestPermissionOnce());
+      },
+    );
+
+    test('should not ask for the permission on an automatic refresh', () async {
+      when(
+        () => mockRepository.refreshNotifiedItems(force: any(named: 'force')),
+      ).thenAnswer((_) async {});
+      await provider.init();
+
+      await provider.refreshNotifiedItems(force: true);
+      await Future<void>.delayed(Duration.zero);
+
+      verifyNever(() => releaseService.requestPermissionOnce());
+    });
   });
 
   group('NotificationProvider', () {

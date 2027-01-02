@@ -69,6 +69,9 @@ void main() {
         autoNotify: any(named: 'autoNotify'),
       ),
     ).thenAnswer((_) async => Future.value());
+    when(
+      () => mockRepository.isNotified(any(), any()),
+    ).thenAnswer((_) async => false);
 
     provider = SearchProvider(mockRepository);
 

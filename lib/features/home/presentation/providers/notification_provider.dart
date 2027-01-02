@@ -5,6 +5,7 @@ import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
+import 'package:mediavore/core/services/release_notifications/release_permission_prompt.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 
 /// Provider dedicated to series tracking, release reminders and notifications.
@@ -73,9 +74,15 @@ class NotificationProvider with ChangeNotifier {
     );
   }
 
+  /// Follows or stops following the release of [item] (the detail-page
+  /// bell). Turning it on asks for the notification permission the first time.
   Future<void> toggleNotification(MediaItem item) async {
+    final wasNotified = isNotified(item);
     await repository.toggleNotification(item);
     await loadNotifiedItems();
+    if (!wasNotified && isNotified(item)) {
+      unawaited(askReleasePermissionOnce());
+    }
   }
 
   Future<void> refreshNotifiedItems({bool force = false}) async {

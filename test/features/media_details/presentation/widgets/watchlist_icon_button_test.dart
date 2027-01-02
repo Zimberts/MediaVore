@@ -56,6 +56,9 @@ void main() {
         autoNotify: any(named: 'autoNotify'),
       ),
     ).thenAnswer((_) async {});
+    when(
+      () => mockRepository.isNotified(any(), any()),
+    ).thenAnswer((_) async => false);
 
     libraryProvider = LibraryProvider(mockRepository);
   });
