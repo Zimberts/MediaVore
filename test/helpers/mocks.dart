@@ -22,6 +22,7 @@ import 'package:mediavore/features/books/domain/repositories/adaptation_reposito
 import 'package:mediavore/features/books/domain/repositories/book_library_repository.dart';
 import 'package:mediavore/features/books/domain/repositories/book_repository.dart';
 import 'package:mediavore/features/home_widgets/data/home_widget_gateway.dart';
+import 'package:mediavore/features/home_widgets/data/home_widget_sync_service.dart';
 import 'package:mediavore/features/home_widgets/data/widget_poster_resolver.dart';
 import 'package:mediavore/features/media_details/data/datasources/manual_media_local_data_source.dart';
 import 'package:mediavore/features/media_details/data/datasources/media_list_local_data_source.dart';
@@ -363,6 +364,8 @@ class MockAchievementProvider extends Mock implements AchievementProvider {}
 class MockHomeWidgetGateway extends Mock implements HomeWidgetGateway {}
 
 class MockWidgetPosterResolver extends Mock implements WidgetPosterResolver {}
+
+class MockHomeWidgetSyncService extends Mock implements HomeWidgetSyncService {}
 
 class FakeSeenItem extends Fake implements SeenItem {}
 

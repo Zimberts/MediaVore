@@ -312,6 +312,28 @@ void main() {
     });
 
     test(
+      'should subtitle an already released TV episode with its episode code',
+      () {
+        final releasedTv = releaseItem(
+          type: MediaType.tv,
+          seasonNumber: 3,
+          episodeNumber: 7,
+          releaseDate: DateTime(2026, 6),
+        );
+        final snapshot = build(notified: [releasedTv]);
+        final frSnapshot = build(notified: [releasedTv], l10n: fr);
+        final enRow = snapshot.upcoming.items.single;
+        final frRow = frSnapshot.upcoming.items.single;
+
+        expect(enRow.subtitle, 'Already released · S3 E7');
+        expect(frRow.subtitle, 'Déjà sorti · S3 É7');
+        // Still an already-released row: no date.
+        expect(enRow.date, isNull);
+        expect(frRow.date, isNull);
+      },
+    );
+
+    test(
       'should localize the title and reuse the "Nothing planned" empty text',
       () {
         final snapshot = build();

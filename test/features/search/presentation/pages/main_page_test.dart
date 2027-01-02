@@ -21,6 +21,7 @@ import 'package:mediavore/features/books/presentation/providers/book_library_pro
 import 'package:mediavore/features/discovery/presentation/pages/discovery_page.dart';
 import 'package:mediavore/features/discovery/presentation/providers/swipe_session_provider.dart';
 import 'package:mediavore/features/home/presentation/pages/home_page.dart';
+import 'package:mediavore/features/home_widgets/data/home_widget_sync_service.dart';
 import 'package:mediavore/features/library/presentation/pages/library_page.dart';
 import 'package:mediavore/features/library/presentation/widgets/lists_overview.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
@@ -915,6 +916,77 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('home widget sync', () {
+    late MockHomeWidgetSyncService syncService;
+
+    InProgressItem series({int season = 1, int episode = 2}) => InProgressItem(
+      next: QuickAddItem(
+        tmdbId: 1,
+        type: MediaType.tv,
+        seasonNumber: season,
+        episodeNumber: episode,
+        insertedAt: DateTime(2026),
+        title: 'Series',
+      ),
+      seenEpisodes: 5,
+      totalEpisodes: 10,
+      progress: 0.5,
+      lastActivity: DateTime(2026, 6),
+      paused: false,
+    );
+
+    setUp(() {
+      syncService = MockHomeWidgetSyncService();
+      when(() => syncService.sync()).thenAnswer((_) async {});
+      if (locator.isRegistered<HomeWidgetSyncService>()) {
+        locator.unregister<HomeWidgetSyncService>();
+      }
+      locator.registerLazySingleton<HomeWidgetSyncService>(() => syncService);
+    });
+
+    tearDown(() {
+      if (locator.isRegistered<HomeWidgetSyncService>()) {
+        locator.unregister<HomeWidgetSyncService>();
+      }
+    });
+
+    testWidgets(
+      'should push again when the next episode changes although the list '
+      'lengths are unchanged, and stay quiet on identical data',
+      (tester) async {
+        var syncCalls = 0;
+        when(() => syncService.sync()).thenAnswer((_) async {
+          syncCalls++;
+        });
+        when(
+          () => mockRepository.getInProgressItems(),
+        ).thenAnswer((_) async => [series()]);
+        await tester.pumpWidget(createWidgetUnderTest());
+        await tester.pumpAndSettle();
+
+        // First push after the first frame.
+        await searchProvider.loadQuickAddItems();
+        await tester.pump(const Duration(seconds: 3));
+        expect(syncCalls, 1);
+
+        // Same list length (still one series), next episode moved on: the
+        // signature changed, so the debounced listener pushes again.
+        when(
+          () => mockRepository.getInProgressItems(),
+        ).thenAnswer((_) async => [series(episode: 3)]);
+        await searchProvider.loadQuickAddItems();
+        await tester.pump(const Duration(seconds: 3));
+        expect(syncCalls, 2);
+
+        // Notifying again with identical data does not push a third time.
+        await searchProvider.loadQuickAddItems();
+        await tester.pump(const Duration(seconds: 3));
+        expect(syncCalls, 2);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('achievement banner', () {
