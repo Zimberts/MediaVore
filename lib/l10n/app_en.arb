@@ -2999,5 +2999,14 @@
   "widgetSearchTitle": "Search",
   "@widgetSearchTitle": {
     "description": "Title of the \"Search\" home-screen widget (a shortcut into the search)."
+  },
+  "widgetReleasedEpisode": "Already released · {episode}",
+  "@widgetReleasedEpisode": {
+    "description": "Subtitle of an already-released TV episode row of the \"Upcoming\" widget; {episode} is the localized episode code (e.g. \"S2 E5\").",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
   }
 }

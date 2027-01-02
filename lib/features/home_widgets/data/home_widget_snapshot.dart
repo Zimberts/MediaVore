@@ -334,7 +334,7 @@ List<HomeWidgetRow> _upcomingRows(
         type: item.type,
         title: item.title,
         subtitle: released
-            ? l10n.upcomingGroupReleased
+            ? _releasedSubtitle(item, l10n)
             : _releaseSubtitle(item, l10n),
         // Already-released rows show the group label instead of a date.
         date: released ? null : _widgetDateLabel(l10n, item.releaseDate!),
@@ -346,12 +346,28 @@ List<HomeWidgetRow> _upcomingRows(
 }
 
 String _releaseSubtitle(NotifiedItem item, AppLocalizations l10n) {
-  if (item.type == MediaType.tv &&
-      item.seasonNumber != null &&
-      item.episodeNumber != null) {
-    return l10n.homeEpisodeCode(item.seasonNumber!, item.episodeNumber!);
-  }
+  final episode = _episodeCode(item, l10n);
+  if (episode != null) return episode;
   return item.type == MediaType.tv ? l10n.mediaKindSeries : l10n.mediaKindMovie;
+}
+
+/// Subtitle of an already-released row: the episode label for an aired TV
+/// episode, the shared "Already released" label for anything else.
+String _releasedSubtitle(NotifiedItem item, AppLocalizations l10n) {
+  final episode = _episodeCode(item, l10n);
+  if (episode != null) return l10n.widgetReleasedEpisode(episode);
+  return l10n.upcomingGroupReleased;
+}
+
+/// Localized episode code of [item] when it is a TV episode with season and
+/// episode numbers, `null` otherwise.
+String? _episodeCode(NotifiedItem item, AppLocalizations l10n) {
+  final season = item.seasonNumber;
+  final episode = item.episodeNumber;
+  if (item.type == MediaType.tv && season != null && episode != null) {
+    return l10n.homeEpisodeCode(season, episode);
+  }
+  return null;
 }
 
 /// Absolute, localized date, e.g. "Wed, Nov 4" / "mer. 4 nov.".

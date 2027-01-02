@@ -1159,5 +1159,14 @@
   "widgetSearchTitle": "Recherche",
   "@widgetSearchTitle": {
     "description": "Titre du widget d'accueil « Recherche » (raccourci vers la recherche)."
+  },
+  "widgetReleasedEpisode": "Déjà sorti · {episode}",
+  "@widgetReleasedEpisode": {
+    "description": "Sous-titre d'une ligne d'épisode de série déjà sorti du widget « Prochaines sorties » ; {episode} est le code d'épisode localisé (ex. « S2 E5 »).",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -4045,4 +4045,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get widgetSearchTitle => 'Recherche';
+
+  @override
+  String widgetReleasedEpisode(String episode) {
+    return 'Déjà sorti · $episode';
+  }
 }

@@ -6116,6 +6116,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search'**
   String get widgetSearchTitle;
+
+  /// Subtitle of an already-released TV episode row of the "Upcoming" widget; {episode} is the localized episode code (e.g. "S2 E5").
+  ///
+  /// In en, this message translates to:
+  /// **'Already released · {episode}'**
+  String widgetReleasedEpisode(String episode);
 }
 
 class _AppLocalizationsDelegate

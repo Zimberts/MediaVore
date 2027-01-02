@@ -4017,4 +4017,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetSearchTitle => 'Search';
+
+  @override
+  String widgetReleasedEpisode(String episode) {
+    return 'Already released · $episode';
+  }
 }
