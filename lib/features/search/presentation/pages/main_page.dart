@@ -67,7 +67,7 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   /// Signature of the lists behind the widgets at the last sync; a trigger
   /// that observes the same data does not push again.
-  String _lastSyncedWidgetData = '';
+  int? _lastSyncedWidgetSignature;
 
   /// Delay between a data change and the widget push, so an active session
   /// (typing, browsing) batches its updates.
@@ -362,20 +362,33 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
 
   /// Rebuilds the widgets when the data behind them changed since the last
   /// push. The widgets show the in-progress, Quick Add, notified and seen
-  /// items of the session: their list lengths are compared, which is enough
-  /// to tell "the session changed" apart from the frequent no-op
-  /// notifications of the provider.
+  /// items of the session: the signature covers the displayed fields, not
+  /// just the list lengths, so a progress change, a next episode or a new
+  /// release date triggers a push while the frequent no-op notifications of
+  /// the provider stay quiet.
   void _syncWidgetsIfChanged(HomeWidgetSyncService service) {
     final provider = _searchProvider;
     if (provider == null) return;
-    final signature = [
-      provider.inProgressItems.length,
+    final signature = Object.hashAll([
       provider.quickAddItems.length,
-      provider.notifiedItems.length,
       provider.seenItems.length,
-    ].join(':');
-    if (signature == _lastSyncedWidgetData) return;
-    _lastSyncedWidgetData = signature;
+      for (final item in provider.inProgressItems) ...[
+        item.tmdbId,
+        item.seasonNumber,
+        item.episodeNumber,
+        item.progress,
+        item.paused,
+      ],
+      for (final item in provider.notifiedItems) ...[
+        item.tmdbId,
+        item.type,
+        item.releaseDate,
+        item.seasonNumber,
+        item.episodeNumber,
+      ],
+    ]);
+    if (signature == _lastSyncedWidgetSignature) return;
+    _lastSyncedWidgetSignature = signature;
     unawaited(service.sync());
   }
 
@@ -385,9 +398,9 @@ class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
     final service = locateOrNull<HomeWidgetSyncService>();
     if (service == null) return;
     // The user is leaving the app: push whatever changed since the last
-    // debounce right away. No length-signature check here: a pause/resume
-    // or a progress change keeps the list lengths, yet the widgets must
-    // still get the freshest data. The service itself coalesces.
+    // debounce right away. No signature check here: a pause/resume or any
+    // change that keeps the same signature must still reach the widgets. The
+    // service itself coalesces.
     _syncDebounce?.cancel();
     unawaited(service.sync());
   }

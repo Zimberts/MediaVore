@@ -31,10 +31,10 @@ Kotlin/Glance on the Android side (later passes).
   import a list.
 - Search launch = Discover tab + `SearchProvider.requestSearchFocus()` (broadcast
   stream the Discover page listens to → `_onDiscoverReselected`).
-- Foreground sync: a ~2 s debounced `SearchProvider` listener (compared data lengths
-  avoid no-op pushes) + a final push on `AppLifecycleState.paused`; nothing before
-  the first frame, no-op when `locator` has no `HomeWidgetSyncService` (bare widget
-  tests).
+- Foreground sync: a ~2 s debounced `SearchProvider` listener (compared data
+  change signatures avoid no-op pushes) + a final push on
+  `AppLifecycleState.paused`; nothing before the first frame, no-op when
+  `locator` has no `HomeWidgetSyncService` (bare widget tests).
 - Background sync: `background_task_service.dart` calls `HomeWidgetSyncService.sync()`
   at the end of the daily task and on the no-TMDB-credential path, so widgets always
   get the best local data.
