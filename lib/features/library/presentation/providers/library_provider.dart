@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
+import 'package:mediavore/core/services/release_notifications/release_permission_prompt.dart';
 import 'package:mediavore/core/utils/list_share_codec.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 
@@ -44,6 +45,15 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       .toList();
   List<String> get likedIds => _likedIds;
   bool get isLoading => _isLoading;
+
+  /// Follows the release of [item] automatically (watchlist add). When this
+  /// creates the reminder, asks for the notification permission the first
+  /// time; an item already followed is left as it is and asks nothing.
+  Future<void> _trackRelease(MediaItem item) async {
+    final wasTracked = await repository.isNotified(item.id, item.mediaType);
+    await repository.toggleNotification(item, autoNotify: true);
+    if (!wasTracked) await askReleasePermissionOnce();
+  }
 
   String get firstListName =>
       _listNames.isEmpty ? 'watchlist' : _listNames.first;
@@ -137,7 +147,7 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       } else {
         await repository.addToList(item, listName);
         if (listName == 'watchlist' && item.canBeNotified) {
-          unawaited(repository.toggleNotification(item, autoNotify: true));
+          unawaited(_trackRelease(item));
         }
       }
       _listPreviews[listName] = await repository.getListPreviews(listName);
@@ -168,7 +178,7 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
     try {
       await repository.addToList(item, listName);
       if (listName == 'watchlist' && item.canBeNotified) {
-        unawaited(repository.toggleNotification(item, autoNotify: true));
+        unawaited(_trackRelease(item));
       }
       _listPreviews[listName] = await repository.getListPreviews(listName);
       notifyListeners();
@@ -197,7 +207,7 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       if (listName == 'watchlist') {
         for (final item in items) {
           if (item.canBeNotified) {
-            unawaited(repository.toggleNotification(item, autoNotify: true));
+            unawaited(_trackRelease(item));
           }
         }
       }
@@ -283,7 +293,7 @@ class LibraryProvider with ChangeNotifier implements ListPreviewSource {
       if (toList == 'watchlist') {
         for (final item in addedItems) {
           if (item.canBeNotified) {
-            unawaited(repository.toggleNotification(item, autoNotify: true));
+            unawaited(_trackRelease(item));
           }
         }
       }

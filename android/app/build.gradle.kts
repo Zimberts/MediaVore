@@ -52,6 +52,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications schedules with java.time on API < 26.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlinOptions {
@@ -135,4 +137,10 @@ configurations.all {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // java.time for flutter_local_notifications on API < 26 (compileOptions
+    // desugaring above).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -459,6 +459,9 @@ void main() {
             autoNotify: any(named: 'autoNotify'),
           ),
         ).thenAnswer((_) async {});
+        when(
+          () => mockRepo.isNotified(any(), any()),
+        ).thenAnswer((_) async => false);
         await searchProvider.loadWatchlist();
 
         await tester.pumpWidget(

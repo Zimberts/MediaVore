@@ -2121,6 +2121,24 @@ abstract class AppLocalizations {
   /// **'Notify me on release'**
   String get notifyEnable;
 
+  /// No description provided for @releaseNotificationNewMovie.
+  ///
+  /// In en, this message translates to:
+  /// **'Out today'**
+  String get releaseNotificationNewMovie;
+
+  /// No description provided for @releaseNotificationNewEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode S{season}E{episode} available today'**
+  String releaseNotificationNewEpisode(int season, int episode);
+
+  /// No description provided for @releaseNotificationChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Releases'**
+  String get releaseNotificationChannelName;
+
   /// No description provided for @watchlistRemove.
   ///
   /// In en, this message translates to:
@@ -3968,6 +3986,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose viewing date and time, edit past viewing logs'**
   String get settingsAdvancedTrackingSubtitle;
+
+  /// No description provided for @settingsReleaseNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Release notifications'**
+  String get settingsReleaseNotifications;
+
+  /// No description provided for @settingsReleaseNotificationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A notification at 9 AM on the day a tracked movie or episode comes out'**
+  String get settingsReleaseNotificationsSubtitle;
+
+  /// No description provided for @settingsReleaseNotificationsBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked in the phone settings'**
+  String get settingsReleaseNotificationsBlocked;
 
   /// No description provided for @commonMarkAsSeenWithDots.
   ///

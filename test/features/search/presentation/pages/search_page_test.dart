@@ -73,6 +73,9 @@ void main() {
         autoNotify: any(named: 'autoNotify'),
       ),
     ).thenAnswer((_) async => Future.value());
+    when(
+      () => mockMediaRepository.isNotified(any(), any()),
+    ).thenAnswer((_) async => false);
 
     // Default discovery mocks
     when(

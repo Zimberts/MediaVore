@@ -11,6 +11,7 @@ import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/security/google_books_key_store.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/features/achievements/domain/repositories/achievement_repository.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/books/data/datasources/adaptation_cache.dart';
@@ -436,3 +437,6 @@ MediaDetailsBundle bundleOf(MediaItem item) => MediaDetailsBundle(
   watchProviders: const {},
   videos: const [],
 );
+
+class MockReleaseNotificationService extends Mock
+    implements ReleaseNotificationService {}

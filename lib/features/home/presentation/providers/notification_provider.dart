@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
+import 'package:mediavore/core/services/release_notifications/release_permission_prompt.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 
 /// Provider dedicated to series tracking, release reminders and notifications.
@@ -17,6 +20,7 @@ class NotificationProvider with ChangeNotifier {
   bool _isNotifiedRefreshing = false;
   StreamSubscription<void>? _notifiedItemsSubscription;
   Timer? _notifiedDebounce;
+  Timer? _releaseResyncDebounce;
 
   List<NotifiedItem> get notifiedItems => _notifiedItems;
   bool get isNotifiedRefreshing => _isNotifiedRefreshing;
@@ -25,18 +29,36 @@ class NotificationProvider with ChangeNotifier {
     // A burst of DB writes (e.g. a whole pass refresh) triggers one reload
     // after they settle rather than one per write.
     const reloadDelay = Duration(milliseconds: 300);
+    // Release reminders resync on a slower debounce than the list reload, so
+    // a burst of item updates schedules the notifications once, after the
+    // dust settles.
+    const releaseResyncDelay = Duration(milliseconds: 500);
     await loadNotifiedItems();
     _notifiedItemsSubscription = repository.watchNotifiedItems().listen((_) {
       _notifiedDebounce?.cancel();
       _notifiedDebounce = Timer(reloadDelay, () {
         unawaited(loadNotifiedItems());
       });
+      _releaseResyncDebounce?.cancel();
+      _releaseResyncDebounce = Timer(
+        releaseResyncDelay,
+        _resyncReleaseNotifications,
+      );
     });
+  }
+
+  /// Reconciles the device's pending release notifications with the tracked
+  /// items; no-op when the service is not registered (bare widget tests).
+  void _resyncReleaseNotifications() {
+    final service = locateOrNull<ReleaseNotificationService>();
+    if (service == null) return;
+    unawaited(service.resync());
   }
 
   @override
   void dispose() {
     _notifiedDebounce?.cancel();
+    _releaseResyncDebounce?.cancel();
     _notifiedItemsSubscription?.cancel();
     super.dispose();
   }
@@ -52,9 +74,15 @@ class NotificationProvider with ChangeNotifier {
     );
   }
 
+  /// Follows or stops following the release of [item] (the detail-page
+  /// bell). Turning it on asks for the notification permission the first time.
   Future<void> toggleNotification(MediaItem item) async {
+    final wasNotified = isNotified(item);
     await repository.toggleNotification(item);
     await loadNotifiedItems();
+    if (!wasNotified && isNotified(item)) {
+      unawaited(askReleasePermissionOnce());
+    }
   }
 
   Future<void> refreshNotifiedItems({bool force = false}) async {

@@ -5,6 +5,7 @@ import 'package:mediavore/core/di/injection.dart';
 import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/core/utils/startup_trace.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:workmanager/workmanager.dart';
@@ -116,6 +117,15 @@ void callbackDispatcher() {
           }
         } catch (e) {
           debugPrint('[Background] notification refresh failed: $e');
+        }
+
+        // Reconcile the device's pending release notifications with the fresh
+        // list. The plugin initializes in this isolate on its own; a failure
+        // here must not fail the whole task.
+        try {
+          await locator<ReleaseNotificationService>().resync();
+        } catch (e) {
+          debugPrint('[Background] release notification resync failed: $e');
         }
       } else if (task == refreshReturningSeriesTask ||
           task.startsWith(refreshReturningSeriesPrefix)) {

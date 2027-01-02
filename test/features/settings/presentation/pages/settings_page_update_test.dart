@@ -122,7 +122,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final tile = find.byKey(const Key('settings_check_updates_tile'));
-      await tester.ensureVisible(tile);
+      await tester.scrollUntilVisible(tile, 200);
       await tester.tap(tile);
       await tester.pumpAndSettle();
 
@@ -156,7 +156,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final tile = find.byKey(const Key('settings_check_updates_tile'));
-      await tester.ensureVisible(tile);
+      await tester.scrollUntilVisible(tile, 200);
       await tester.tap(tile);
       await tester.pumpAndSettle();
 

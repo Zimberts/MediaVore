@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/locale_service.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/features/search/domain/entities/search_filters.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +26,11 @@ class SettingsProvider with ChangeNotifier {
   static const String swiperFiltersKey = 'swiperFilters';
   static const String onboardingCompletedKey = 'onboardingCompleted';
   static const String stackSagasKey = 'stackSagas';
+
+  /// Same storage key as the release-notification service reads at resync
+  /// time (defaults ON).
+  static const String releaseNotificationsKey =
+      ReleaseNotificationService.releaseNotificationsKey;
 
   final SharedPreferences _prefs;
   final TmdbCredentialStore _credentials;
@@ -56,6 +62,7 @@ class SettingsProvider with ChangeNotifier {
   bool _autoCheckUpdates = true;
   SearchFilters _swiperFilters = const SearchFilters(hideUnreleased: true);
   bool _stackSagas = true;
+  bool _releaseNotifications = true;
 
   AppPalette _lightPalette = AppPalette.defaultLight;
   AppPalette _darkPalette = AppPalette.defaultDark;
@@ -75,6 +82,7 @@ class SettingsProvider with ChangeNotifier {
   bool get autoCheckUpdates => _autoCheckUpdates;
   SearchFilters get swiperFilters => _swiperFilters;
   bool get stackSagas => _stackSagas;
+  bool get releaseNotifications => _releaseNotifications;
 
   ThemeMode get themeMode => _themeMode;
   String get tmdbApiKey => _tmdbApiKey;
@@ -138,6 +146,7 @@ class SettingsProvider with ChangeNotifier {
       _swiperFilters = const SearchFilters(hideUnreleased: true);
     }
     _stackSagas = _prefs.getBool(stackSagasKey) ?? true;
+    _releaseNotifications = _prefs.getBool(releaseNotificationsKey) ?? true;
 
     // Palettes are stored by stable identifier. Up to v1.3.0 they were
     // stored as an index (`lightAppTheme` / `darkAppTheme`) into lists of
@@ -216,6 +225,14 @@ class SettingsProvider with ChangeNotifier {
   Future<void> setAdvancedTracking(bool enabled) async {
     _advancedTracking = enabled;
     await _prefs.setBool(advancedTrackingKey, enabled);
+    notifyListeners();
+  }
+
+  /// Persists the release-notification master switch; the release-notification
+  /// service resyncs (and cancels everything when off) on its own triggers.
+  Future<void> setReleaseNotifications(bool enabled) async {
+    _releaseNotifications = enabled;
+    await _prefs.setBool(releaseNotificationsKey, enabled);
     notifyListeners();
   }
 

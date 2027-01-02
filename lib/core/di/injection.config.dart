@@ -66,6 +66,9 @@ import '../l10n/locale_service.dart' as _i903;
 import '../security/google_books_key_store.dart' as _i608;
 import '../security/tmdb_credential_store.dart' as _i1033;
 import '../services/app_update_service.dart' as _i379;
+import '../services/release_notifications/release_notification_service.dart'
+    as _i193;
+import '../services/release_notifications/release_notifier.dart' as _i993;
 import 'asset_definitions_loader.dart' as _i719;
 import 'definitions_loader.dart' as _i216;
 import 'injection.dart' as _i464;
@@ -90,6 +93,7 @@ Future<_i174.GetIt> init(
   gh.singleton<_i361.Dio>(() => registerModule.dio);
   gh.singleton<bool>(() => registerModule.autoInit);
   gh.singleton<_i558.FlutterSecureStorage>(() => registerModule.secureStorage);
+  gh.singleton<_i993.ReleaseNotifier>(() => registerModule.releaseNotifier());
   gh.lazySingleton<_i384.MediaCache>(() => _i384.MediaCache(gh<_i214.Isar>()));
   gh.lazySingleton<_i120.BookLocalDataSource>(
     () => _i120.BookLocalDataSource(gh<_i214.Isar>()),
@@ -171,6 +175,13 @@ Future<_i174.GetIt> init(
       exportLog: gh<_i1038.ExportLog>(),
       prefs: gh<_i460.SharedPreferences>(),
       bookSource: gh<_i120.BookLocalDataSource>(),
+    ),
+  );
+  gh.singleton<_i193.ReleaseNotificationService>(
+    () => registerModule.releaseNotificationService(
+      gh<_i993.ReleaseNotifier>(),
+      gh<_i460.SharedPreferences>(),
+      gh<_i903.LocaleService>(),
     ),
   );
   gh.lazySingleton<_i763.MediaRemoteDataSource>(

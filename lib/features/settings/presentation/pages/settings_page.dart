@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mediavore/core/di/injection.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
 import 'package:mediavore/core/l10n/app_language.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
+import 'package:mediavore/core/services/release_notifications/release_notification_service.dart';
 import 'package:mediavore/core/theme/app_palette.dart';
 import 'package:mediavore/core/utils/app_version.dart';
 import 'package:mediavore/core/widgets/app_message.dart';
@@ -186,6 +190,7 @@ class SettingsPage extends StatelessWidget {
             value: settings.stackSagas,
             onChanged: settings.setStackSagas,
           ),
+          _ReleaseNotificationsTile(settings: settings, l10n: l10n),
           ListTile(
             key: const Key('settings_watch_providers_country_tile'),
             leading: const Icon(Icons.public),
@@ -502,6 +507,89 @@ class _SectionHeader extends StatelessWidget {
           fontWeight: FontWeight.bold,
         ),
       ),
+    );
+  }
+}
+
+/// Release-notification master switch.
+///
+/// Stateful because its subtitle depends on the platform permission status:
+/// when the switch is on but the permission was denied, a blocking hint is
+/// shown instead of the usual description. The release-notification service is
+/// resolved through [locateOrNull], so bare widget tests (no DI) still work:
+/// those drops to a pure settings toggle.
+class _ReleaseNotificationsTile extends StatefulWidget {
+  final SettingsProvider settings;
+  final AppLocalizations l10n;
+
+  const _ReleaseNotificationsTile({required this.settings, required this.l10n});
+
+  @override
+  State<_ReleaseNotificationsTile> createState() =>
+      _ReleaseNotificationsTileState();
+}
+
+class _ReleaseNotificationsTileState extends State<_ReleaseNotificationsTile> {
+  /// `null` while unknown: the blocked hint only appears once the permission
+  /// was asked and the platform confirmed it is denied (a fresh install that
+  /// never asked shows the normal subtitle).
+  bool? _permissionAllowed;
+
+  ReleaseNotificationService? get _service =>
+      locateOrNull<ReleaseNotificationService>();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refreshPermission());
+  }
+
+  Future<void> _refreshPermission() async {
+    final service = _service;
+    if (service == null || !service.permissionAsked) return;
+    try {
+      final allowed = await service.permissionStatus();
+      if (!mounted || allowed == null) return;
+      setState(() => _permissionAllowed = allowed);
+    } catch (e) {
+      debugPrint('Unable to read notification permission: $e');
+    }
+  }
+
+  Future<void> _onChanged(bool enabled) async {
+    await widget.settings.setReleaseNotifications(enabled);
+    final service = _service;
+    if (service == null) return;
+
+    if (enabled) {
+      final granted = await service.requestPermission();
+      if (mounted) {
+        setState(() => _permissionAllowed = granted ?? true);
+      }
+      // Whether granted or denied, let the service reconcile what it can.
+      unawaited(service.resync());
+    } else {
+      // Setting is off: the resync cancels every pending notification.
+      setState(() => _permissionAllowed = null);
+      unawaited(service.resync());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final blocked =
+        widget.settings.releaseNotifications && _permissionAllowed == false;
+    return SwitchListTile(
+      key: const Key('settings_release_notifications'),
+      title: Text(l10n.settingsReleaseNotifications),
+      subtitle: Text(
+        blocked
+            ? l10n.settingsReleaseNotificationsBlocked
+            : l10n.settingsReleaseNotificationsSubtitle,
+      ),
+      value: widget.settings.releaseNotifications,
+      onChanged: (enabled) => unawaited(_onChanged(enabled)),
     );
   }
 }
