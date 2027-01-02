@@ -95,6 +95,13 @@ class SearchProvider
   AppTab _selectedTab = AppTab.initial;
   final StreamController<AppTab> _tabReselectedController =
       StreamController<AppTab>.broadcast();
+
+  /// One event per explicit "focus the Discover search field" request (a
+  /// widget launch, a later entry point). Delivered asynchronously, so a
+  /// request made just before the Discover page subscribes is lost — the
+  /// caller retries then.
+  final StreamController<void> _searchFocusRequestedController =
+      StreamController<void>.broadcast();
   LibrarySection _librarySection = LibrarySection.lists;
 
   // Filter states
@@ -182,6 +189,8 @@ class SearchProvider
   bool get isQuickAddOmissionsLoading => _isQuickAddOmissionsLoading;
   AppTab get selectedTab => _selectedTab;
   Stream<AppTab> get onTabReselected => _tabReselectedController.stream;
+  Stream<void> get onSearchFocusRequested =>
+      _searchFocusRequestedController.stream;
   LibrarySection get librarySection => _librarySection;
 
   @override
@@ -222,6 +231,7 @@ class SearchProvider
     _cacheAdminProvider.removeListener(notifyListeners);
     localeService?.removeListener(_onLanguageChanged);
     _tabReselectedController.close();
+    _searchFocusRequestedController.close();
     if (_ownsLibraryProvider) _libraryProvider.dispose();
     if (_ownsNotificationProvider) _notificationProvider.dispose();
     if (_ownsCacheAdminProvider) _cacheAdminProvider.dispose();
@@ -276,6 +286,14 @@ class SearchProvider
   void reselectTab(AppTab tab) {
     if (_selectedTab != tab) return;
     _tabReselectedController.add(tab);
+  }
+
+  /// Asks the Discover page to bring its search field into view and focus it
+  /// (scroll to top when scrolled away first). No-op while the page is not
+  /// subscribed: the caller defers the request until it is.
+  void requestSearchFocus() {
+    if (_searchFocusRequestedController.isClosed) return;
+    _searchFocusRequestedController.add(null);
   }
 
   void setLibrarySection(LibrarySection section) {

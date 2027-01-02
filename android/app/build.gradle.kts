@@ -136,3 +136,10 @@ configurations.all {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // RemoteViews compat: bitmap-safe sizing helpers and the API-31 collection
+    // APIs, aligned with the one glance-appwidget pulls in. The widget layouts
+    // and bitmaps are pushed through RemoteViews (inflated by the launcher).
+    implementation("androidx.core:core-remoteviews:1.1.0")
+}

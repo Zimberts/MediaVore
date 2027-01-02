@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets. The in-widget titles/hints come from the app's
+         localized payload; these are only the picker labels and fallbacks. -->
+    <string name="widget_up_next_label">Up next</string>
+    <string name="widget_upcoming_label">Upcoming</string>
+    <string name="widget_search_label">Search</string>
+    <string name="widget_no_data">Nothing to show yet.</string>
+    <string name="widget_search_hint">Films, series, books</string>
+    <string name="widget_poster_unknown">Poster</string>
+    <string name="widget_up_next_description">Your series in progress and their next episode</string>
+    <string name="widget_upcoming_description">Release dates of the titles you follow</string>
+    <string name="widget_search_description">Search for a movie, a series or a book</string>
+</resources>

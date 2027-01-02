@@ -47,6 +47,10 @@ import '../../features/books/domain/repositories/book_library_repository.dart'
     as _i109;
 import '../../features/books/domain/repositories/book_repository.dart' as _i674;
 import '../../features/books/domain/services/mixed_saga_resolver.dart' as _i601;
+import '../../features/home_widgets/data/home_widget_gateway.dart' as _i725;
+import '../../features/home_widgets/data/home_widget_sync_service.dart'
+    as _i311;
+import '../../features/home_widgets/data/widget_poster_resolver.dart' as _i840;
 import '../../features/media_details/data/datasources/manual_media_local_data_source.dart'
     as _i642;
 import '../../features/media_details/data/datasources/media_list_local_data_source.dart'
@@ -128,8 +132,14 @@ Future<_i174.GetIt> init(
   gh.lazySingleton<_i906.BookRemoteDataSource>(
     () => _i906.BookRemoteDataSource(gh<_i361.Dio>()),
   );
+  gh.lazySingleton<_i725.HomeWidgetGateway>(
+    () => _i725.HomeWidgetPluginGateway(),
+  );
   gh.lazySingleton<_i109.BookLibraryRepository>(
     () => _i748.BookLibraryRepositoryImpl(gh<_i214.Isar>()),
+  );
+  gh.lazySingleton<_i840.WidgetPosterResolver>(
+    () => _i840.PosterCacheResolver(),
   );
   gh.lazySingleton<_i321.VideoLinkResolver>(
     () => _i321.VideoLinkResolver(gh<_i361.Dio>(instanceName: 'video-link')),
@@ -221,6 +231,14 @@ Future<_i174.GetIt> init(
       credentialStore: gh<_i1033.TmdbCredentialStore>(),
       prefs: gh<_i460.SharedPreferences>(),
       autoInit: gh<bool>(),
+    ),
+  );
+  gh.lazySingleton<_i311.HomeWidgetSyncService>(
+    () => _i311.HomeWidgetSyncService(
+      repository: gh<_i386.MediaRepository>(),
+      localeService: gh<_i903.LocaleService>(),
+      gateway: gh<_i725.HomeWidgetGateway>(),
+      posterResolver: gh<_i840.WidgetPosterResolver>(),
     ),
   );
   gh.lazySingleton<_i601.MixedSagaResolver>(

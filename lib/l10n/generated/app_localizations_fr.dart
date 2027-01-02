@@ -4025,4 +4025,29 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get authorLoadFailed => 'Impossible de charger cet auteur.';
+
+  @override
+  String get widgetUpNextTitle => 'À regarder';
+
+  @override
+  String get widgetUpNextDescription =>
+      'Vos séries en cours, sur l\'écran d\'accueil.';
+
+  @override
+  String get widgetUpNextEmpty => 'Rien en cours.';
+
+  @override
+  String get widgetUpcomingTitle => 'Prochaines sorties';
+
+  @override
+  String get widgetUpcomingDescription =>
+      'Les sorties des titres que vous suivez.';
+
+  @override
+  String get widgetSearchTitle => 'Recherche';
+
+  @override
+  String widgetReleasedEpisode(String episode) {
+    return 'Déjà sorti · $episode';
+  }
 }

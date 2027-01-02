@@ -56,6 +56,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   Timer? _debounce;
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<AppTab>? _reselectSubscription;
+  StreamSubscription<void>? _searchFocusSubscription;
   late final SettingsProvider _settings;
   late String _credential;
   bool _showScrollToTop = false;
@@ -75,6 +76,10 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
         .listen((tab) {
           if (tab == AppTab.discover) _onDiscoverReselected();
         });
+    _searchFocusSubscription = context
+        .read<SearchProvider>()
+        .onSearchFocusRequested
+        .listen((_) => _onDiscoverReselected());
     // Reload whenever the TMDB credential is saved or removed (first-launch
     // screen or Settings), so the grid always reflects the current key.
     _settings = context.read<SettingsProvider>();
@@ -89,6 +94,7 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   void dispose() {
     _debounce?.cancel();
     _reselectSubscription?.cancel();
+    _searchFocusSubscription?.cancel();
     _controller.dispose();
     _searchFocusNode.dispose();
     _scrollController.dispose();

@@ -3,6 +3,9 @@ import 'dart:collection';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
+import 'package:mediavore/core/di/locator_lookup.dart';
+import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/l10n/l10n.dart';
 import 'package:mediavore/core/navigation/app_tab.dart';
 import 'package:mediavore/core/navigation/app_tab_bar.dart';
@@ -13,6 +16,9 @@ import 'package:mediavore/features/achievements/domain/entities/achievement.dart
 import 'package:mediavore/features/achievements/presentation/pages/achievements_page.dart';
 import 'package:mediavore/features/achievements/presentation/providers/achievement_provider.dart';
 import 'package:mediavore/features/home/presentation/pages/home_page.dart';
+import 'package:mediavore/features/home/presentation/pages/upcoming_page.dart';
+import 'package:mediavore/features/home_widgets/data/home_widget_sync_service.dart';
+import 'package:mediavore/features/home_widgets/presentation/launch/widget_launch_route.dart';
 import 'package:mediavore/features/library/presentation/pages/library_page.dart';
 import 'package:mediavore/features/media_details/presentation/pages/media_detail_page.dart';
 import 'package:mediavore/features/onboarding/presentation/pages/onboarding_page.dart';
@@ -41,11 +47,31 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 
-class _MainPageState extends State<MainPage> {
+class _MainPageState extends State<MainPage> with WidgetsBindingObserver {
   late AppLinks _appLinks;
   StreamSubscription<Uri>? _linkSubscription;
+  StreamSubscription<Uri?>? _widgetClickSubscription;
   StreamSubscription<void>? _achievementSubscription;
   Timer? _warmupTimer;
+
+  /// Data provider of the shell: kept so the widget sync can read its lists
+  /// without a BuildContext (lifecycle callbacks).
+  SearchProvider? _searchProvider;
+
+  /// Debounce of the foreground widget sync: a burst of data changes ends in
+  /// a single push once the UI has settled.
+  Timer? _syncDebounce;
+
+  /// First frame rendered: widget launches are read and synced only after it.
+  bool _firstFrameDone = false;
+
+  /// Signature of the lists behind the widgets at the last sync; a trigger
+  /// that observes the same data does not push again.
+  int? _lastSyncedWidgetSignature;
+
+  /// Delay between a data change and the widget push, so an active session
+  /// (typing, browsing) batches its updates.
+  static const Duration widgetSyncDebounce = Duration(seconds: 2);
 
   // Achievement queue logic
   final Queue<List<Achievement>> _achievementQueue = Queue<List<Achievement>>();
@@ -79,13 +105,17 @@ class _MainPageState extends State<MainPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Set before any deep link can arrive, so a share link opened on a cold
     // first launch waits for the onboarding instead of racing it.
     _isOnboardingActive = !context.read<SettingsProvider>().onboardingCompleted;
     _initDeepLinks();
+    _initWidgetLaunches();
 
     // Listen for achievements
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _firstFrameDone = true;
+      _initWidgetSync();
       final provider = context.read<AchievementProvider>();
       _achievementSubscription = provider.onAchievementUnlocked.listen(
         _queueAchievementNotification,
@@ -110,9 +140,13 @@ class _MainPageState extends State<MainPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _warmupTimer?.cancel();
+    _syncDebounce?.cancel();
     _linkSubscription?.cancel();
+    _widgetClickSubscription?.cancel();
     _achievementSubscription?.cancel();
+    _searchProvider?.removeListener(_onSearchProviderChanged);
     _achievementQueue.clear();
     _closeNotification();
     super.dispose();
@@ -224,6 +258,153 @@ class _MainPageState extends State<MainPage> {
     );
   }
 
+  void _initWidgetLaunches() {
+    // Clicks on a widget while the app runs. The URI that started the app is
+    // read separately, once, after the first frame (see
+    // [_readInitialWidgetLaunch]).
+    _widgetClickSubscription = HomeWidget.widgetClicked.listen(
+      _handleWidgetLaunch,
+      onError: (Object e) {
+        debugPrint('[MainPage] widget click stream error: $e');
+      },
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_readInitialWidgetLaunch());
+    });
+  }
+
+  Future<void> _readInitialWidgetLaunch() async {
+    try {
+      final uri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+      if (uri != null && mounted) _handleWidgetLaunch(uri);
+    } on Exception catch (e) {
+      // No widget implementation (desktop host, tests): the app opens
+      // normally.
+      debugPrint('[MainPage] initial widget launch read failed: $e');
+    }
+  }
+
+  /// Opens the route a widget tap asked for. A widget URI that is unknown or
+  /// malformed is ignored (the app opens normally); a launch received during
+  /// the first-launch onboarding is replayed once it is over, like a deep
+  /// link.
+  void _handleWidgetLaunch(Uri? uri) {
+    if (uri == null) return;
+    final route = WidgetLaunchRoute.parse(uri);
+    if (route == null) return;
+    if (_isOnboardingActive) {
+      _pendingDeepLink = uri;
+      return;
+    }
+    switch (route) {
+      case MediaLaunchRoute(:final id, :final type, :final title):
+        unawaited(
+          MediaDetailPage.show(
+            context,
+            MediaItem(
+              id: id,
+              title: title ?? '',
+              overview: '',
+              releaseDate: '',
+              mediaType: type,
+            ),
+          ),
+        );
+      case HomeLaunchRoute():
+        context.read<SearchProvider>().setSelectedTab(AppTab.home);
+      case UpcomingLaunchRoute():
+        context.read<SearchProvider>().setSelectedTab(AppTab.home);
+        unawaited(UpcomingPage.show(context));
+      case SearchLaunchRoute():
+        _focusDiscoverSearch();
+    }
+  }
+
+  /// Selects the Discover tab and focuses its search field, scrolling it back
+  /// into view first when needed (same gesture as tapping the tab again).
+  void _focusDiscoverSearch() {
+    final provider = context.read<SearchProvider>();
+    if (provider.selectedTab == AppTab.discover) {
+      provider.requestSearchFocus();
+      return;
+    }
+    provider.setSelectedTab(AppTab.discover);
+    // The rebuild builds the Discover page, which subscribes to focus
+    // requests in its initState: ask once it exists.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<SearchProvider>().requestSearchFocus();
+    });
+  }
+
+  /// Keeps the home-screen widgets in sync with the foreground data: a push
+  /// after the data they show changed, and one last push when the app leaves
+  /// the foreground. Never runs before the first frame. The service pushes
+  /// only on real changes and coalesces concurrent runs, so the extra triggers
+  /// are cheap.
+  void _initWidgetSync() {
+    final provider = context.read<SearchProvider>();
+    _searchProvider = provider;
+    provider.addListener(_onSearchProviderChanged);
+  }
+
+  void _onSearchProviderChanged() {
+    if (!_firstFrameDone) return;
+    final service = locateOrNull<HomeWidgetSyncService>();
+    if (service == null) return;
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(widgetSyncDebounce, () {
+      if (!mounted) return;
+      _syncWidgetsIfChanged(service);
+    });
+  }
+
+  /// Rebuilds the widgets when the data behind them changed since the last
+  /// push. The widgets show the in-progress, Quick Add, notified and seen
+  /// items of the session: the signature covers the displayed fields, not
+  /// just the list lengths, so a progress change, a next episode or a new
+  /// release date triggers a push while the frequent no-op notifications of
+  /// the provider stay quiet.
+  void _syncWidgetsIfChanged(HomeWidgetSyncService service) {
+    final provider = _searchProvider;
+    if (provider == null) return;
+    final signature = Object.hashAll([
+      provider.quickAddItems.length,
+      provider.seenItems.length,
+      for (final item in provider.inProgressItems) ...[
+        item.tmdbId,
+        item.seasonNumber,
+        item.episodeNumber,
+        item.progress,
+        item.paused,
+      ],
+      for (final item in provider.notifiedItems) ...[
+        item.tmdbId,
+        item.type,
+        item.releaseDate,
+        item.seasonNumber,
+        item.episodeNumber,
+      ],
+    ]);
+    if (signature == _lastSyncedWidgetSignature) return;
+    _lastSyncedWidgetSignature = signature;
+    unawaited(service.sync());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.paused || !_firstFrameDone) return;
+    final service = locateOrNull<HomeWidgetSyncService>();
+    if (service == null) return;
+    // The user is leaving the app: push whatever changed since the last
+    // debounce right away. No signature check here: a pause/resume or any
+    // change that keeps the same signature must still reach the widgets. The
+    // service itself coalesces.
+    _syncDebounce?.cancel();
+    unawaited(service.sync());
+  }
+
   void _handleLink(Uri uri) {
     if (uri.path == '/share' ||
         (uri.scheme == 'mediavore' && uri.host == 'share')) {
@@ -321,7 +502,10 @@ class _MainPageState extends State<MainPage> {
     _isOnboardingActive = false;
     final pending = _pendingDeepLink;
     _pendingDeepLink = null;
-    if (pending != null && mounted) {
+    if (pending == null || !mounted) return;
+    if (WidgetLaunchRoute.parse(pending) != null) {
+      _handleWidgetLaunch(pending);
+    } else {
       _handleLink(pending);
     }
   }

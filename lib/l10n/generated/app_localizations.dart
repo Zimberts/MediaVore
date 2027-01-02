@@ -6080,6 +6080,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not load this author.'**
   String get authorLoadFailed;
+
+  /// Title of the "Up next" home-screen widget (series in progress).
+  ///
+  /// In en, this message translates to:
+  /// **'Up next'**
+  String get widgetUpNextTitle;
+
+  /// Short description of the "Up next" home-screen widget, shown in the widget picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Your series in progress, on the home screen.'**
+  String get widgetUpNextDescription;
+
+  /// Text of the "Up next" home-screen widget when no series is in progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in progress.'**
+  String get widgetUpNextEmpty;
+
+  /// Title of the "Upcoming" home-screen widget (followed releases).
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming'**
+  String get widgetUpcomingTitle;
+
+  /// Short description of the "Upcoming" home-screen widget, shown in the widget picker.
+  ///
+  /// In en, this message translates to:
+  /// **'The releases of the titles you follow.'**
+  String get widgetUpcomingDescription;
+
+  /// Title of the "Search" home-screen widget (a shortcut into the search).
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get widgetSearchTitle;
+
+  /// Subtitle of an already-released TV episode row of the "Upcoming" widget; {episode} is the localized episode code (e.g. "S2 E5").
+  ///
+  /// In en, this message translates to:
+  /// **'Already released · {episode}'**
+  String widgetReleasedEpisode(String episode);
 }
 
 class _AppLocalizationsDelegate

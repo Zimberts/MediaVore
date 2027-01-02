@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widgets de l'écran d'accueil. Les titres et invites affichés dans les
+         widgets viennent du payload localisé de l'app ; ces chaînes ne servent
+         qu'aux libellés du sélecteur et aux textes de repli. -->
+    <string name="widget_up_next_label">À regarder</string>
+    <string name="widget_upcoming_label">Prochaines sorties</string>
+    <string name="widget_search_label">Recherche</string>
+    <string name="widget_no_data">Rien à afficher pour l\'instant.</string>
+    <string name="widget_search_hint">Films, séries, livres</string>
+    <string name="widget_poster_unknown">Affiche</string>
+    <string name="widget_up_next_description">Vos séries en cours et leur prochain épisode</string>
+    <string name="widget_upcoming_description">Les dates de sortie des titres que vous suivez</string>
+    <string name="widget_search_description">Rechercher un film, une série ou un livre</string>
+</resources>

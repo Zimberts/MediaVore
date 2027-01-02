@@ -51,6 +51,44 @@
             </intent-filter>
         </receiver>
 
+        <!-- Home-screen widgets: pushed by HomeWidgetSyncService, which updates
+             them by qualified class name (HomeWidgetKind.provider). -->
+        <receiver
+            android:name="fr.zimberts.mediavore.widgets.UpNextWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_up_next_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_up_next_info" />
+        </receiver>
+
+        <receiver
+            android:name="fr.zimberts.mediavore.widgets.UpcomingWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_upcoming_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_upcoming_info" />
+        </receiver>
+
+        <receiver
+            android:name="fr.zimberts.mediavore.widgets.SearchWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_search_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_search_info" />
+        </receiver>
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

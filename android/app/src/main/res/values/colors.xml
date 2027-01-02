@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#000000</color>
+
+    <!-- Home-screen widgets, day: the app's `paper` palette. -->
+    <color name="widget_bg">#F6F4EF</color>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_surface2">#ECE8DF</color>
+    <color name="widget_border">#DED8CC</color>
+    <color name="widget_text">#1B1A17</color>
+    <color name="widget_text2">#5C584F</color>
+    <color name="widget_success">#1A6B33</color>
 </resources>

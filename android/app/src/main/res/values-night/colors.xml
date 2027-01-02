@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets, night: the app's `ink` palette. -->
+    <color name="widget_bg">#121110</color>
+    <color name="widget_surface">#1C1B19</color>
+    <color name="widget_surface2">#292723</color>
+    <color name="widget_border">#36332E</color>
+    <color name="widget_text">#F3F0EA</color>
+    <color name="widget_text2">#ABA59A</color>
+    <color name="widget_success">#86D69C</color>
+</resources>

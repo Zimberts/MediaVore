@@ -6,6 +6,7 @@ import 'package:mediavore/core/domain/entities/media_item.dart';
 import 'package:mediavore/core/domain/entities/seen_item.dart';
 import 'package:mediavore/core/security/tmdb_credential_store.dart';
 import 'package:mediavore/core/utils/startup_trace.dart';
+import 'package:mediavore/features/home_widgets/data/home_widget_sync_service.dart';
 import 'package:mediavore/features/search/domain/repositories/media_repository.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -31,9 +32,11 @@ void callbackDispatcher() {
       await init(locator);
 
       // Every task below needs TMDB: without a credential each request would
-      // fail, so don't start them.
+      // fail, so don't start them. The widgets are built from local data
+      // only: give them their best data before leaving anyway.
       if (!locator<TmdbCredentialStore>().hasCredential) {
         debugPrint('No TMDB credential; skipping background task $task.');
+        await locator<HomeWidgetSyncService>().sync();
         return true;
       }
 
@@ -125,6 +128,10 @@ void callbackDispatcher() {
           await repo.refreshReturningSeries(id);
         }
       }
+
+      // The daily sync above refreshed the data: push the widgets' best data
+      // now, from the same fresh repository.
+      await locator<HomeWidgetSyncService>().sync();
       return true;
     } catch (err, stack) {
       debugPrint('Background Task Failed: $err');
